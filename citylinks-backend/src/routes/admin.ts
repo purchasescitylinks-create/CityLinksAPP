@@ -337,4 +337,86 @@ router.post('/app-release', authenticateToken, async (req: AuthenticatedRequest,
   }
 });
 
+/**
+ * GET /api/admin/payment-gateway-config
+ * Fetch current payment gateway configuration (SUPER_ADMIN only)
+ */
+router.get('/payment-gateway-config', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (req.user?.role !== Role.SUPER_ADMIN && req.user?.role !== Role.DEVELOPER) {
+      return res.status(403).json({ error: 'Access denied: Super Admin authorization required' });
+    }
+
+    const row: any = await prisma.$queryRawUnsafe(
+      `SELECT "value", "updatedAt" FROM "SystemSetting" WHERE "key" = 'CASHFREE_GATEWAY_CONFIG' LIMIT 1;`
+    );
+
+    let config = {
+      appId: process.env.CASHFREE_APP_ID || '',
+      secretKey: process.env.CASHFREE_SECRET_KEY || '',
+      environment: process.env.CASHFREE_ENV || 'SANDBOX',
+    };
+
+    if (row && row.length > 0 && row[0].value) {
+      try {
+        const parsed = JSON.parse(row[0].value);
+        config = {
+          appId: parsed.appId || config.appId,
+          secretKey: parsed.secretKey || config.secretKey,
+          environment: parsed.environment || config.environment,
+        };
+      } catch (e) {}
+    }
+
+    return res.json({ success: true, config });
+  } catch (err: any) {
+    console.error('Error fetching payment gateway config:', err);
+    return res.status(500).json({ error: err.message || 'Failed to load gateway config' });
+  }
+});
+
+/**
+ * POST /api/admin/payment-gateway-config
+ * Save payment gateway configuration (SUPER_ADMIN only)
+ */
+router.post('/payment-gateway-config', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (req.user?.role !== Role.SUPER_ADMIN && req.user?.role !== Role.DEVELOPER) {
+      return res.status(403).json({ error: 'Access denied: Super Admin authorization required' });
+    }
+
+    const { appId, secretKey, environment } = req.body;
+
+    if (!appId || !secretKey) {
+      return res.status(400).json({ error: 'App ID and Secret Key are required' });
+    }
+
+    const envClean = (environment || 'SANDBOX').toUpperCase() === 'PRODUCTION' ? 'PRODUCTION' : 'SANDBOX';
+
+    const payload = {
+      appId: appId.trim(),
+      secretKey: secretKey.trim(),
+      environment: envClean,
+      updatedBy: req.user?.email || 'Super Admin',
+      updatedAt: new Date().toISOString(),
+    };
+
+    await prisma.$executeRawUnsafe(
+      `INSERT INTO "SystemSetting" ("key", "value", "updatedAt") 
+       VALUES ('CASHFREE_GATEWAY_CONFIG', $1, NOW()) 
+       ON CONFLICT ("key") DO UPDATE SET "value" = $1, "updatedAt" = NOW();`,
+      JSON.stringify(payload)
+    );
+
+    return res.json({
+      success: true,
+      message: 'Payment Gateway credentials saved successfully!',
+      config: payload,
+    });
+  } catch (err: any) {
+    console.error('Error updating payment gateway config:', err);
+    return res.status(500).json({ error: err.message || 'Failed to save gateway config' });
+  }
+});
+
 export default router;

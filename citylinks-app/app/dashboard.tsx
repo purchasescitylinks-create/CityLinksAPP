@@ -18,6 +18,7 @@ import { router, useFocusEffect } from 'expo-router';
 import {
   ChevronLeft,
   ShieldCheck,
+  CreditCard,
   Store,
   Wrench,
   Truck,
@@ -587,6 +588,61 @@ export default function DashboardScreen() {
   const [releaseNotes, setReleaseNotes] = useState('');
   const [submittingRelease, setSubmittingRelease] = useState(false);
   const [currentActiveRelease, setCurrentActiveRelease] = useState<any>(null);
+
+  // Super Admin: Cashfree Payment Gateway Settings Modal State
+  const [gatewayModalOpen, setGatewayModalOpen] = useState(false);
+  const [gatewayAppId, setGatewayAppId] = useState('');
+  const [gatewaySecretKey, setGatewaySecretKey] = useState('');
+  const [gatewayEnv, setGatewayEnv] = useState<'SANDBOX' | 'PRODUCTION'>('SANDBOX');
+  const [loadingGatewayConfig, setLoadingGatewayConfig] = useState(false);
+  const [savingGatewayConfig, setSavingGatewayConfig] = useState(false);
+
+  const fetchGatewayConfig = async () => {
+    try {
+      setLoadingGatewayConfig(true);
+      const res = await apiClient.get('/admin/payment-gateway-config');
+      if (res.data?.success && res.data.config) {
+        setGatewayAppId(res.data.config.appId || '');
+        setGatewaySecretKey(res.data.config.secretKey || '');
+        setGatewayEnv(res.data.config.environment === 'PRODUCTION' ? 'PRODUCTION' : 'SANDBOX');
+      }
+    } catch (err: any) {
+      console.error('Error fetching gateway config:', err);
+    } finally {
+      setLoadingGatewayConfig(false);
+    }
+  };
+
+  const handleSaveGatewayConfig = async () => {
+    if (!gatewayAppId.trim()) {
+      showError('Please enter Cashfree App ID', 'Missing Field');
+      return;
+    }
+    if (!gatewaySecretKey.trim()) {
+      showError('Please enter Cashfree Secret Key', 'Missing Field');
+      return;
+    }
+
+    try {
+      setSavingGatewayConfig(true);
+      const res = await apiClient.post('/admin/payment-gateway-config', {
+        appId: gatewayAppId.trim(),
+        secretKey: gatewaySecretKey.trim(),
+        environment: gatewayEnv,
+      });
+
+      if (res.data?.success) {
+        showSuccess('Cashfree Gateway credentials saved & active!', 'Payment Gateway Updated');
+        setGatewayModalOpen(false);
+      } else {
+        showError(res.data?.error || 'Failed to update credentials', 'Update Error');
+      }
+    } catch (err: any) {
+      showError(err.response?.data?.error || 'Failed to save gateway config', 'Save Error');
+    } finally {
+      setSavingGatewayConfig(false);
+    }
+  };
 
   const fetchLatestAppRelease = async (force = false) => {
     const cacheKey = 'latest-app-release';
@@ -1574,6 +1630,47 @@ export default function DashboardScreen() {
                 </View>
               </View>
               <ArrowRight size={18} color="#7c3aed" />
+            </TouchableOpacity>
+
+            {/* Quick Actions Row: Payment Gateway Configuration Card */}
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => {
+                fetchGatewayConfig();
+                setGatewayModalOpen(true);
+              }}
+              style={{
+                backgroundColor: '#ffffff',
+                borderRadius: 20,
+                padding: 14,
+                borderWidth: 1.5,
+                borderColor: '#a7f3d0',
+                shadowColor: '#059669',
+                shadowOffset: { width: 0, height: 2 },
+                shadowOpacity: 0.08,
+                shadowRadius: 6,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}
+            >
+              <View className="flex-row items-center flex-1 mr-2">
+                <View className="w-11 h-11 rounded-xl bg-emerald-50 items-center justify-center mr-3 border border-emerald-200">
+                  <CreditCard size={22} color="#059669" />
+                </View>
+                <View className="flex-1">
+                  <View className="flex-row items-center gap-2">
+                    <Text className="text-sm font-bold text-slate-900">Payment Gateway Settings</Text>
+                    <View className="bg-emerald-100 px-2 py-0.5 rounded-full">
+                      <Text className="text-[10px] font-bold text-emerald-800">💳 Cashfree PG</Text>
+                    </View>
+                  </View>
+                  <Text className="text-[11px] text-slate-400 mt-0.5">
+                    Configure App ID, Secret Key & Sandbox/Production environment
+                  </Text>
+                </View>
+              </View>
+              <ArrowRight size={18} color="#059669" />
             </TouchableOpacity>
 
             {/* Quick Actions Row 3: Phone Management Toggle Card */}
@@ -3870,6 +3967,194 @@ export default function DashboardScreen() {
                   </>
                 )}
               </TouchableOpacity>
+            </ScrollView>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* Super Admin: Cashfree Payment Gateway Settings Modal */}
+      <Modal visible={gatewayModalOpen} transparent animationType="slide">
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={{ flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.65)', justifyContent: 'flex-end' }}
+        >
+          <View
+            style={{
+              backgroundColor: '#ffffff',
+              borderTopLeftRadius: 28,
+              borderTopRightRadius: 28,
+              maxHeight: '90%',
+              paddingHorizontal: 20,
+              paddingTop: 16,
+              paddingBottom: 28,
+            }}
+          >
+            {/* Modal Header */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 14, borderBottomWidth: 1, borderColor: '#f1f5f9' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <View style={{ width: 42, height: 42, borderRadius: 12, backgroundColor: '#ecfdf5', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#a7f3d0' }}>
+                  <CreditCard size={22} color="#059669" />
+                </View>
+                <View>
+                  <Text style={{ fontSize: 17, fontWeight: '800', color: '#0f172a' }}>Payment Gateway Settings</Text>
+                  <Text style={{ fontSize: 12, color: '#64748b' }}>Configure Cashfree PG for cart orders</Text>
+                </View>
+              </View>
+              <TouchableOpacity
+                onPress={() => setGatewayModalOpen(false)}
+                style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: '#f1f5f9', alignItems: 'center', justifyContent: 'center' }}
+              >
+                <X size={18} color="#475569" />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: 16, paddingBottom: 20 }}>
+              {loadingGatewayConfig ? (
+                <View style={{ padding: 40, alignItems: 'center' }}>
+                  <ActivityIndicator size="large" color="#059669" />
+                  <Text style={{ fontSize: 12, color: '#64748b', marginTop: 10 }}>Loading credentials...</Text>
+                </View>
+              ) : (
+                <>
+                  {/* Environment Selector: Sandbox vs Production */}
+                  <View style={{ marginBottom: 18 }}>
+                    <Text style={{ fontSize: 13, fontWeight: '700', color: '#334155', marginBottom: 6 }}>
+                      Gateway Environment <Text style={{ color: '#ef4444' }}>*</Text>
+                    </Text>
+                    <View style={{ flexDirection: 'row', gap: 10 }}>
+                      <TouchableOpacity
+                        activeOpacity={0.8}
+                        onPress={() => setGatewayEnv('SANDBOX')}
+                        style={{
+                          flex: 1,
+                          paddingVertical: 12,
+                          borderRadius: 14,
+                          borderWidth: 1.5,
+                          borderColor: gatewayEnv === 'SANDBOX' ? '#059669' : '#e2e8f0',
+                          backgroundColor: gatewayEnv === 'SANDBOX' ? '#ecfdf5' : '#f8fafc',
+                          alignItems: 'center',
+                        }}
+                      >
+                        <Text style={{ fontSize: 13, fontWeight: '800', color: gatewayEnv === 'SANDBOX' ? '#059669' : '#64748b' }}>
+                          SANDBOX (Test)
+                        </Text>
+                      </TouchableOpacity>
+
+                      <TouchableOpacity
+                        activeOpacity={0.8}
+                        onPress={() => setGatewayEnv('PRODUCTION')}
+                        style={{
+                          flex: 1,
+                          paddingVertical: 12,
+                          borderRadius: 14,
+                          borderWidth: 1.5,
+                          borderColor: gatewayEnv === 'PRODUCTION' ? '#059669' : '#e2e8f0',
+                          backgroundColor: gatewayEnv === 'PRODUCTION' ? '#ecfdf5' : '#f8fafc',
+                          alignItems: 'center',
+                        }}
+                      >
+                        <Text style={{ fontSize: 13, fontWeight: '800', color: gatewayEnv === 'PRODUCTION' ? '#059669' : '#64748b' }}>
+                          PRODUCTION (Live)
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+
+                  {/* Cashfree App ID Input */}
+                  <View style={{ marginBottom: 16 }}>
+                    <Text style={{ fontSize: 13, fontWeight: '700', color: '#334155', marginBottom: 6 }}>
+                      CASHFREE_APP_ID <Text style={{ color: '#ef4444' }}>*</Text>
+                    </Text>
+                    <TextInput
+                      value={gatewayAppId}
+                      onChangeText={setGatewayAppId}
+                      placeholder="e.g. TEST103857392ad0..."
+                      placeholderTextColor="#94a3b8"
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      style={{
+                        backgroundColor: '#f8fafc',
+                        borderWidth: 1.5,
+                        borderColor: '#e2e8f0',
+                        borderRadius: 14,
+                        paddingHorizontal: 14,
+                        paddingVertical: 12,
+                        fontSize: 13,
+                        color: '#0f172a',
+                        fontWeight: '600',
+                      }}
+                    />
+                  </View>
+
+                  {/* Cashfree Secret Key Input */}
+                  <View style={{ marginBottom: 16 }}>
+                    <Text style={{ fontSize: 13, fontWeight: '700', color: '#334155', marginBottom: 6 }}>
+                      CASHFREE_SECRET_KEY <Text style={{ color: '#ef4444' }}>*</Text>
+                    </Text>
+                    <TextInput
+                      value={gatewaySecretKey}
+                      onChangeText={setGatewaySecretKey}
+                      placeholder="e.g. cfsk_ma_test_..."
+                      placeholderTextColor="#94a3b8"
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      secureTextEntry
+                      style={{
+                        backgroundColor: '#f8fafc',
+                        borderWidth: 1.5,
+                        borderColor: '#e2e8f0',
+                        borderRadius: 14,
+                        paddingHorizontal: 14,
+                        paddingVertical: 12,
+                        fontSize: 13,
+                        color: '#0f172a',
+                        fontWeight: '600',
+                      }}
+                    />
+                  </View>
+
+                  {/* Information Box */}
+                  <View style={{ backgroundColor: '#ecfdf5', borderColor: '#a7f3d0', borderWidth: 1, borderRadius: 14, padding: 12, marginBottom: 20 }}>
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#065f46', marginBottom: 2 }}>
+                      🔒 Secure Storage & Live Activation:
+                    </Text>
+                    <Text style={{ fontSize: 11, color: '#047857', lineHeight: 16 }}>
+                      These credentials are encrypted and stored in PostgreSQL SystemSettings. Customers checking out in the Cart will instantly use this gateway for real UPI, card, and netbanking transactions.
+                    </Text>
+                  </View>
+
+                  {/* Save Button */}
+                  <TouchableOpacity
+                    activeOpacity={0.85}
+                    disabled={savingGatewayConfig}
+                    onPress={handleSaveGatewayConfig}
+                    style={{
+                      backgroundColor: '#059669',
+                      paddingVertical: 15,
+                      borderRadius: 16,
+                      alignItems: 'center',
+                      flexDirection: 'row',
+                      justifyContent: 'center',
+                      shadowColor: '#059669',
+                      shadowOffset: { width: 0, height: 4 },
+                      shadowOpacity: 0.3,
+                      shadowRadius: 8,
+                      elevation: 5,
+                    }}
+                  >
+                    {savingGatewayConfig ? (
+                      <ActivityIndicator size="small" color="#ffffff" />
+                    ) : (
+                      <>
+                        <ShieldCheck size={18} color="#ffffff" style={{ marginRight: 8 }} />
+                        <Text style={{ fontSize: 15, fontWeight: '800', color: '#ffffff' }}>
+                          Save & Activate Gateway
+                        </Text>
+                      </>
+                    )}
+                  </TouchableOpacity>
+                </>
+              )}
             </ScrollView>
           </View>
         </KeyboardAvoidingView>

@@ -6,12 +6,11 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Alert,
-  Linking,
   Modal,
   Image,
   TextInput,
-  AppState,
 } from 'react-native';
+import { WebView } from 'react-native-webview';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -96,23 +95,12 @@ export default function CartScreen() {
   const [customAddressInput, setCustomAddressInput] = useState<string>('');
   const [isFetchingAutoLoc, setIsFetchingAutoLoc] = useState<boolean>(false);
 
-  // UPI Payment Sheet Modal State
-  const [upiModalVisible, setUpiModalVisible] = useState(false);
-
-  // 5-Minute Payment Countdown Screen Modal State
-  const [paymentSessionVisible, setPaymentSessionVisible] = useState(false);
-  const [activeUpiApp, setActiveUpiApp] = useState<{
-    id: string;
-    name: string;
-    vpa: string;
-    color: string;
-    bg: string;
-  } | null>(null);
-  const [timerSeconds, setTimerSeconds] = useState(300); // 5 minutes (300s)
-  const [isTimerRunning, setIsTimerRunning] = useState(false);
-  const [paymentStatus, setPaymentStatus] = useState<'PENDING' | 'VERIFYING' | 'PAID' | 'FAILED'>('PENDING');
-  const timerRef = useRef<any>(null);
-  const appStateRef = useRef(AppState.currentState);
+  // Checkout & Payment Gateway States
+  const [checkoutModalVisible, setCheckoutModalVisible] = useState(false);
+  const [cashfreeModalVisible, setCashfreeModalVisible] = useState(false);
+  const [paymentSessionId, setPaymentSessionId] = useState<string | null>(null);
+  const [cashfreeOrderId, setCashfreeOrderId] = useState<string | null>(null);
+  const [isProcessingPayment, setIsProcessingPayment] = useState(false);
 
   // Order Success Modal State
   const [successModalVisible, setSuccessModalVisible] = useState(false);
@@ -335,52 +323,7 @@ export default function CartScreen() {
     }
   };
 
-  // Timer countdown management for 5-minute payment session
-  useEffect(() => {
-    if (isTimerRunning && timerSeconds > 0) {
-      timerRef.current = setTimeout(() => {
-        setTimerSeconds((prev) => prev - 1);
-      }, 1000);
-    } else if (isTimerRunning && timerSeconds === 0) {
-      // 5 minutes expired!
-      setIsTimerRunning(false);
-      setPaymentStatus('FAILED');
-      Alert.alert(
-        'Payment Session Expired',
-        'The 5-minute UPI payment window has timed out. If money was not deducted, please try initiating payment again.'
-      );
-    }
-    return () => {
-      if (timerRef.current) clearTimeout(timerRef.current);
-    };
-  }, [isTimerRunning, timerSeconds]);
-
-  // Monitor AppState to detect when user returns from UPI app (e.g. PhonePe/GPay)
-  useEffect(() => {
-    const subscription = AppState.addEventListener('change', (nextAppState) => {
-      if (
-        appStateRef.current.match(/inactive|background/) &&
-        nextAppState === 'active' &&
-        paymentSessionVisible &&
-        paymentStatus === 'PENDING'
-      ) {
-        // User came back from payment app! Prompt to verify
-      }
-      appStateRef.current = nextAppState;
-    });
-    return () => {
-      subscription.remove();
-    };
-  }, [paymentSessionVisible, paymentStatus]);
-
-  // Format seconds into MM:SS
-  const formatTimer = (totalSec: number) => {
-    const mins = Math.floor(totalSec / 60);
-    const secs = totalSec % 60;
-    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
-  };
-
-  // Open Checkout Address / UPI Sheet
+  // Open Checkout Address & Review Sheet
   const handleProceedToCheckout = () => {
     if (!userToken) {
       showError('Please sign in to proceed with checkout', 'Sign In Required');
@@ -391,111 +334,13 @@ export default function CartScreen() {
       showError('Please select at least one item from your cart to proceed with checkout', 'No Items Selected');
       return;
     }
-    setUpiModalVisible(true);
+    setCheckoutModalVisible(true);
   };
 
-  // Launch Payment Session with 5-minute timer and open selected UPI App
-  const handleStartUpiPayment = async (appType: 'gpay' | 'phonepe' | 'paytm' | 'any') => {
-    const primaryShop = selectedItems[0]?.product.shop;
-    const payeeName = primaryShop?.name || 'CityLinks Merchant';
-
-    // Extract digits of shop phone number for UPI address
-    const rawPhone = primaryShop?.phone || '9449084242';
-    const cleanPhone = rawPhone.replace(/[^0-9]/g, '').slice(-10);
-    const targetPhone = cleanPhone.length === 10 ? cleanPhone : '9449084242';
-
-    let appConfig = {
-      id: 'any',
-      name: 'Universal UPI (BHIM/Cred)',
-      vpa: `${targetPhone}@upi`,
-      color: '#0f172a',
-      bg: '#f8fafc',
-    };
-
-    if (appType === 'phonepe') {
-      appConfig = {
-        id: 'phonepe',
-        name: 'PhonePe',
-        vpa: `${targetPhone}@ybl`,
-        color: '#6739b7',
-        bg: '#f3e8ff',
-      };
-    } else if (appType === 'gpay') {
-      appConfig = {
-        id: 'gpay',
-        name: 'Google Pay',
-        vpa: `${targetPhone}@okaxis`,
-        color: '#2563eb',
-        bg: '#eff6ff',
-      };
-    } else if (appType === 'paytm') {
-      appConfig = {
-        id: 'paytm',
-        name: 'Paytm UPI',
-        vpa: `${targetPhone}@paytm`,
-        color: '#0284c7',
-        bg: '#e0f2fe',
-      };
-    }
-
-    setActiveUpiApp(appConfig);
-    setTimerSeconds(300); // 5 minutes (300 seconds)
-    setIsTimerRunning(true);
-    setPaymentStatus('PENDING');
-
-    // Close the selector and open the 5-min timer payment session page
-    setUpiModalVisible(false);
-    setPaymentSessionVisible(true);
-
-    const transactionNote = `Payment to ${payeeName}`;
-    const transactionRef = `CL-${Date.now()}`;
-
-    // Standard NPCI URI
-    const upiUri = `upi://pay?pa=${encodeURIComponent(appConfig.vpa)}&pn=${encodeURIComponent(
-      payeeName
-    )}&am=${encodeURIComponent(grandTotal.toString())}&cu=INR&tn=${encodeURIComponent(
-      transactionNote
-    )}&tr=${encodeURIComponent(transactionRef)}`;
-
-    let targetUri = upiUri;
-    if (appType === 'phonepe') {
-      targetUri = `phonepe://pay?pa=${encodeURIComponent(appConfig.vpa)}&pn=${encodeURIComponent(payeeName)}&am=${grandTotal}&cu=INR&tn=${encodeURIComponent(transactionNote)}`;
-    } else if (appType === 'gpay') {
-      targetUri = `tez://upi/pay?pa=${encodeURIComponent(appConfig.vpa)}&pn=${encodeURIComponent(payeeName)}&am=${grandTotal}&cu=INR&tn=${encodeURIComponent(transactionNote)}`;
-    } else if (appType === 'paytm') {
-      targetUri = `paytmmp://pay?pa=${encodeURIComponent(appConfig.vpa)}&pn=${encodeURIComponent(payeeName)}&am=${grandTotal}&cu=INR&tn=${encodeURIComponent(transactionNote)}`;
-    }
-
-    // Launch UPI app deep link
+  // Initiate Cashfree Payment Gateway Session
+  const handleStartCashfreePayment = async () => {
     try {
-      const supported = await Linking.canOpenURL(targetUri).catch(() => false);
-      if (supported) {
-        await Linking.openURL(targetUri);
-      } else {
-        await Linking.openURL(upiUri).catch(() => {
-          showSuccess(`UPI Request to ${targetPhone} (₹${grandTotal}) ready`, 'UPI Initialized');
-        });
-      }
-    } catch (e) {
-      console.warn('Could not launch specific UPI URL:', e);
-      await Linking.openURL(upiUri).catch(() => {});
-    }
-  };
-
-  // Strictly verify payment: if confirmed, stop timer and complete order in backend
-  const handleVerifyPaymentStatus = async (userClaimedPaid: boolean) => {
-    if (!userClaimedPaid) {
-      // Payment was NOT completed / cancelled by user
-      if (timerRef.current) clearTimeout(timerRef.current);
-      setIsTimerRunning(false);
-      setPaymentStatus('FAILED');
-      showError('Payment not completed. No amount was charged or order placed.', 'Payment Not Done');
-      return;
-    }
-
-    // Customer confirms they completed the payment in UPI app
-    try {
-      setPaymentStatus('VERIFYING');
+      setIsProcessingPayment(true);
       const primaryShop = selectedItems[0]?.product.shop;
       const shopId = primaryShop?.id || 'shop-general';
       const shopName = primaryShop?.name || 'Local Store';
@@ -526,44 +371,58 @@ export default function CartScreen() {
         subtotal: selectedSubtotal,
         deliveryFee,
         totalAmount: grandTotal,
-        transactionRef: `UPI-${Date.now().toString(36).toUpperCase()}`,
         userLocation: userLoc,
-        upiApp: activeUpiApp?.name || 'UPI',
-        isPaid: true,
       };
 
-      const res = await apiClient.post('/orders/verify-payment', payload);
+      const res = await apiClient.post('/orders/create-cashfree-session', payload);
+
+      if (res.data?.success && res.data?.paymentSessionId) {
+        setCashfreeOrderId(res.data.orderId);
+        setPaymentSessionId(res.data.paymentSessionId);
+        setCheckoutModalVisible(false);
+        setCashfreeModalVisible(true);
+      } else {
+        showError(res.data?.error || 'Failed to initialize payment gateway', 'Gateway Error');
+      }
+    } catch (err: any) {
+      console.error('Cashfree init error:', err);
+      showError(err.response?.data?.error || 'Could not connect to payment gateway', 'Payment Error');
+    } finally {
+      setIsProcessingPayment(false);
+    }
+  };
+
+  // Verify Cashfree Payment completion
+  const handleVerifyCashfreePayment = async () => {
+    if (!cashfreeOrderId) return;
+    try {
+      setIsProcessingPayment(true);
+      const res = await apiClient.post('/orders/cashfree-verify', { orderId: cashfreeOrderId });
 
       if (res.data?.success && res.data.paymentStatus === 'PAID') {
-        // Stop timer immediately
-        if (timerRef.current) clearTimeout(timerRef.current);
-        setIsTimerRunning(false);
-        setPaymentStatus('PAID');
-
+        setCashfreeModalVisible(false);
         setPlacedOrderDetails({
-          ...res.data.order,
-          shopName,
+          id: cashfreeOrderId,
+          shopName: selectedItems[0]?.product?.shop?.name || 'Local Store',
+          totalAmount: grandTotal,
           itemsCount: selectedCount,
-          deliveryAddress: finalAddress,
-          upiApp: activeUpiApp?.name || 'UPI',
+          deliveryAddress: selectedAddress || userData?.address || 'Haveri, Karnataka',
+          paymentMethod: 'Cashfree Gateway',
         });
-
-        // Close payment page and open Order Confirmation
-        setTimeout(() => {
-          setPaymentSessionVisible(false);
-          setSuccessModalVisible(true);
-        }, 1200);
-
+        setSuccessModalVisible(true);
         await refreshCartCount();
         await fetchCart(true);
       } else {
-        setPaymentStatus('FAILED');
-        showError('Payment verification could not be confirmed.', 'Payment Incomplete');
+        Alert.alert(
+          'Payment Incomplete',
+          'We have not yet received payment confirmation from the gateway. Please complete the transaction or retry.',
+          [{ text: 'OK' }]
+        );
       }
     } catch (err: any) {
-      setPaymentStatus('FAILED');
-      console.error('Payment verification error:', err);
-      showError(err.response?.data?.error || 'Payment not verified. Please retry.', 'Payment Not Done');
+      showError(err.response?.data?.error || 'Failed to verify payment', 'Verification Failed');
+    } finally {
+      setIsProcessingPayment(false);
     }
   };
 
@@ -1044,30 +903,30 @@ export default function CartScreen() {
         </View>
       </Modal>
 
-      {/* MODAL 2: UPI APP SELECTION SHEET */}
+      {/* MODAL 2: CASHFREE SECURE CHECKOUT SHEET */}
       <Modal
-        visible={upiModalVisible}
+        visible={checkoutModalVisible}
         transparent
         animationType="slide"
-        onRequestClose={() => setUpiModalVisible(false)}
+        onRequestClose={() => setCheckoutModalVisible(false)}
       >
         <View style={{ flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.65)', justifyContent: 'flex-end' }}>
           <View className="bg-white rounded-t-3xl p-5 shadow-2xl">
             {/* Header */}
             <View className="flex-row items-center justify-between pb-3 border-b border-slate-100">
               <View className="flex-row items-center">
-                <CreditCard size={20} color="#2563eb" />
+                <ShieldCheck size={22} color="#16a34a" />
                 <Text className="text-base font-extrabold text-slate-900 ml-2">
-                  Choose UPI Payment App
+                  Order Review & Payment
                 </Text>
               </View>
-              <TouchableOpacity onPress={() => setUpiModalVisible(false)} className="p-1">
+              <TouchableOpacity onPress={() => setCheckoutModalVisible(false)} className="p-1">
                 <X size={20} color="#64748b" />
               </TouchableOpacity>
             </View>
 
             {/* Bill Summary in Sheet */}
-            <View className="bg-blue-50/70 border border-blue-100 rounded-2xl p-3.5 my-3">
+            <View className="bg-slate-50 border border-slate-200/90 rounded-2xl p-3.5 my-3">
               <View className="flex-row items-center justify-between mb-1.5">
                 <Text className="text-xs text-slate-600 font-medium">Paying To Store:</Text>
                 <Text className="text-xs font-bold text-slate-900">
@@ -1076,19 +935,15 @@ export default function CartScreen() {
               </View>
 
               <View className="flex-row items-center justify-between mb-1.5">
-                <Text className="text-xs text-slate-600 font-medium">Merchant UPI Phone:</Text>
-                <View className="flex-row items-center bg-white px-2 py-0.5 rounded-md border border-blue-200">
-                  <Text className="text-xs font-black text-blue-700">
-                    {selectedItems[0]?.product.shop?.phone
-                      ? selectedItems[0]?.product.shop?.phone.replace(/[^0-9]/g, '').slice(-10)
-                      : '9449084242'}
-                  </Text>
-                </View>
+                <Text className="text-xs text-slate-600 font-medium">Selected Items:</Text>
+                <Text className="text-xs font-bold text-slate-900">
+                  {selectedCount} products
+                </Text>
               </View>
 
-              <View className="flex-row items-center justify-between pt-2 border-t border-blue-200/60">
+              <View className="flex-row items-center justify-between pt-2 border-t border-slate-200">
                 <Text className="text-sm font-extrabold text-slate-900">Total Amount:</Text>
-                <Text className="text-lg font-black text-blue-600">₹{grandTotal}</Text>
+                <Text className="text-xl font-black text-emerald-600">₹{grandTotal}</Text>
               </View>
             </View>
 
@@ -1096,13 +951,13 @@ export default function CartScreen() {
             <TouchableOpacity
               activeOpacity={0.8}
               onPress={() => {
-                setUpiModalVisible(false);
+                setCheckoutModalVisible(false);
                 setAddressModalVisible(true);
               }}
-              className="flex-row items-center justify-between bg-slate-50 border border-slate-200 px-3 py-2.5 rounded-xl mb-3.5"
+              className="flex-row items-center justify-between bg-orange-50/60 border border-orange-200 px-3 py-2.5 rounded-xl mb-4"
             >
               <View className="flex-row items-center flex-1 mr-2">
-                <MapPin size={15} color="#ea580c" />
+                <MapPin size={16} color="#ea580c" />
                 <View className="ml-2 flex-1">
                   <Text className="text-[10px] font-bold text-slate-500 uppercase">Deliver To:</Text>
                   <Text className="text-xs text-slate-800 font-bold" numberOfLines={1}>
@@ -1110,361 +965,155 @@ export default function CartScreen() {
                   </Text>
                 </View>
               </View>
-              <Text className="text-[10px] font-bold text-orange-600">Edit</Text>
+              <Text className="text-[10px] font-bold text-orange-600">Change</Text>
             </TouchableOpacity>
 
-            <Text className="text-xs font-extrabold text-slate-800 mb-2.5">
-              Select Payment Service (Opens with 5-Minute Timer):
-            </Text>
+            {/* Cashfree Payment Gateway Button */}
+            <TouchableOpacity
+              activeOpacity={0.85}
+              disabled={isProcessingPayment}
+              onPress={handleStartCashfreePayment}
+              className="w-full bg-[#059669] py-3.5 rounded-2xl flex-row items-center justify-center shadow-lg shadow-emerald-600/30 mb-2"
+            >
+              {isProcessingPayment ? (
+                <ActivityIndicator size="small" color="#ffffff" />
+              ) : (
+                <>
+                  <CreditCard size={18} color="#ffffff" />
+                  <Text className="text-white font-black text-sm ml-2">
+                    Pay ₹{grandTotal} via Cashfree Gateway
+                  </Text>
+                </>
+              )}
+            </TouchableOpacity>
 
-            {/* UPI Apps Grid with respective logos & names */}
-            <View className="gap-y-2.5 mb-3">
-              {/* PhonePe */}
-              <TouchableOpacity
-                activeOpacity={0.85}
-                onPress={() => handleStartUpiPayment('phonepe')}
-                className="bg-[#f3e8ff] border border-[#d8b4fe] p-3 rounded-2xl flex-row items-center justify-between shadow-2xs"
-              >
-                <View className="flex-row items-center">
-                  <View className="w-10 h-10 rounded-xl bg-[#6739b7] items-center justify-center shadow-xs">
-                    <Text style={{ fontSize: 18 }}>📱</Text>
-                  </View>
-                  <View className="ml-3">
-                    <Text className="text-sm font-black text-[#581c87]">PhonePe</Text>
-                    <Text className="text-[10px] text-[#7e22ce] font-medium">Instant UPI Transfer</Text>
-                  </View>
-                </View>
-                <View className="items-end">
-                  <Text className="text-sm font-black text-[#581c87]">₹{grandTotal}</Text>
-                  <Text className="text-[9px] font-bold text-[#7e22ce]">PAY NOW</Text>
-                </View>
-              </TouchableOpacity>
-
-              {/* Google Pay */}
-              <TouchableOpacity
-                activeOpacity={0.85}
-                onPress={() => handleStartUpiPayment('gpay')}
-                className="bg-[#eff6ff] border border-[#bfdbfe] p-3 rounded-2xl flex-row items-center justify-between shadow-2xs"
-              >
-                <View className="flex-row items-center">
-                  <View className="w-10 h-10 rounded-xl bg-[#2563eb] items-center justify-center shadow-xs">
-                    <Text style={{ fontSize: 18 }}>🌐</Text>
-                  </View>
-                  <View className="ml-3">
-                    <Text className="text-sm font-black text-[#1e3a8a]">Google Pay (GPay)</Text>
-                    <Text className="text-[10px] text-[#2563eb] font-medium">Tez UPI Payment</Text>
-                  </View>
-                </View>
-                <View className="items-end">
-                  <Text className="text-sm font-black text-[#1e3a8a]">₹{grandTotal}</Text>
-                  <Text className="text-[9px] font-bold text-[#2563eb]">PAY NOW</Text>
-                </View>
-              </TouchableOpacity>
-
-              {/* Paytm */}
-              <TouchableOpacity
-                activeOpacity={0.85}
-                onPress={() => handleStartUpiPayment('paytm')}
-                className="bg-[#e0f2fe] border border-[#7dd3fc] p-3 rounded-2xl flex-row items-center justify-between shadow-2xs"
-              >
-                <View className="flex-row items-center">
-                  <View className="w-10 h-10 rounded-xl bg-[#0284c7] items-center justify-center shadow-xs">
-                    <Text style={{ fontSize: 18 }}>💳</Text>
-                  </View>
-                  <View className="ml-3">
-                    <Text className="text-sm font-black text-[#0369a1]">Paytm UPI</Text>
-                    <Text className="text-[10px] text-[#0284c7] font-medium">Direct Bank Transfer</Text>
-                  </View>
-                </View>
-                <View className="items-end">
-                  <Text className="text-sm font-black text-[#0369a1]">₹{grandTotal}</Text>
-                  <Text className="text-[9px] font-bold text-[#0284c7]">PAY NOW</Text>
-                </View>
-              </TouchableOpacity>
-
-              {/* Universal UPI App (BHIM / Cred) */}
-              <TouchableOpacity
-                activeOpacity={0.85}
-                onPress={() => handleStartUpiPayment('any')}
-                className="bg-slate-900 p-3 rounded-2xl flex-row items-center justify-between shadow-sm"
-              >
-                <View className="flex-row items-center">
-                  <View className="w-10 h-10 rounded-xl bg-slate-800 items-center justify-center border border-slate-700">
-                    <ExternalLink size={18} color="#ffffff" />
-                  </View>
-                  <View className="ml-3">
-                    <Text className="text-sm font-black text-white">Other UPI (BHIM / Cred)</Text>
-                    <Text className="text-[10px] text-slate-300 font-medium">Universal NPCI Gateway</Text>
-                  </View>
-                </View>
-                <View className="items-end">
-                  <Text className="text-sm font-black text-white">₹{grandTotal}</Text>
-                  <Text className="text-[9px] font-bold text-slate-300">PAY NOW</Text>
-                </View>
-              </TouchableOpacity>
+            <View className="flex-row items-center justify-center pt-2">
+              <ShieldCheck size={14} color="#64748b" />
+              <Text className="text-[11px] text-slate-500 font-medium ml-1">
+                Secured by Cashfree Payments (Cards, Netbanking & Verified UPI)
+              </Text>
             </View>
           </View>
         </View>
       </Modal>
 
-      {/* MODAL 3: 5-MINUTE CIRCULAR COUNTDOWN PAYMENT SESSION SCREEN */}
+      {/* MODAL 3: IN-APP CASHFREE CHECKOUT WEBVIEW */}
       <Modal
-        visible={paymentSessionVisible}
+        visible={cashfreeModalVisible}
         transparent={false}
         animationType="slide"
         onRequestClose={() => {
           Alert.alert(
-            'Cancel Payment Session?',
-            'If you exit before completing the UPI payment, your order will not be placed.',
+            'Cancel Payment?',
+            'Are you sure you want to exit? Your transaction will not be completed.',
             [
-              { text: 'Wait', style: 'cancel' },
+              { text: 'Stay', style: 'cancel' },
               {
-                text: 'Cancel Payment',
+                text: 'Cancel',
                 style: 'destructive',
-                onPress: () => {
-                  handleVerifyPaymentStatus(false);
-                  setPaymentSessionVisible(false);
-                },
+                onPress: () => setCashfreeModalVisible(false),
               },
             ]
           );
         }}
       >
-        <SafeAreaView className="flex-1 bg-[#0f172a]">
-          <View className="flex-1 px-5 pt-3 pb-6 justify-between">
-            {/* Top Bar with Cancel */}
-            <View className="flex-row items-center justify-between pb-3 border-b border-slate-800">
-              <View className="flex-row items-center">
-                <Clock size={18} color="#38bdf8" />
-                <Text className="text-sm font-black text-white ml-2 tracking-wide uppercase">
-                  UPI Payment Session
-                </Text>
-              </View>
-
-              <TouchableOpacity
-                onPress={() => {
-                  Alert.alert(
-                    'Cancel Payment Session?',
-                    'Are you sure you want to cancel? No order will be recorded.',
-                    [
-                      { text: 'Continue Payment', style: 'cancel' },
-                      {
-                        text: 'Cancel',
-                        style: 'destructive',
-                        onPress: () => {
-                          handleVerifyPaymentStatus(false);
-                          setPaymentSessionVisible(false);
-                        },
-                      },
-                    ]
-                  );
-                }}
-                className="bg-slate-800 px-3 py-1.5 rounded-full border border-slate-700"
-              >
-                <Text className="text-slate-300 font-bold text-xs">Exit</Text>
-              </TouchableOpacity>
-            </View>
-
-            {/* Central Circular Timer & Logo Form */}
-            <View className="items-center py-6">
-              {/* App Logo on Top */}
-              <View
-                style={{
-                  width: 76,
-                  height: 76,
-                  borderRadius: 38,
-                  backgroundColor: activeUpiApp?.bg || '#1e293b',
-                  borderWidth: 3,
-                  borderColor: activeUpiApp?.color || '#38bdf8',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  marginBottom: 20,
-                  shadowColor: activeUpiApp?.color || '#38bdf8',
-                  shadowOffset: { width: 0, height: 6 },
-                  shadowOpacity: 0.35,
-                  shadowRadius: 12,
-                  elevation: 8,
-                }}
-              >
-                <Text style={{ fontSize: 34 }}>
-                  {activeUpiApp?.id === 'phonepe'
-                    ? '📱'
-                    : activeUpiApp?.id === 'gpay'
-                    ? '🌐'
-                    : activeUpiApp?.id === 'paytm'
-                    ? '💳'
-                    : '⚡'}
-                </Text>
-              </View>
-
-              <Text className="text-xl font-black text-white mb-1">
-                Paying via {activeUpiApp?.name || 'UPI'}
+        <SafeAreaView className="flex-1 bg-white">
+          <View className="flex-row items-center justify-between px-4 py-3 border-b border-slate-200">
+            <View className="flex-row items-center">
+              <ShieldCheck size={20} color="#059669" />
+              <Text className="text-sm font-black text-slate-900 ml-2">
+                Cashfree Secure Checkout
               </Text>
-              <Text className="text-xs text-slate-400 mb-6 text-center">
-                Complete payment of <Text className="font-bold text-emerald-400">₹{grandTotal}</Text> on your device.
-              </Text>
-
-              {/* Big Circular Form with Countdown Timer */}
-              <View
-                style={{
-                  width: 210,
-                  height: 210,
-                  borderRadius: 105,
-                  borderWidth: 6,
-                  borderColor: timerSeconds < 60 ? '#ef4444' : '#38bdf8',
-                  backgroundColor: '#1e293b',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  shadowColor: timerSeconds < 60 ? '#ef4444' : '#0284c7',
-                  shadowOffset: { width: 0, height: 10 },
-                  shadowOpacity: 0.4,
-                  shadowRadius: 20,
-                  elevation: 12,
-                }}
-              >
-                {paymentStatus === 'VERIFYING' ? (
-                  <View className="items-center">
-                    <ActivityIndicator size="large" color="#38bdf8" />
-                    <Text className="text-xs font-bold text-slate-300 mt-3">
-                      Verifying Payment...
-                    </Text>
-                  </View>
-                ) : paymentStatus === 'PAID' ? (
-                  <View className="items-center">
-                    <CheckCircle size={48} color="#22c55e" />
-                    <Text className="text-sm font-black text-emerald-400 mt-2">
-                      Payment Done!
-                    </Text>
-                  </View>
-                ) : paymentStatus === 'FAILED' ? (
-                  <View className="items-center">
-                    <XCircle size={48} color="#ef4444" />
-                    <Text className="text-sm font-black text-red-400 mt-2">
-                      Payment Not Done
-                    </Text>
-                  </View>
-                ) : (
-                  <View className="items-center">
-                    <Clock size={24} color={timerSeconds < 60 ? '#f87171' : '#7dd3fc'} />
-                    <Text
-                      style={{
-                        fontSize: 40,
-                        fontWeight: '900',
-                        color: timerSeconds < 60 ? '#ef4444' : '#ffffff',
-                        letterSpacing: 2,
-                        marginTop: 4,
-                      }}
-                    >
-                      {formatTimer(timerSeconds)}
-                    </Text>
-                    <Text className="text-[10px] text-slate-400 uppercase font-bold tracking-wider mt-1">
-                      Time Remaining
-                    </Text>
-                  </View>
-                )}
-              </View>
-
-              {/* VPA and merchant details */}
-              <View className="bg-slate-800/90 border border-slate-700/80 rounded-2xl p-3.5 mt-6 w-full max-w-xs">
-                <View className="flex-row justify-between items-center mb-1">
-                  <Text className="text-[11px] text-slate-400">Store UPI Address:</Text>
-                  <Text className="text-[11px] font-bold text-sky-400">{activeUpiApp?.vpa}</Text>
-                </View>
-                <View className="flex-row justify-between items-center mb-1">
-                  <Text className="text-[11px] text-slate-400">Store Name:</Text>
-                  <Text className="text-[11px] font-bold text-white">
-                    {selectedItems[0]?.product.shop?.name || 'Local Storefront'}
-                  </Text>
-                </View>
-                <View className="flex-row justify-between items-center">
-                  <Text className="text-[11px] text-slate-400">Deliver To:</Text>
-                  <Text className="text-[11px] font-medium text-slate-300" numberOfLines={1}>
-                    {selectedAddress || 'Haveri, Karnataka'}
-                  </Text>
-                </View>
-              </View>
             </View>
+            <TouchableOpacity
+              onPress={() => {
+                Alert.alert(
+                  'Exit Payment?',
+                  'If you close this now, please verify whether money was debited.',
+                  [
+                    { text: 'Wait', style: 'cancel' },
+                    { text: 'Verify Payment', onPress: handleVerifyCashfreePayment },
+                    {
+                      text: 'Close',
+                      style: 'destructive',
+                      onPress: () => setCashfreeModalVisible(false),
+                    },
+                  ]
+                );
+              }}
+              className="p-1.5 rounded-full bg-slate-100"
+            >
+              <X size={18} color="#64748b" />
+            </TouchableOpacity>
+          </View>
 
-            {/* Bottom Actions: Strictly Verify Payment or Report Not Done */}
-            <View className="gap-y-2.5">
-              {paymentStatus === 'PAID' ? (
-                <View className="bg-emerald-500/20 border border-emerald-500 p-3 rounded-2xl items-center flex-row justify-center">
-                  <CheckCircle size={18} color="#22c55e" />
-                  <Text className="text-emerald-300 font-extrabold text-xs ml-2">
-                    Payment Verified Successfully! Placing Order...
-                  </Text>
+          {paymentSessionId ? (
+            <WebView
+              source={{
+                html: `
+                  <!DOCTYPE html>
+                  <html>
+                  <head>
+                    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                    <script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
+                    <style>
+                      body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0; background-color: #f8fafc; }
+                      .spinner { border: 4px solid #f3f3f3; border-top: 4px solid #059669; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; margin-bottom: 16px; }
+                      @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+                    </style>
+                  </head>
+                  <body>
+                    <div id="loader" style="text-align: center;">
+                      <div class="spinner"></div>
+                      <p style="color: #475569; font-weight: 600; font-size: 14px;">Loading Cashfree Gateway...</p>
+                    </div>
+                    <script>
+                      const cashfree = Cashfree({ mode: "sandbox" });
+                      cashfree.checkout({
+                        paymentSessionId: "${paymentSessionId}",
+                        redirectTarget: "_self"
+                      }).then(() => {
+                        document.getElementById('loader').style.display = 'none';
+                      }).catch((e) => {
+                        console.error(e);
+                      });
+                    </script>
+                  </body>
+                  </html>
+                `,
+              }}
+              onNavigationStateChange={(navState) => {
+                if (
+                  navState.url.includes('citylinksapp://cart') ||
+                  navState.url.includes('payment_status=SUCCESS') ||
+                  navState.url.includes('cashfree-return')
+                ) {
+                  handleVerifyCashfreePayment();
+                }
+              }}
+              startInLoadingState
+              renderLoading={() => (
+                <View className="flex-1 items-center justify-center">
+                  <ActivityIndicator size="large" color="#059669" />
+                  <Text className="text-xs text-slate-500 font-bold mt-2">Opening Cashfree...</Text>
                 </View>
-              ) : paymentStatus === 'FAILED' ? (
-                <View className="gap-y-2">
-                  <View className="bg-red-500/20 border border-red-500 p-3 rounded-2xl items-center flex-row justify-center">
-                    <XCircle size={18} color="#ef4444" />
-                    <Text className="text-red-300 font-extrabold text-xs ml-2">
-                      Payment Not Done / Cancelled
-                    </Text>
-                  </View>
-                  <TouchableOpacity
-                    activeOpacity={0.85}
-                    onPress={() => {
-                      setPaymentSessionVisible(false);
-                      setUpiModalVisible(true);
-                    }}
-                    className="bg-slate-800 border border-slate-700 py-3 rounded-xl items-center justify-center flex-row"
-                  >
-                    <RotateCcw size={15} color="#ffffff" />
-                    <Text className="text-white text-xs font-bold ml-2">
-                      Retry Payment with Another UPI App
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-              ) : (
-                <>
-                  {/* Option 1: Payment Done button (triggers verification) */}
-                  <TouchableOpacity
-                    activeOpacity={0.85}
-                    disabled={paymentStatus === 'VERIFYING'}
-                    onPress={() => handleVerifyPaymentStatus(true)}
-                    className="w-full bg-emerald-600 py-3.5 rounded-2xl flex-row items-center justify-center shadow-lg shadow-emerald-500/30"
-                  >
-                    {paymentStatus === 'VERIFYING' ? (
-                      <ActivityIndicator size="small" color="#ffffff" />
-                    ) : (
-                      <>
-                        <CheckCircle size={18} color="#ffffff" />
-                        <Text className="text-white font-extrabold text-sm ml-2">
-                          I Have Paid ₹{grandTotal} • Confirm Order
-                        </Text>
-                      </>
-                    )}
-                  </TouchableOpacity>
-
-                  {/* Option 2: Payment Not Done / Cancel button */}
-                  <TouchableOpacity
-                    activeOpacity={0.8}
-                    disabled={paymentStatus === 'VERIFYING'}
-                    onPress={() => {
-                      Alert.alert(
-                        'Payment Not Completed?',
-                        'Confirming that you did not complete the UPI payment. No order will be recorded.',
-                        [
-                          { text: 'Wait', style: 'cancel' },
-                          {
-                            text: 'Payment Not Done',
-                            style: 'destructive',
-                            onPress: () => handleVerifyPaymentStatus(false),
-                          },
-                        ]
-                      );
-                    }}
-                    className="w-full bg-slate-800/80 border border-slate-700 py-3 rounded-2xl flex-row items-center justify-center"
-                  >
-                    <XCircle size={15} color="#94a3b8" />
-                    <Text className="text-slate-300 font-bold text-xs ml-2">
-                      Payment Not Done / Cancel
-                    </Text>
-                  </TouchableOpacity>
-                </>
               )}
+            />
+          ) : (
+            <View className="flex-1 items-center justify-center p-6">
+              <ActivityIndicator size="large" color="#059669" />
             </View>
+          )}
+
+          {/* Bottom Verification Trigger */}
+          <View className="p-4 border-t border-slate-200 bg-slate-50 flex-row justify-between items-center">
+            <Text className="text-xs text-slate-500 font-medium">Completed payment in gateway?</Text>
+            <TouchableOpacity
+              onPress={handleVerifyCashfreePayment}
+              className="bg-emerald-600 px-4 py-2 rounded-xl"
+            >
+              <Text className="text-white text-xs font-bold">Check Status</Text>
+            </TouchableOpacity>
           </View>
         </SafeAreaView>
       </Modal>
@@ -1487,7 +1136,7 @@ export default function CartScreen() {
             </Text>
 
             <Text className="text-xs text-slate-500 text-center mb-4 leading-relaxed">
-              Your UPI payment has been received and verified. The store has received your order and location details.
+              Your payment has been received and verified. The store has received your order and location details.
             </Text>
 
             {placedOrderDetails && (
@@ -1512,8 +1161,8 @@ export default function CartScreen() {
                 </View>
                 <View className="flex-row justify-between items-center">
                   <Text className="text-[11px] text-slate-500">Payment Mode:</Text>
-                  <Text className="text-[11px] font-bold text-blue-700">
-                    {placedOrderDetails.upiApp || 'UPI'} (Verified)
+                  <Text className="text-[11px] font-bold text-emerald-700">
+                    {placedOrderDetails.paymentMethod || 'Cashfree Gateway'} (Verified)
                   </Text>
                 </View>
               </View>

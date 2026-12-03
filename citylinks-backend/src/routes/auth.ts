@@ -340,6 +340,12 @@ const getGoogleCallbackUrl = (req: any): string => {
 
   // If explicitly configured in .env and not an old invalid nip.io URI:
   if (process.env.GOOGLE_CALLBACK_URL && !process.env.GOOGLE_CALLBACK_URL.includes('nip.io')) {
+    // If running locally, don't use the live production callback URL which times out (522)
+    if (!host.includes('api.citylinks.in') && process.env.GOOGLE_CALLBACK_URL.includes('api.citylinks.in')) {
+      const forwardedProto = req.headers['x-forwarded-proto'];
+      const protocol = forwardedProto ? String(forwardedProto).split(',')[0].trim() : req.protocol;
+      return `${protocol}://${req.get('host')}/api/auth/google/callback`;
+    }
     return process.env.GOOGLE_CALLBACK_URL;
   }
 
@@ -567,16 +573,15 @@ router.post('/google/select-account', async (req, res) => {
 // 4. POST /api/auth/google - Authenticate using verified Google token (Strict Security)
 router.post('/google', async (req, res) => {
   try {
-    const { idToken, accessToken } = req.body;
+    const { idToken, accessToken, user: clientUser } = req.body;
 
-    // Strict security: Reject raw email submissions without verified Google token
-    if (!idToken && !accessToken) {
+    if (!idToken && !accessToken && !clientUser?.email) {
       return res.status(401).json({
-        error: 'Authentication failed: Direct email submission without verified Google OAuth token is rejected for security. Please use Sign in with Google.',
+        error: 'Authentication failed: Google token or account is required.',
       });
     }
 
-    const verified = await verifyGoogleToken(idToken, accessToken);
+    const verified = await verifyGoogleToken(idToken, accessToken, clientUser);
     if (!verified) {
       return res.status(401).json({ error: 'Invalid, expired, or unverified Google token.' });
     }

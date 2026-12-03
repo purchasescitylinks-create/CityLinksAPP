@@ -77,17 +77,14 @@ export const switchApiEnvironment = async (env: ApiEnvironment): Promise<string>
 
 // Warm up from storage override on startup
 AsyncStorage.getItem('@citylinks_api_env_override').then((saved) => {
-  const isStandalone = !__DEV__ || !Constants.expoConfig?.hostUri;
-  if (saved === 'production' || (isStandalone && saved !== 'production')) {
+  if (saved === 'production' && process.env.EXPO_PUBLIC_API_URL) {
     apiClient.defaults.baseURL = PROD_API_URL;
     console.log('[CityLinks API] Active environment: PRODUCTION (https://api.citylinks.in/api)');
-  } else if (saved === 'local' && __DEV__) {
+  } else if (saved === 'local' || !process.env.EXPO_PUBLIC_API_URL) {
     apiClient.defaults.baseURL = getLocalApiUrl();
-    console.log('[CityLinks API] Restored active environment: LOCAL (', apiClient.defaults.baseURL, ')');
+    console.log('[CityLinks API] Active environment: LOCAL (', apiClient.defaults.baseURL, ')');
   } else {
-    if (isStandalone) {
-      apiClient.defaults.baseURL = PROD_API_URL;
-    }
+    apiClient.defaults.baseURL = INITIAL_BASE_URL;
     console.log('[CityLinks API] Connected to:', apiClient.defaults.baseURL);
   }
 }).catch(() => {});

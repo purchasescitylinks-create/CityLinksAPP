@@ -377,7 +377,7 @@ export default function Index() {
             />
             <View className="ml-2.5">
               <Text className="text-xl font-extrabold tracking-tight text-slate-900 leading-tight">
-                City<Text className="text-[#2563eb]">Links</Text>
+                Link<Text className="text-[#2563eb]">bek</Text>
               </Text>
               <Text className="text-[10px] font-bold text-slate-400 tracking-wider -mt-0.5 uppercase">
                 Hyperlocal Hub

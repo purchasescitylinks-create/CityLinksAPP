@@ -3878,7 +3878,7 @@ export default function DashboardScreen() {
                   value={releaseUrl}
                   onChangeText={setReleaseUrl}
                   maxLength={250}
-                  placeholder="https://play.google.com/store/apps/details?id=... or https://citylinks.in/app-release.apk"
+                  placeholder="https://play.google.com/store/apps/details?id=... or https://linkbek.com/app-release.apk"
                   placeholderTextColor="#94a3b8"
                   autoCapitalize="none"
                   autoCorrect={false}

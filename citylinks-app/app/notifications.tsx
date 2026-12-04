@@ -409,9 +409,9 @@ export default function NotificationsScreen() {
         }
       }
 
-      // 3. Fallback to citylinks website
+      // 3. Fallback to Linkbek website
       if (!targetUrl) {
-        targetUrl = 'https://citylinks.in';
+        targetUrl = 'https://linkbek.com';
       }
 
       // Prepend https:// if missing scheme

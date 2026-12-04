@@ -428,7 +428,7 @@ export default function ReceivedOrdersScreen() {
 </head>
 <body>
   <table>
-    <tr><td colspan="11" class="title">CityLinks Merchant ITR & Sales Audit Ledger</td></tr>
+    <tr><td colspan="11" class="title">Linkbek Merchant ITR & Sales Audit Ledger</td></tr>
     <tr><td colspan="11"><b>Store:</b> ${activeShopName} | <b>Generated:</b> ${new Date().toLocaleString('en-IN')}</td></tr>
     <tr><td colspan="11"></td></tr>
     <tr class="kpi">

@@ -70,7 +70,7 @@ function RootContent() {
         <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
         <Stack.Screen name="cart" options={{ title: 'My Cart' }} />
         <Stack.Screen name="dashboard" options={{ title: 'Partner Dashboard' }} />
-        <Stack.Screen name="join-us" options={{ title: 'Join CityLinks' }} />
+        <Stack.Screen name="join-us" options={{ title: 'Join Linkbek' }} />
         <Stack.Screen name="admin-approvals" options={{ title: 'Approve Joiners' }} />
         <Stack.Screen name="admin-analytics" options={{ title: 'GUI Analyser' }} />
         <Stack.Screen name="admin-notification" options={{ title: 'Broadcast Notification' }} />

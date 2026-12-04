@@ -45,7 +45,7 @@ export const PickupDropCard: React.FC<PickupDropCardProps> = ({
     <View style={styles.cardContainer}>
       {/* ROW 1: PICKUP LOCATION */}
       <View style={styles.addressRow}>
-        {/* Blue dot marker - matching CityLinks Blue */}
+        {/* Blue dot marker - matching Linkbek Blue */}
         <View style={styles.blueDotWrapper}>
           <View style={styles.blueDot} />
         </View>
@@ -149,7 +149,7 @@ export const PickupDropCard: React.FC<PickupDropCardProps> = ({
           </TouchableOpacity>
         )}
 
-        {/* Search button beside the destination typing input (CityLinks Blue Theme) */}
+        {/* Search button beside the destination typing input (Linkbek Blue Theme) */}
         <TouchableOpacity
           activeOpacity={0.8}
           onPress={onSubmitDestination}
@@ -293,7 +293,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#2563eb', // CityLinks Signature Blue
+    backgroundColor: '#2563eb', // Linkbek Signature Blue
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 14,

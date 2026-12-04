@@ -197,7 +197,7 @@ export const AppUpdateModal: React.FC = () => {
 
             <Text style={styles.title}>New Update Released!</Text>
             <Text style={styles.subtitle}>
-              An official update is now available for CityLinks. Please update to enjoy the latest features, security enhancements, and smooth performance.
+              An official update is now available for Linkbek. Please update to enjoy the latest features, security enhancements, and smooth performance.
             </Text>
           </View>
 

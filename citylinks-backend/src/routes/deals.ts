@@ -43,7 +43,7 @@ const seedDealsIfEmpty = async () => {
           title: "Flat ₹50 Off on Any First Auto or Cab Booking",
           discount: "FLAT ₹50 OFF",
           category: "Transport",
-          merchantName: "CityLinks Rides",
+          merchantName: "Linkbek Rides",
           validUntil: "Use code: FIRST50",
           linkUrl: "/book-transport",
           isActive: true,

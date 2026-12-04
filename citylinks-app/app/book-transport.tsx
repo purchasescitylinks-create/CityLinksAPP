@@ -741,7 +741,7 @@ export default function BookTransportScreen() {
         phone: '9876543210',
         eta: '2 min away',
         image: RIDE_ASSETS.normal,
-        location: 'CityLinks Central Hub',
+        location: 'Linkbek Central Hub',
         latitude: 14.7995,
         longitude: 75.3985,
       },
@@ -1354,7 +1354,7 @@ export default function BookTransportScreen() {
           </View>
         )}
 
-        {/* "CHOOSE A DRIVER" BUTTON (CITYLINKS ROYAL BLUE THEME) */}
+        {/* "CHOOSE A DRIVER" BUTTON (LINKBEK ROYAL BLUE THEME) */}
         {destinationAddress.trim().length > 0 && currentStep === 'HOME' && !isRideSheetOpen && (
           <View style={styles.chooseRideFloatingWrapper}>
             <TouchableOpacity
@@ -1460,7 +1460,7 @@ export default function BookTransportScreen() {
               }}
             />
 
-            {/* Instant Book Button (CityLinks Signature Blue) */}
+            {/* Instant Book Button (Linkbek Signature Blue) */}
             <TouchableOpacity
               activeOpacity={0.88}
               onPress={handleStartBooking}
@@ -1952,7 +1952,7 @@ export default function BookTransportScreen() {
                   </View>
                   <Text style={styles.emptyOngoingTitle}>No Past Trips Found</Text>
                   <Text style={styles.emptyOngoingSubtitle}>
-                    When you take trips with CityLinks Transport, your complete history, receipts, and invoices will show up here.
+                    When you take trips with Linkbek Transport, your complete history, receipts, and invoices will show up here.
                   </Text>
                   <TouchableOpacity
                     activeOpacity={0.85}
@@ -2300,7 +2300,7 @@ const styles = StyleSheet.create({
     color: '#0f172a',
   },
 
-  // CHOOSE A RIDE FLOATING BUTTON (CityLinks Signature Blue)
+  // CHOOSE A RIDE FLOATING BUTTON (Linkbek Signature Blue)
   chooseRideFloatingWrapper: {
     position: 'absolute',
     bottom: 74,
@@ -2449,7 +2449,7 @@ const styles = StyleSheet.create({
     paddingBottom: 60,
   },
 
-  // Confirm Booking Button (CityLinks Signature Blue)
+  // Confirm Booking Button (Linkbek Signature Blue)
   bookConfirmBtn: {
     flexDirection: 'row',
     alignItems: 'center',

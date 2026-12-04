@@ -275,7 +275,7 @@ export const DriverStatusSheet: React.FC<DriverStatusSheetProps> = ({
                 <Text style={styles.driverNameText}>{driverName}</Text>
                 <CheckCircle size={15} color="#2563eb" style={{ marginLeft: 4 }} />
               </View>
-              <Text style={styles.driverRoleText}>CityLinks Transport Partner</Text>
+              <Text style={styles.driverRoleText}>Linkbek Transport Partner</Text>
               <Text style={styles.driverPhoneText}>Ph: +91 {driverPhone}</Text>
 
               {/* Driver Location */}

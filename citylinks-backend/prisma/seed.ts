@@ -478,7 +478,7 @@ export async function seedAll() {
     {
       title: 'Custom Local & On-Demand Labor Services',
       category: 'Others',
-      providerName: 'CityLinks Verified Experts',
+      providerName: 'Linkbek Verified Experts',
       phone: '09449084242',
       rating: 4.9,
       reviewCount: 150,
@@ -522,7 +522,7 @@ export async function seedAll() {
       vehicleType: 'Normal Car',
       categoryCode: 'normal',
       phone: '9876543210',
-      location: 'CityLinks Central Hub',
+      location: 'Linkbek Central Hub',
       fareLabel: '₹22/km + ₹40 base',
       eta: '2 min',
       rating: 4.8,
@@ -716,7 +716,7 @@ export async function seedAll() {
       title: 'Flat ₹50 Off on Any First Auto or Cab Booking',
       discount: 'FLAT ₹50 OFF',
       category: 'Transport',
-      merchantName: 'CityLinks Rides',
+      merchantName: 'Linkbek Rides',
       validUntil: 'Use code: FIRST50',
       linkUrl: '/book-transport',
       isActive: true,
@@ -1078,7 +1078,7 @@ export async function seedAll() {
   // 12. Seed Notifications sent by Super Admin
   const sampleNotifications = [
     {
-      title: '🎉 Welcome to CityLinks!',
+      title: '🎉 Welcome to Linkbek!',
       message: 'Find trusted local stores, book verified home services, and shop products in your neighbourhood with doorstep delivery.',
       type: 'promo',
       isRead: false,

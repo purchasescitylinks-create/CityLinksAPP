@@ -56,7 +56,7 @@ export default function AdminDealsScreen() {
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [dealTitle, setDealTitle] = useState('');
   const [dealDiscount, setDealDiscount] = useState('30% OFF');
-  const [dealMerchant, setDealMerchant] = useState('CityLinks Special');
+  const [dealMerchant, setDealMerchant] = useState('Linkbek Special');
   const [dealCategory, setDealCategory] = useState('Shopping');
   const [dealValidUntil, setDealValidUntil] = useState('Limited time offer');
   const [dealLinkUrl, setDealLinkUrl] = useState('/deals');
@@ -194,7 +194,7 @@ export default function AdminDealsScreen() {
       // Reset
       setDealTitle('');
       setDealDiscount('30% OFF');
-      setDealMerchant('CityLinks Special');
+      setDealMerchant('Linkbek Special');
       setDealCategory('Shopping');
       setDealValidUntil('Limited time offer');
       setDealLinkUrl('/deals');
@@ -776,7 +776,7 @@ export default function AdminDealsScreen() {
                     value={dealMerchant}
                     onChangeText={setDealMerchant}
                     maxLength={50}
-                    placeholder="e.g. Renuka Appliances, CityLinks Special"
+                    placeholder="e.g. Renuka Appliances, Linkbek Special"
                     placeholderTextColor="#94a3b8"
                     style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 13, fontWeight: '600' }}
                   />
@@ -950,7 +950,7 @@ export default function AdminDealsScreen() {
                     🎉 {dealDiscount.trim()} at {dealMerchant.trim()}!
                   </Text>
                   <Text style={{ fontSize: 11, color: '#92400e', marginTop: 2 }}>
-                    {dealTitle.trim() || 'Special promotional deal'}! Valid: {dealValidUntil || 'Limited time'}. Check Deals & Offers in CityLinks!
+                    {dealTitle.trim() || 'Special promotional deal'}! Valid: {dealValidUntil || 'Limited time'}. Check Deals & Offers in Linkbek!
                   </Text>
                 </View>
 

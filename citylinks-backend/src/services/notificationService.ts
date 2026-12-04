@@ -13,7 +13,7 @@ export interface CreateNotificationParams {
 }
 
 /**
- * Centralized Notification Service for CityLinks:
+ * Centralized Notification Service for Linkbek:
  * 1. Writes notification to PostgreSQL database (displayed in in-app notification center & badge counter)
  * 2. Immediately dispatches real-time Firebase Cloud Messaging (FCM) Push Notification to mobile device(s)
  */

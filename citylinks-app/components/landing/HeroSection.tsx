@@ -20,7 +20,7 @@ const HeroSection = () => {
         className="text-4xl sm:text-5xl md:text-6xl font-bold tracking-tight mb-6 text-foreground text-center"
       >
         Welcome to{' '}
-        <Text className="text-primary">CityLinks</Text>
+        <Text className="text-primary">Linkbek</Text>
       </Animated.Text>
 
       <Animated.Text 

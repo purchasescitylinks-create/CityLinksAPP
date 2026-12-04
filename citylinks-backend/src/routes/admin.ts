@@ -301,7 +301,7 @@ router.post('/app-release', authenticateToken, async (req: AuthenticatedRequest,
       const notifTitle = `🚀 New Update Released: ${cleanVersion}!`;
       const notifMessage = cleanNotes
         ? `New update (${cleanVersion}) is available: ${cleanNotes}. Tap to update now!`
-        : `A new version of CityLinks (${cleanVersion}) is available. Tap to update now!`;
+        : `A new version of Linkbek (${cleanVersion}) is available. Tap to update now!`;
 
       await createAndSendNotification({
         userId: null, // Broadcast to all users!

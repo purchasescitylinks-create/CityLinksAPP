@@ -156,7 +156,7 @@ export async function startGoogleOAuthFlow(
       };
     }
 
-    // Authenticate with CityLinks backend
+    // Authenticate with Linkbek backend
     const backendRes = await apiClient.post('/auth/google', {
       idToken: resIdToken,
       user: {

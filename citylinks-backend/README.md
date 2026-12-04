@@ -1,6 +1,6 @@
-# 🏙️ CityLinks Platform - Complete Developer & VPS Operations Manual
+# 🏙️ Linkbek Platform - Complete Developer & VPS Operations Manual
 
-Welcome to the **CityLinks** repository! This document contains all essential commands, operational procedures, environment toggling steps, and Hostinger VPS server management instructions.
+Welcome to the **Linkbek** repository! This document contains all essential commands, operational procedures, environment toggling steps, and Hostinger VPS server management instructions.
 
 ---
 

@@ -2708,7 +2708,7 @@ export default function MerchantDashboardScreen() {
                     🎉 {dealDiscount.trim() || '20% OFF'} at {shop?.name || 'Your Store'}!
                   </Text>
                   <Text style={{ fontSize: 11, color: '#92400e', marginTop: 2 }}>
-                    {dealTitle.trim() || 'Special store discount offer'}! Valid: {dealValidUntil || 'Limited time'}. Check out Deals & Offers in CityLinks!
+                    {dealTitle.trim() || 'Special store discount offer'}! Valid: {dealValidUntil || 'Limited time'}. Check out Deals & Offers in Linkbek!
                   </Text>
                 </View>
 

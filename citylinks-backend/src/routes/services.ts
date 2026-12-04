@@ -105,7 +105,7 @@ const seedServicesIfEmpty = async () => {
           data: {
             title: "General & Custom Home Services",
             category: "Others",
-            providerName: "CityLinks Multi-Task Experts",
+            providerName: "Linkbek Multi-Task Experts",
             phone: "9845119900",
             rating: 4.8,
             priceLabel: "₹199 onwards",

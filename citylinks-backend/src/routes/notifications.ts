@@ -651,7 +651,7 @@ router.post('/unregister-token', async (req, res) => {
 router.post('/test-push', optionalAuthToken, async (req: AuthenticatedRequest, res) => {
   try {
     const userId = req.user?.id || null;
-    const title = req.body.title || '🔔 CityLinks Test Notification';
+    const title = req.body.title || '🔔 Linkbek Test Notification';
     const message = req.body.message || 'Push notification system is working perfectly on your mobile phone!';
 
     const notif = await createAndSendNotification({

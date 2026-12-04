@@ -362,13 +362,13 @@ export default function Index() {
       <SafeAreaView edges={['top']} className="bg-white">
         {/* Header Navbar */}
         <View className="flex-row items-center justify-between px-4 py-3 bg-white relative z-20">
-          {/* Logo & CityLinks Brand Name */}
+          {/* Logo & Linkbek Brand Name */}
           <TouchableOpacity
             activeOpacity={0.8}
             onPress={scrollToTop}
             className="flex-row items-center flex-1 mr-2"
             accessibilityRole="button"
-            accessibilityLabel="CityLinks Home"
+            accessibilityLabel="Linkbek Home"
           >
             <Image
               source={require('../assets/images/logo.png')}
@@ -645,7 +645,7 @@ export default function Index() {
               </Text>
 
               <Text className="text-sm text-slate-500 text-center mb-6 leading-5">
-                Are you sure you want to sign out from CityLinks?
+                Are you sure you want to sign out from Linkbek?
               </Text>
 
               {/* Action Buttons */}

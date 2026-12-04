@@ -41,7 +41,7 @@ export async function ensureNotificationChannels(): Promise<void> {
 
   try {
     await Notifications.setNotificationChannelAsync('citylinks_alerts', {
-      name: 'CityLinks Alerts & Stores',
+      name: 'Linkbek Alerts & Stores',
       importance: Notifications.AndroidImportance.MAX,
       vibrationPattern: [0, 250, 250, 250],
       lightColor: '#2563eb',
@@ -102,7 +102,7 @@ export async function triggerLocalNotification(
 /**
  * Registers this device with Firebase Cloud Messaging (FCM) or local gateway,
  * configures Android high-priority notification channels,
- * and saves the device push token to the CityLinks backend.
+ * and saves the device push token to the Linkbek backend.
  */
 export async function registerForPushNotificationsAsync(): Promise<string | null> {
   if (!Notifications) {
@@ -167,7 +167,7 @@ export async function registerForPushNotificationsAsync(): Promise<string | null
       } catch (idErr) {}
     }
 
-    // 6. Sync token to CityLinks backend
+    // 6. Sync token to Linkbek backend
     if (token) {
       await syncTokenWithBackend(token);
     }
@@ -187,7 +187,7 @@ export async function syncTokenWithBackend(token: string) {
       token,
       platform: Platform.OS,
     });
-    console.log('🚀 [Push] Device token registered with CityLinks backend:', token.slice(0, 25) + '...');
+    console.log('🚀 [Push] Device token registered with Linkbek backend:', token.slice(0, 25) + '...');
   } catch (error: any) {
     console.log('[Push] Token register response:', error?.response?.data || error?.message);
   }

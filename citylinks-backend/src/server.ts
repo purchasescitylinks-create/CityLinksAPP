@@ -47,7 +47,7 @@ app.use('/api/orders', orderRoutes);
 app.use('/api/upload', uploadRoutes);
 
 app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', message: 'CityLinks API is running' });
+  res.json({ status: 'ok', message: 'Linkbek API is running' });
 });
 
 // Public App Release Endpoint - Checks for latest published version

@@ -852,7 +852,7 @@ export default function DashboardScreen() {
               {isSuperAdmin ? 'Super Admin Hub' : 'Partner Dashboard'}
             </Text>
             <Text className="text-xs text-slate-400">
-              {isSuperAdmin ? 'Governance & Approvals' : 'CityLinks Business Hub'}
+              {isSuperAdmin ? 'Governance & Approvals' : 'Linkbek Business Hub'}
             </Text>
           </View>
 
@@ -1291,7 +1291,7 @@ export default function DashboardScreen() {
                 style={{ flex: 1, flexShrink: 1, marginLeft: 10 }}
                 numberOfLines={1}
               >
-                {activeUser?.fullName || activeUser?.firstName || 'CityLinks Partner'}
+                {activeUser?.fullName || activeUser?.firstName || 'Linkbek Partner'}
               </Text>
             </View>
 
@@ -2079,7 +2079,7 @@ export default function DashboardScreen() {
                   Verified Pro
                 </Text>
                 <Text className="text-[11px] font-bold text-slate-400 mt-0.5">
-                  CityLinks Certified
+                  Linkbek Certified
                 </Text>
               </View>
 
@@ -2348,7 +2348,7 @@ export default function DashboardScreen() {
                   Verified Pro
                 </Text>
                 <Text className="text-[11px] font-bold text-slate-400 mt-0.5">
-                  CityLinks Certified
+                  Linkbek Certified
                 </Text>
               </View>
 

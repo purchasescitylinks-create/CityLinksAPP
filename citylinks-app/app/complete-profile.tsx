@@ -212,7 +212,7 @@ export default function CompleteProfileScreen() {
       };
       await AsyncStorage.setItem('user_data', JSON.stringify(updatedUser));
 
-      showSuccess(`Profile setup complete! Welcome, ${res.data.user.fullName || 'there'}!`, 'Welcome to CityLinks');
+      showSuccess(`Profile setup complete! Welcome, ${res.data.user.fullName || 'there'}!`, 'Welcome to Linkbek');
 
       // Navigate to the particular logged page or home
       const destination = getParticularLoggedPage(updatedUser, params.redirect as string);
@@ -258,7 +258,7 @@ export default function CompleteProfileScreen() {
               Complete Your Profile
             </Text>
             <Text className="text-slate-500 text-sm mt-1 text-center">
-              Set up your details to get started with CityLinks
+              Set up your details to get started with Linkbek
             </Text>
           </View>
 

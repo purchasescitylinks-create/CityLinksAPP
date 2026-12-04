@@ -173,7 +173,7 @@ export const LiveNotificationBanner: React.FC = () => {
 
         <View style={{ flex: 1, marginLeft: 12 }}>
           <View style={styles.metaRow}>
-            <Text style={styles.appTitle}>CityLinks • Just now</Text>
+            <Text style={styles.appTitle}>Linkbek • Just now</Text>
           </View>
           <Text style={styles.bannerTitle} numberOfLines={1}>
             {activeNotif.title}

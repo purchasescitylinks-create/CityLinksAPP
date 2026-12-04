@@ -22,7 +22,7 @@ export const seedTransportIfEmpty = async () => {
           vehicleType: 'Car',
           categoryCode: 'normal',
           phone: '9876543210',
-          location: 'CityLinks Central Hub',
+          location: 'Linkbek Central Hub',
           fareLabel: '₹22/km + ₹40 base',
           eta: '2 min',
           rating: 4.8,
@@ -1057,7 +1057,7 @@ router.post('/bookings/:id/complete', optionalAuthToken, async (req: Authenticat
         await createAndSendNotification({
           userId: booking.userId,
           title: '🎉 Ride Completed!',
-          message: `Ride completed successfully! Thank you for riding with CityLinks.`,
+          message: `Ride completed successfully! Thank you for riding with Linkbek.`,
           type: 'transport',
           route: '/book-transport',
           data: {

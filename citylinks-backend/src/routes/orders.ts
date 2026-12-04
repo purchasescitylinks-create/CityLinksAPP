@@ -478,7 +478,7 @@ router.post('/create-cashfree-session', authenticateToken, async (req: Authentic
     );
 
     // Create session with Cashfree
-    const returnUrl = `https://api.citylinks.in/api/orders/cashfree-return?order_id=${orderId}`;
+    const returnUrl = `https://connect.linkbek.com/api/orders/cashfree-return?order_id=${orderId}`;
     const cfOrder = await createCashfreePaymentOrder({
       orderId,
       orderAmount: Number(totalAmount),

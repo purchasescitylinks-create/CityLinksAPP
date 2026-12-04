@@ -511,7 +511,7 @@ export default function OrdersScreen() {
               </Text>
 
               <Text style={{ fontSize: 13, color: '#475569', textAlign: 'center', lineHeight: 19, marginBottom: 18, paddingHorizontal: 4 }}>
-                Thank you for shopping with <Text style={{ fontWeight: 'bold', color: '#16a34a' }}>CityLinks</Text>! We hope you loved your order from{' '}
+                Thank you for shopping with <Text style={{ fontWeight: 'bold', color: '#16a34a' }}>Linkbek</Text>! We hope you loved your order from{' '}
                 <Text style={{ fontWeight: 'bold', color: '#0f172a' }}>
                   {receivedOrderDetails?.shopName || 'the store'}
                 </Text>
@@ -523,7 +523,7 @@ export default function OrdersScreen() {
                 <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
                   <Sparkles size={14} color="#f59e0b" />
                   <Text style={{ fontSize: 11, fontWeight: '800', color: '#0f172a', marginLeft: 4 }}>
-                    DISCOVER MORE ON CITYLINKS
+                    DISCOVER MORE ON LINKBEK
                   </Text>
                 </View>
                 <Text style={{ fontSize: 11, color: '#64748b', lineHeight: 16 }}>

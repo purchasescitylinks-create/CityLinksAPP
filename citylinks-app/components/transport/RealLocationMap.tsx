@@ -103,7 +103,7 @@ export const RealLocationMap: React.FC<RealLocationMapProps> = ({
             border: none;
           }
 
-          /* User Radar Pulsing Pin (Pickup A) - CityLinks Signature Blue Theme */
+          /* User Radar Pulsing Pin (Pickup A) - Linkbek Signature Blue Theme */
           .pickup-pin-container {
             width: 60px;
             height: 60px;
@@ -299,7 +299,7 @@ export const RealLocationMap: React.FC<RealLocationMapProps> = ({
                 lineJoin: 'round'
               }).addTo(map);
 
-              // Inner vibrant navigation line (CityLinks Royal Blue)
+              // Inner vibrant navigation line (Linkbek Royal Blue)
               L.polyline(coordsList, {
                 color: '#2563eb',
                 weight: 4.5,

@@ -588,7 +588,7 @@ export default function ProfileScreen() {
               </Text>
             </View>
             <Text className="text-xs text-slate-500 mb-4 leading-4">
-              Permanently delete your CityLinks account and all associated personal and identity data. This action cannot be undone.
+              Permanently delete your Linkbek account and all associated personal and identity data. This action cannot be undone.
             </Text>
             <TouchableOpacity
               activeOpacity={0.8}

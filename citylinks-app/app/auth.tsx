@@ -309,7 +309,7 @@ const AuthPage = () => {
               />
               <Text className={`${isKeyboardVisible ? 'text-xl' : 'text-2xl'} font-bold text-foreground mb-1`}>
                 {isLogin ? "Sign in to " : "Join "}
-                <Text className="text-primary">CityLinks</Text>
+                <Text className="text-primary">Linkbek</Text>
               </Text>
               {!isKeyboardVisible && (
                 <Text className="text-sm text-muted-foreground text-center">

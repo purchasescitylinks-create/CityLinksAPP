@@ -15,7 +15,7 @@ const inflightPromises = new Map<string, Promise<any>>();
 const CACHE_STORAGE_PREFIX = '@citylinks_cache_';
 
 /**
- * High-performance Cache Manager for CityLinks Mobile App
+ * High-performance Cache Manager for Linkbek Mobile App
  * - In-memory cache for instant synchronous lookups
  * - In-flight request deduplication to prevent concurrent duplicate backend calls
  * - Persistent storage fallback for offline / immediate load

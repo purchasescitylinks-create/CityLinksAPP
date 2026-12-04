@@ -1310,7 +1310,7 @@ export default function TransportDashboardScreen() {
                   ** Note: Register your primary vehicle below. You can register up to a maximum of 3 vehicles under your driver ID in your Transport Dashboard.
                 </Text>
                 <Text className="text-[11px] text-amber-800 mt-1">
-                  Only commercial yellow color vehicle number plates are allowed to register in CityLinks Transport.
+                  Only commercial yellow color vehicle number plates are allowed to register in Linkbek Transport.
                 </Text>
               </View>
             </View>
@@ -1793,7 +1793,7 @@ export default function TransportDashboardScreen() {
               </View>
             </View>
             <Text className="text-xs text-slate-500 mb-4">
-              Registered ID & document verification details with CityLinks
+              Registered ID & document verification details with Linkbek
             </Text>
 
             <View className="space-y-3.5 gap-y-3.5">
@@ -2054,7 +2054,7 @@ export default function TransportDashboardScreen() {
                     ** Note: Register your primary vehicle below. You can register up to a maximum of 3 vehicles under your driver ID in your Transport Dashboard.
                   </Text>
                   <Text className="text-[10px] text-amber-800 mt-1">
-                    Only commercial yellow color vehicle number plates are allowed to register in CityLinks Transport.
+                    Only commercial yellow color vehicle number plates are allowed to register in Linkbek Transport.
                   </Text>
                 </View>
               </View>

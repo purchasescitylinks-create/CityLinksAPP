@@ -110,7 +110,7 @@ export default function OAuthRedirectScreen() {
           <ShieldCheck size={36} color="#2563eb" />
         </View>
         <Text style={styles.title}>Signing you in...</Text>
-        <Text style={styles.subtitle}>Setting up your CityLinks account</Text>
+        <Text style={styles.subtitle}>Setting up your Linkbek account</Text>
         <ActivityIndicator size="small" color="#2563eb" style={styles.spinner} />
       </View>
     </View>

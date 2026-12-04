@@ -248,7 +248,7 @@ const SwipeableNotificationCard: React.FC<SwipeableNotificationCardProps> = ({
                       ? '🚀 App Update'
                       : notification.type === 'promo'
                         ? 'Special Offer'
-                        : 'CityLinks Alert'}
+                        : 'Linkbek Alert'}
                   </Text>
                 </View>
 
@@ -481,14 +481,14 @@ export default function NotificationsScreen() {
 
       // 1. Immediately trigger native Android system notification (status bar icon, pull-down alert, sound, vibration)
       await triggerLocalNotification(
-        '🔔 CityLinks Mobile Push Alert',
+        '🔔 Linkbek Mobile Push Alert',
         'Your push notification system is working properly on this mobile phone!',
         { type: 'test_alert', route: '/notifications' }
       );
 
       // 2. Also dispatch via backend API to test server push & database insertion
       await apiClient.post('/notifications/test-push', {
-        title: '🔔 CityLinks Mobile Push Alert',
+        title: '🔔 Linkbek Mobile Push Alert',
         message: 'Your push notification system is working properly on this mobile device!',
       });
 

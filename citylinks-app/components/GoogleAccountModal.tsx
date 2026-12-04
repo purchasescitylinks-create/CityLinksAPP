@@ -84,7 +84,7 @@ export const GoogleAccountModal: React.FC<GoogleAccountModalProps> = ({
               </View>
 
               <Text style={styles.headerSubtitle}>
-                Choose an account to continue to <Text style={{ fontWeight: '700', color: '#2563eb' }}>CityLinks</Text>
+                Choose an account to continue to <Text style={{ fontWeight: '700', color: '#2563eb' }}>Linkbek</Text>
               </Text>
 
               {loading ? (
@@ -178,7 +178,7 @@ export const GoogleAccountModal: React.FC<GoogleAccountModalProps> = ({
               {/* Security Footer */}
               <View style={styles.footerNote}>
                 <Text style={styles.footerText}>
-                  To continue, Google will share your name, email address, and profile picture with CityLinks. 100% Free & Secure.
+                  To continue, Google will share your name, email address, and profile picture with Linkbek. 100% Free & Secure.
                 </Text>
               </View>
             </KeyboardAvoidingView>

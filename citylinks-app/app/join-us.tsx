@@ -468,7 +468,7 @@ export default function JoinUsScreen() {
 
   const handleSubmit = async () => {
     if (!userToken) {
-      showError('Please sign in or create an account to join CityLinks.', 'Sign In Required');
+      showError('Please sign in or create an account to join Linkbek.', 'Sign In Required');
       router.push('/auth' as any);
       return;
     }
@@ -698,7 +698,7 @@ export default function JoinUsScreen() {
           Checking Application Status...
         </Text>
         <Text className="text-xs text-slate-400 mt-1">
-          Connecting to CityLinks Haveri servers
+          Connecting to Linkbek Haveri servers
         </Text>
       </View>
     );
@@ -740,7 +740,7 @@ export default function JoinUsScreen() {
             </TouchableOpacity>
             <View className="items-center">
               <Text className="text-lg font-bold text-slate-900">Application Status</Text>
-              <Text className="text-xs text-slate-400">CityLinks Partner Program</Text>
+              <Text className="text-xs text-slate-400">Linkbek Partner Program</Text>
             </View>
             <TouchableOpacity
               onPress={() => fetchMyStatus(true)}
@@ -886,7 +886,7 @@ export default function JoinUsScreen() {
               }}
             >
               <Text style={{ fontSize: 11, fontWeight: '700', color: '#94a3b8' }}>
-                — CityLinks Merchant Community
+                — Linkbek Merchant Community
               </Text>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <ShieldCheck size={14} color="#10b981" />
@@ -1140,7 +1140,7 @@ export default function JoinUsScreen() {
             <ChevronLeft size={22} color="#1e293b" />
           </TouchableOpacity>
           <View className="items-center">
-            <Text className="text-lg font-bold text-slate-900">Join CityLinks</Text>
+            <Text className="text-lg font-bold text-slate-900">Join Linkbek</Text>
             <Text className="text-xs text-slate-400">Partner & Vendor Application</Text>
           </View>
           <View className="w-10" />
@@ -1164,7 +1164,7 @@ export default function JoinUsScreen() {
               <View className="w-8 h-8 rounded-xl bg-white/20 items-center justify-center mr-2.5">
                 <Sparkles size={18} color="#ffffff" />
               </View>
-              <Text className="text-white font-bold text-lg">Grow with CityLinks</Text>
+              <Text className="text-white font-bold text-lg">Grow with Linkbek</Text>
             </View>
             <Text className="text-indigo-100 text-xs leading-relaxed">
               Register your store, offer digital services, or operate transport in Haveri. Once approved by the Super Admin, your account dashboard will be unlocked with full features.

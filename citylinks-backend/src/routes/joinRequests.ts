@@ -34,7 +34,7 @@ const getRoleDisplayName = (r: Role) => {
 
 /**
  * POST /api/join-requests
- * Submit a request to join CityLinks
+ * Submit a request to join Linkbek
  */
 router.post('/', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
   try {
@@ -598,7 +598,7 @@ router.patch('/:id/approve', authenticateToken, async (req: AuthenticatedRequest
     await createAndSendNotification({
       userId: request.userId,
       title: '🎉 Application Approved!',
-      message: `Congratulations! Your request to join CityLinks as a ${roleFriendlyName} has been approved. Your dashboard is now active!`,
+      message: `Congratulations! Your request to join Linkbek as a ${roleFriendlyName} has been approved. Your dashboard is now active!`,
       type: 'alert',
       route: '/dashboard',
     });
@@ -624,7 +624,7 @@ router.patch('/:id/approve', authenticateToken, async (req: AuthenticatedRequest
       await createAndSendNotification({
         userId: null,
         title: `💻 New Digital Specialist: ${request.shopName}!`,
-        message: `${request.shopName} (${request.serviceType || 'Digital Services'}) is now available on CityLinks for digital projects.`,
+        message: `${request.shopName} (${request.serviceType || 'Digital Services'}) is now available on Linkbek for digital projects.`,
         type: 'service',
         route: '/digital-services',
       });
@@ -632,7 +632,7 @@ router.patch('/:id/approve', authenticateToken, async (req: AuthenticatedRequest
       await createAndSendNotification({
         userId: null,
         title: `🚖 New Driver Partner: ${request.shopName}!`,
-        message: `${request.shopName} is now accepting ride bookings in CityLinks Transport.`,
+        message: `${request.shopName} is now accepting ride bookings in Linkbek Transport.`,
         type: 'transport',
         route: '/book-transport',
       });

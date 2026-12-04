@@ -469,7 +469,7 @@ export default function ProductDetailScreen() {
 
           {/* 6. LOCAL SHOPPING PERKS */}
           <View className="bg-white mx-4 rounded-2xl p-4 border border-slate-200/80 shadow-xs mb-3">
-            <Text className="text-xs font-bold text-slate-900 mb-2">CityLinks Delivery & Trust</Text>
+            <Text className="text-xs font-bold text-slate-900 mb-2">Linkbek Delivery & Trust</Text>
 
             <View className="flex-row items-center mb-2.5">
               <Truck size={15} color="#2563eb" />

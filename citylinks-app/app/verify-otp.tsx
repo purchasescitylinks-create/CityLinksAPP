@@ -93,7 +93,7 @@ const VerifyOTP = () => {
           const destination = getParticularLoggedPage(response.data.user, params.redirect as string);
           
           if (response.data.isProfileComplete) {
-            showSuccess(`Welcome to CityLinks, ${userName}!`, "Account Verified");
+            showSuccess(`Welcome to Linkbek, ${userName}!`, "Account Verified");
             setTimeout(() => {
               router.replace(destination as any);
             }, 800);

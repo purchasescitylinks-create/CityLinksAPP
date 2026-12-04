@@ -2,9 +2,9 @@ import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // ==============================================================================
-// CITYLINKS API URL CONFIGURATION
+// LINKBEK API URL CONFIGURATION
 // Controlled by your .env file:
-// - When EXPO_PUBLIC_API_URL is active in .env -> Uses Live Production (https://api.citylinks.in/api)
+// - When EXPO_PUBLIC_API_URL is active in .env -> Uses Live Production (https://connect.linkbek.com/api)
 // - When EXPO_PUBLIC_API_URL is commented (#) in .env -> Automatically runs on Localhost
 // ==============================================================================
 import Constants from 'expo-constants';
@@ -13,7 +13,7 @@ import { queryCache } from '../utils/queryCache';
 
 export type ApiEnvironment = 'production' | 'local';
 
-export const PROD_API_URL = 'https://api.citylinks.in/api';
+export const PROD_API_URL = 'https://connect.linkbek.com/api';
 
 // Dynamically detect the local machine's IP address from Expo/Metro:
 export const getLocalApiUrl = () => {
@@ -27,7 +27,7 @@ export const getLocalApiUrl = () => {
 export const LOCAL_FALLBACK_URL = getLocalApiUrl();
 
 // Automatically resolve base URL:
-// In standalone/production APK builds (no Metro server attached or !__DEV__), ALWAYS default to PROD_API_URL (https://api.citylinks.in/api).
+// In standalone/production APK builds (no Metro server attached or !__DEV__), ALWAYS default to PROD_API_URL (https://connect.linkbek.com/api).
 export const getInitialApiUrl = (): string => {
   if (process.env.EXPO_PUBLIC_API_URL) {
     return process.env.EXPO_PUBLIC_API_URL;
@@ -58,7 +58,7 @@ export const onApiEnvironmentChange = (cb: EnvListener) => {
 
 export const getActiveApiEnvironment = (): ApiEnvironment => {
   const current = apiClient.defaults.baseURL || INITIAL_BASE_URL;
-  return current.includes('api.citylinks.in') ? 'production' : 'local';
+  return current.includes('connect.linkbek.com') ? 'production' : 'local';
 };
 
 export const switchApiEnvironment = async (env: ApiEnvironment): Promise<string> => {
@@ -66,7 +66,7 @@ export const switchApiEnvironment = async (env: ApiEnvironment): Promise<string>
   apiClient.defaults.baseURL = newUrl;
   await AsyncStorage.setItem('@citylinks_api_env_override', env).catch(() => {});
   await queryCache.clear();
-  console.log(`[CityLinks API] ⚡ Switched instantly to ${env.toUpperCase()} (${newUrl})`);
+  console.log(`[Linkbek API] ⚡ Switched instantly to ${env.toUpperCase()} (${newUrl})`);
   envListeners.forEach((listener) => {
     try {
       listener(env, newUrl);
@@ -79,13 +79,13 @@ export const switchApiEnvironment = async (env: ApiEnvironment): Promise<string>
 AsyncStorage.getItem('@citylinks_api_env_override').then((saved) => {
   if (saved === 'production' && process.env.EXPO_PUBLIC_API_URL) {
     apiClient.defaults.baseURL = PROD_API_URL;
-    console.log('[CityLinks API] Active environment: PRODUCTION (https://api.citylinks.in/api)');
+    console.log('[Linkbek API] Active environment: PRODUCTION (https://connect.linkbek.com/api)');
   } else if (saved === 'local' || !process.env.EXPO_PUBLIC_API_URL) {
     apiClient.defaults.baseURL = getLocalApiUrl();
-    console.log('[CityLinks API] Active environment: LOCAL (', apiClient.defaults.baseURL, ')');
+    console.log('[Linkbek API] Active environment: LOCAL (', apiClient.defaults.baseURL, ')');
   } else {
     apiClient.defaults.baseURL = INITIAL_BASE_URL;
-    console.log('[CityLinks API] Connected to:', apiClient.defaults.baseURL);
+    console.log('[Linkbek API] Connected to:', apiClient.defaults.baseURL);
   }
 }).catch(() => {});
 

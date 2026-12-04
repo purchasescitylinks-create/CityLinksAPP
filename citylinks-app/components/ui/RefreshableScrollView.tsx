@@ -12,7 +12,7 @@ export interface AppRefreshControlProps extends Partial<RefreshControlProps> {
 }
 
 /**
- * Standardized Pull-To-Refresh Control for CityLinks
+ * Standardized Pull-To-Refresh Control for Linkbek
  * Use directly on FlatList, SectionList, or custom scroll views
  */
 export function AppRefreshControl({
@@ -64,7 +64,7 @@ export interface RefreshableScrollViewProps extends ScrollViewProps {
 
 /**
  * Universal RefreshableScrollView component
- * Supports pull-to-refresh on all present & future CityLinks pages
+ * Supports pull-to-refresh on all present & future Linkbek pages
  */
 export default function RefreshableScrollView({
   children,

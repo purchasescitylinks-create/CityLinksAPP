@@ -70,7 +70,7 @@ export async function createCashfreePaymentOrder(params: CreateOrderParams) {
     order_currency: params.orderCurrency || 'INR',
     customer_details: {
       customer_id: params.customerId,
-      customer_name: params.customerName || 'CityLinks Customer',
+      customer_name: params.customerName || 'Linkbek Customer',
       customer_email: params.customerEmail || 'support@citylinks.in',
       customer_phone: params.customerPhone.replace(/[^0-9]/g, '').slice(-10) || '9999999999',
     },

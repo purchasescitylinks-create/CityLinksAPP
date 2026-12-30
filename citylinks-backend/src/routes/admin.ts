@@ -1,7 +1,6 @@
 import { Router, Response } from 'express';
 import { prisma } from '../lib/prisma';
-import { authenticateToken, AuthenticatedRequest } from '../middleware/auth';
-import { Role } from '@prisma/client';
+import { authenticateToken, requireAdmin, AuthenticatedRequest } from '../middleware/auth';
 import { createAndSendNotification } from '../services/notificationService';
 
 const router = Router();
@@ -10,7 +9,7 @@ const router = Router();
  * GET /api/admin/gui-analytics
  * Provides comprehensive metrics for the Super Admin GUI Analyser
  */
-router.get('/gui-analytics', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+router.get('/gui-analytics', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
   try {
     // Total users count
     const totalUsers = await prisma.user.count();
@@ -198,7 +197,7 @@ router.get('/phone-settings', async (req, res) => {
  * PUT /api/admin/phone-settings
  * Super Admin toggle to turn ON/OFF phone number & call button display for shop keepers
  */
-router.put('/phone-settings', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+router.put('/phone-settings', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { showShopPhone } = req.body;
     if (typeof showShopPhone !== 'boolean') {
@@ -262,12 +261,8 @@ router.get('/app-release/latest', async (req, res) => {
  * POST /api/admin/app-release
  * Super Admin releases a new app update and broadcasts to all users
  */
-router.post('/app-release', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+router.post('/app-release', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    if (req.user?.role !== Role.SUPER_ADMIN && req.user?.role !== Role.DEVELOPER) {
-      return res.status(403).json({ error: 'Access denied: Only Super Admins can publish app releases.' });
-    }
-
     const { updateUrl, notes, version } = req.body;
 
     if (!updateUrl || typeof updateUrl !== 'string' || !updateUrl.trim()) {
@@ -341,12 +336,8 @@ router.post('/app-release', authenticateToken, async (req: AuthenticatedRequest,
  * GET /api/admin/payment-gateway-config
  * Fetch current payment gateway configuration (SUPER_ADMIN only)
  */
-router.get('/payment-gateway-config', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+router.get('/payment-gateway-config', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    if (req.user?.role !== Role.SUPER_ADMIN && req.user?.role !== Role.DEVELOPER) {
-      return res.status(403).json({ error: 'Access denied: Super Admin authorization required' });
-    }
-
     const row: any = await prisma.$queryRawUnsafe(
       `SELECT "value", "updatedAt" FROM "SystemSetting" WHERE "key" = 'CASHFREE_GATEWAY_CONFIG' LIMIT 1;`
     );
@@ -379,12 +370,8 @@ router.get('/payment-gateway-config', authenticateToken, async (req: Authenticat
  * POST /api/admin/payment-gateway-config
  * Save payment gateway configuration (SUPER_ADMIN only)
  */
-router.post('/payment-gateway-config', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+router.post('/payment-gateway-config', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    if (req.user?.role !== Role.SUPER_ADMIN && req.user?.role !== Role.DEVELOPER) {
-      return res.status(403).json({ error: 'Access denied: Super Admin authorization required' });
-    }
-
     const { appId, secretKey, environment } = req.body;
 
     if (!appId || !secretKey) {

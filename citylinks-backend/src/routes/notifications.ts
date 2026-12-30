@@ -1,7 +1,7 @@
 import express from 'express';
-import { authenticateToken, optionalAuthToken, AuthenticatedRequest } from '../middleware/auth';
+import { authenticateToken, isAdmin, optionalAuthToken, requireAdmin, AuthenticatedRequest } from '../middleware/auth';
 import { prisma } from '../lib/prisma';
-import { sendPushToAll, sendPushToUser } from '../services/firebase';
+import { sendPushToAll } from '../services/firebase';
 import { createAndSendNotification } from '../services/notificationService';
 
 const router = express.Router();
@@ -329,7 +329,8 @@ router.patch('/:id/read', optionalAuthToken, async (req: AuthenticatedRequest, r
       where: { id },
     });
 
-    if (!notification) {
+    const forStaff = notification?.userId === null && /admin|join_request/i.test(notification.type);
+    if (!notification || (notification.userId && notification.userId !== userId) || (forStaff && !isAdmin(req.user))) {
       return res.status(404).json({ error: 'Notification not found' });
     }
 
@@ -536,7 +537,7 @@ router.post('/mark-all-read', optionalAuthToken, async (req: AuthenticatedReques
 });
 
 // POST /api/notifications/admin/send - Super Admin creates/broadcasts a notification
-router.post('/admin/send', authenticateToken, async (req: AuthenticatedRequest, res) => {
+router.post('/admin/send', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res) => {
   try {
     const { title, message, department = 'ALL', durationHours = 24 } = req.body;
 
@@ -648,14 +649,14 @@ router.post('/unregister-token', async (req, res) => {
 });
 
 // POST /api/notifications/test-push - Send a test push notification to verify mobile delivery
-router.post('/test-push', optionalAuthToken, async (req: AuthenticatedRequest, res) => {
+router.post('/test-push', authenticateToken, async (req: AuthenticatedRequest, res) => {
   try {
-    const userId = req.user?.id || null;
+    const userId = req.user!.id;
     const title = req.body.title || '🔔 Linkbek Test Notification';
     const message = req.body.message || 'Push notification system is working perfectly on your mobile phone!';
 
     const notif = await createAndSendNotification({
-      userId: userId, // if user is logged in, send directly to them; if null, broadcast to all devices
+      userId, // only to the person asking
       title,
       message,
       type: 'test_alert',
@@ -674,7 +675,7 @@ router.post('/test-push', optionalAuthToken, async (req: AuthenticatedRequest, r
 });
 
 // GET /api/notifications/test-firebase - Diagnostic check for Firebase Admin and Device Tokens
-router.get('/test-firebase', async (req, res) => {
+router.get('/test-firebase', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const fs = require('fs');
     const path = require('path');

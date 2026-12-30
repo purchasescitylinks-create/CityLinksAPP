@@ -3,7 +3,11 @@ import { cacheResponse, invalidateCache } from '../middleware/cache';
 import { prisma } from '../lib/prisma';
 import { createAndSendNotification } from '../services/notificationService';
 import { deleteCloudflareImage, handleImageReplacement } from '../utils/cloudflareImages';
+import { authenticateToken, isAdmin, requireAdmin, AuthenticatedRequest } from '../middleware/auth';
+import { allowAttempt, TOO_MANY } from '../middleware/limit';
+import { holdsRole, mayChange, nameIsTaken } from '../services/ownership';
 import { deduplicateDatabase } from '../services/deduplicationService';
+import { getShopPhoneDisplayEnabled } from './admin';
 
 const router = express.Router();
 
@@ -315,7 +319,7 @@ const getCategoryEmoji = (category: string): string => {
 };
 
 // Maintenance trigger: Deduplicate all database records
-router.all('/cleanup-duplicates', async (req, res) => {
+router.post('/cleanup-duplicates', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const report = await deduplicateDatabase();
     invalidateCache('/marketplace');
@@ -345,13 +349,15 @@ router.get('/popular', async (req, res) => {
       take: limit * 2,
     });
 
+    const showPhone = getShopPhoneDisplayEnabled();
+
     // Format so it satisfies both ShopItem and PopularItem interfaces
     const formatted = shops.map((shop) => ({
       id: shop.id,
       name: shop.name,
       category: shop.category,
       location: shop.location,
-      phone: shop.phone,
+      phone: showPhone ? shop.phone : null,
       email: shop.email,
       status: shop.status,
       latitude: shop.latitude,
@@ -559,8 +565,12 @@ router.get('/digital-providers', cacheResponse(120), async (req, res) => {
 });
 
 // POST /api/marketplace/digital-providers - Add a new digital service offering
-router.post('/digital-providers', async (req, res) => {
+router.post('/digital-providers', authenticateToken, async (req: AuthenticatedRequest, res) => {
   try {
+    const user = req.user!;
+    if (!isAdmin(user) && !(await holdsRole(user, 'DIGITAL_SERVICE_PROVIDER'))) {
+      return res.status(403).json({ error: 'Only approved digital service providers can publish here.' });
+    }
     const {
       name,
       serviceType,
@@ -580,8 +590,15 @@ router.post('/digital-providers', async (req, res) => {
       return res.status(400).json({ error: 'Digital service domain / category is required' });
     }
 
+    if (!isAdmin(user) && (await nameIsTaken(name, user.id))) {
+      return res.status(409).json({ error: 'Another business already uses this name.' });
+    }
+    // Every new entry is pushed to all phones.
+    if (!isAdmin(user) && !allowAttempt(`publish:${user.id}`, 20, 60)) return res.status(429).json({ error: TOO_MANY });
+
     const newProvider = await prisma.digitalServiceProvider.create({
       data: {
+        ownerId: isAdmin(user) ? null : user.id,
         name: name.trim(),
         serviceType: serviceType.trim(),
         priceLabel: priceLabel ? priceLabel.trim() : 'Contact for quote',
@@ -639,21 +656,28 @@ router.post('/digital-providers', async (req, res) => {
   }
 });
 
+/** The entry, if this person may change it. Otherwise it answers and returns null. */
+async function changeableProvider(req: AuthenticatedRequest, res: express.Response) {
+  const provider = await prisma.digitalServiceProvider.findUnique({ where: { id: String(req.params.id) }, omit: { ownerId: false } });
+  if (!provider) {
+    res.status(404).json({ error: 'Digital service provider not found' });
+    return null;
+  }
+  if (!mayChange(req.user!, provider)) {
+    res.status(403).json({ error: 'You can only change your own services.' });
+    return null;
+  }
+  return provider;
+}
+
 // DELETE /api/marketplace/digital-providers/:id - Delete a digital service offering
-router.delete('/digital-providers/:id', async (req, res) => {
+router.delete('/digital-providers/:id', authenticateToken, async (req: AuthenticatedRequest, res) => {
   try {
-    const { id } = req.params;
-    const existing = await prisma.digitalServiceProvider.findUnique({
-      where: { id: String(id) },
-    });
+    const existing = await changeableProvider(req, res);
+    if (!existing) return;
 
-    if (existing && existing.imageUrl) {
-      await deleteCloudflareImage(existing.imageUrl);
-    }
-
-    await prisma.digitalServiceProvider.delete({
-      where: { id: String(id) },
-    });
+    await prisma.digitalServiceProvider.delete({ where: { id: existing.id } });
+    await deleteCloudflareImage(existing.imageUrl);
 
     invalidateCache();
 
@@ -665,18 +689,18 @@ router.delete('/digital-providers/:id', async (req, res) => {
 });
 
 // PUT /api/marketplace/digital-providers/:id - Update a digital service offering
-router.put('/digital-providers/:id', async (req, res) => {
+router.put('/digital-providers/:id', authenticateToken, async (req: AuthenticatedRequest, res) => {
   try {
-    const { id } = req.params;
     const { name, serviceType, priceLabel, phone, location, description, imageUrl, badge, isAvailable } = req.body;
 
-    const existing = await prisma.digitalServiceProvider.findUnique({ where: { id: String(id) } });
-    if (existing && imageUrl !== undefined) {
-      await handleImageReplacement(existing.imageUrl, imageUrl);
+    const existing = await changeableProvider(req, res);
+    if (!existing) return;
+    if (name && !isAdmin(req.user) && (await nameIsTaken(name, req.user!.id))) {
+      return res.status(409).json({ error: 'Another business already uses this name.' });
     }
 
     const updated = await prisma.digitalServiceProvider.update({
-      where: { id: String(id) },
+      where: { id: existing.id },
       data: {
         ...(name ? { name: name.trim() } : {}),
         ...(serviceType ? { serviceType: serviceType.trim() } : {}),
@@ -689,6 +713,7 @@ router.put('/digital-providers/:id', async (req, res) => {
         ...(typeof isAvailable === 'boolean' ? { isAvailable } : {}),
       },
     });
+    if (imageUrl !== undefined) await handleImageReplacement(existing.imageUrl, imageUrl);
 
     invalidateCache();
     res.json({ success: true, provider: updated });
@@ -698,15 +723,14 @@ router.put('/digital-providers/:id', async (req, res) => {
 });
 
 // PATCH /api/marketplace/digital-providers/:id/availability - Toggle digital service availability
-router.patch('/digital-providers/:id/availability', async (req, res) => {
+router.patch('/digital-providers/:id/availability', authenticateToken, async (req: AuthenticatedRequest, res) => {
   try {
-    const { id } = req.params;
-    const existing = await prisma.digitalServiceProvider.findUnique({ where: { id: String(id) } });
-    if (!existing) return res.status(404).json({ error: 'Digital service provider not found' });
+    const existing = await changeableProvider(req, res);
+    if (!existing) return;
 
     const nextVal = req.body.isAvailable !== undefined ? Boolean(req.body.isAvailable) : !existing.isAvailable;
     const updated = await prisma.digitalServiceProvider.update({
-      where: { id: String(id) },
+      where: { id: existing.id },
       data: { isAvailable: nextVal },
     });
 

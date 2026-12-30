@@ -8,19 +8,19 @@ async function exportAll() {
   const data: Record<string, any> = {};
 
   data.User = await prisma.user.findMany();
-  data.Shop = await prisma.shop.findMany();
+  data.Shop = await prisma.shop.findMany({ omit: { ownerId: false } });
   data.Product = await prisma.product.findMany();
-  data.Service = await prisma.service.findMany();
+  data.Service = await prisma.service.findMany({ omit: { ownerId: false } });
   data.FeaturedService = await prisma.featuredService.findMany();
-  data.Deal = await prisma.deal.findMany();
+  data.Deal = await prisma.deal.findMany({ omit: { ownerId: false } });
   data.CategoryTile = await prisma.categoryTile.findMany();
   data.DigitalService = await prisma.digitalService.findMany();
-  data.DigitalServiceProvider = await prisma.digitalServiceProvider.findMany();
+  data.DigitalServiceProvider = await prisma.digitalServiceProvider.findMany({ omit: { ownerId: false } });
   data.TransportProvider = await prisma.transportProvider.findMany();
   data.DriverVehicle = await prisma.driverVehicle.findMany();
   data.VehicleCategory = await prisma.vehicleCategory.findMany();
   data.MarketplaceItem = await prisma.marketplaceItem.findMany();
-  data.Order = await prisma.order.findMany();
+  data.Order = await prisma.order.findMany({ omit: { otp: false } });
 
   const exportPath = path.resolve(__dirname, '../prisma/full_data_sync.json');
   fs.writeFileSync(exportPath, JSON.stringify(data, null, 2), 'utf-8');

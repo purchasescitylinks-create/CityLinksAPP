@@ -1,11 +1,12 @@
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
-import { PrismaClient } from '@prisma/client';
 
 dotenv.config();
 
 const app = express();
+// Nginx on this machine passes the visitor's address on.
+app.set('trust proxy', 'loopback');
 import { prisma } from './lib/prisma';
 const PORT = process.env.PORT || 5000;
 
@@ -23,11 +24,7 @@ import orderRoutes from './routes/orders';
 import uploadRoutes from './routes/upload';
 import { seedAll } from '../prisma/seed';
 import { deduplicateDatabase } from './services/deduplicationService';
-
-// Ensure database is completely seeded and deduplicated on startup
-seedAll()
-  .then(() => deduplicateDatabase())
-  .catch((err) => console.error('[Server Seed/Deduplication Error]:', err));
+import { prepareDatabase } from './services/ownership';
 
 app.use(cors());
 app.use(express.json({ limit: '15mb' }));
@@ -73,16 +70,6 @@ app.get('/api/app-release/latest', async (req, res) => {
     return res.json({ success: true, release: null });
   } catch (err: any) {
     return res.json({ success: true, release: null });
-  }
-});
-
-// Example route
-app.get('/api/users', async (req, res) => {
-  try {
-    const users = await prisma.user.findMany();
-    res.json(users);
-  } catch (error) {
-    res.status(500).json({ error: 'Failed to fetch users' });
   }
 });
 
@@ -142,6 +129,18 @@ setInterval(async () => {
   }
 }, 5 * 60 * 1000);
 
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
-});
+// The owner checks need their columns before the first request.
+prepareDatabase()
+  .then(() => {
+    app.listen(PORT, () => {
+      console.log(`Server running on port ${PORT}`);
+    });
+    // Ensure database is completely seeded and deduplicated on startup
+    return seedAll()
+      .then(() => deduplicateDatabase())
+      .catch((err) => console.error('[Server Seed/Deduplication Error]:', err));
+  })
+  .catch((err) => {
+    console.error('[Startup] Could not prepare the database:', err);
+    process.exit(1);
+  });

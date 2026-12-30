@@ -23,17 +23,19 @@ export function cacheResponse(durationSeconds: number = 60) {
     const userPrefix = userId ? `user:${userId}:` : '';
     const cacheKey = `${userPrefix}${req.originalUrl || req.url}`;
     const now = Date.now();
+    // Answers for one person must not be kept by Cloudflare or another shared cache.
+    const cacheControl = `${userId ? 'private' : 'public'}, max-age=${durationSeconds}`;
     const cached = memoryStore.get(cacheKey);
 
     if (cached && cached.expiresAt > now) {
       // Set HTTP cache header and return cached response directly
       res.setHeader('X-Cache', 'HIT');
-      res.setHeader('Cache-Control', `public, max-age=${durationSeconds}`);
+      res.setHeader('Cache-Control', cacheControl);
       return res.json(cached.data);
     }
 
     res.setHeader('X-Cache', 'MISS');
-    res.setHeader('Cache-Control', `public, max-age=${durationSeconds}`);
+    res.setHeader('Cache-Control', cacheControl);
 
     // Intercept res.json to capture response before sending
     const originalJson = res.json.bind(res);

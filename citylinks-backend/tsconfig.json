@@ -9,5 +9,9 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
+  "ts-node": {
+    "transpileOnly": true,
+    "compilerOptions": { "rootDir": ".", "ignoreDeprecations": "6.0" }
+  },
   "include": ["src/**/*", "prisma/**/*"]
 }

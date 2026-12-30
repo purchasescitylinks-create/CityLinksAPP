@@ -1,53 +1,62 @@
 import { Request, Response, NextFunction } from 'express';
-import jwt from 'jsonwebtoken';
+import { prisma } from '../lib/prisma';
+import { readToken } from '../lib/token';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'supersecretjwtkey';
-
-export interface AuthenticatedRequest extends Request {
-  user?: {
-    id: string;
-    role: string;
-    email?: string;
-  };
+export interface SignedInUser {
+  id: string;
+  role: string;
+  email: string;
+  fullName: string | null;
+  phone: string | null;
 }
 
-export const authenticateToken = (
-  req: AuthenticatedRequest,
-  res: Response,
-  next: NextFunction
-) => {
-  const authHeader = req.headers['authorization'];
-  const token = authHeader && authHeader.split(' ')[1];
+export interface AuthenticatedRequest extends Request {
+  user?: SignedInUser;
+}
 
+const bearer = (req: Request) => req.headers['authorization']?.split(' ')[1];
+
+// The role comes from the database: the one inside a token is as old as the sign-in.
+async function findUser(token: string): Promise<SignedInUser | null> {
+  const session = readToken(token);
+  if (!session) return null;
+  const user = await prisma.user.findUnique({
+    where: { id: session.id },
+    select: { id: true, role: true, email: true, fullName: true, phone: true, passwordChangedAt: true },
+  });
+  if (!user) return null;
+  const { passwordChangedAt, ...rest } = user;
+  if (passwordChangedAt && session.issuedAt < passwordChangedAt) return null;
+  return rest;
+}
+
+export const authenticateToken = async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+  const token = bearer(req);
   if (!token) {
     return res.status(401).json({ error: 'Authentication required. Please sign in.' });
   }
-
-  jwt.verify(token, JWT_SECRET, (err, decoded: any) => {
-    if (err || !decoded) {
-      return res.status(403).json({ error: 'Session expired or invalid token. Please log in again.' });
-    }
-    req.user = decoded;
-    next();
-  });
+  const user = await findUser(token);
+  if (!user) {
+    return res.status(403).json({ error: 'Session expired or invalid token. Please log in again.' });
+  }
+  req.user = user;
+  next();
 };
 
-export const optionalAuthToken = (
-  req: AuthenticatedRequest,
-  res: Response,
-  next: NextFunction
-) => {
-  const authHeader = req.headers['authorization'];
-  const token = authHeader && authHeader.split(' ')[1];
+export const optionalAuthToken = async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+  const token = bearer(req);
+  const user = token ? await findUser(token) : null;
+  if (user) req.user = user;
+  next();
+};
 
-  if (token) {
-    jwt.verify(token, JWT_SECRET, (err, decoded: any) => {
-      if (!err && decoded) {
-        req.user = decoded;
-      }
-      next();
-    });
-  } else {
-    next();
+export const isAdmin = (user?: { role: string }): boolean =>
+  user?.role === 'SUPER_ADMIN' || user?.role === 'DEVELOPER';
+
+/** Use after authenticateToken. */
+export const requireAdmin = (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+  if (!isAdmin(req.user)) {
+    return res.status(403).json({ error: 'Only administrators can do this.' });
   }
+  next();
 };

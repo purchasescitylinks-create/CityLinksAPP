@@ -3,6 +3,9 @@ import { cacheResponse, invalidateCache } from '../middleware/cache';
 import { prisma } from '../lib/prisma';
 import { createAndSendNotification } from '../services/notificationService';
 import { deleteCloudflareImage, handleImageReplacement } from '../utils/cloudflareImages';
+import { authenticateToken, isAdmin, AuthenticatedRequest } from '../middleware/auth';
+import { allowAttempt, TOO_MANY } from '../middleware/limit';
+import { holdsAnyRole, mayChange, nameIsTaken } from '../services/ownership';
 
 const router = express.Router();
 
@@ -107,8 +110,12 @@ router.get('/', cacheResponse(60), async (req, res) => {
 });
 
 // POST /api/deals - Add a new deal & offer and automatically broadcast a notification to all users
-router.post('/', async (req, res) => {
+router.post('/', authenticateToken, async (req: AuthenticatedRequest, res) => {
   try {
+    const user = req.user!;
+    if (!isAdmin(user) && !(await holdsAnyRole(user, ['MERCHANT', 'MANUAL_SERVICE_PROVIDER', 'DIGITAL_SERVICE_PROVIDER']))) {
+      return res.status(403).json({ error: 'Only approved shops and service providers can publish offers.' });
+    }
     const {
       title,
       discount,
@@ -136,9 +143,16 @@ router.post('/', async (req, res) => {
       return res.status(400).json({ error: 'Merchant / store name is required' });
     }
 
+    if (!isAdmin(user) && (await nameIsTaken(merchantName, user.id))) {
+      return res.status(409).json({ error: 'Another business already uses this name.' });
+    }
+    // Every new offer is pushed to all phones.
+    if (!isAdmin(user) && !allowAttempt(`publish:${user.id}`, 20, 60)) return res.status(429).json({ error: TOO_MANY });
+
     // 1. Create Deal in database
     const newDeal = await prisma.deal.create({
       data: {
+        ownerId: isAdmin(user) ? null : user.id,
         title: title.trim(),
         discount: discount.trim(),
         category: category.trim(),
@@ -189,54 +203,40 @@ router.post('/', async (req, res) => {
   }
 });
 
+/** The offer, if this person may change it. Otherwise it answers and returns null. */
+async function changeableDeal(req: AuthenticatedRequest, res: express.Response) {
+  const deal = await prisma.deal.findUnique({ where: { id: String(req.params.id) }, omit: { ownerId: false } });
+  if (!deal) {
+    res.status(404).json({ error: 'Deal not found' });
+    return null;
+  }
+  if (!mayChange(req.user!, deal)) {
+    res.status(403).json({ error: 'You can only change your own offers.' });
+    return null;
+  }
+  return deal;
+}
+
 // DELETE /api/deals/:id - Remove a deal and its broadcast notification from all listings
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => {
   try {
-    const { id } = req.params;
+    const deal = await changeableDeal(req, res);
+    if (!deal) return;
 
-    // 1. Look up deal details to clean up notifications
-    const deal = await prisma.deal.findUnique({
-      where: { id },
-    });
+    await prisma.deal.delete({ where: { id: deal.id } });
+    await deleteCloudflareImage(deal.imageUrl);
 
-    if (deal) {
-      if (deal.imageUrl) {
-        await deleteCloudflareImage(deal.imageUrl);
-      }
-
-      await prisma.deal.delete({
-        where: { id },
+    // 2. Also remove the announcement of this deal
+    try {
+      await prisma.notification.deleteMany({
+        where: {
+          type: 'promo',
+          title: { contains: deal.merchantName, mode: 'insensitive' },
+          message: { contains: deal.title, mode: 'insensitive' },
+        },
       });
-
-      // 2. Also remove any broadcast notification related to this deal
-      try {
-        await prisma.notification.deleteMany({
-          where: {
-            OR: [
-              {
-                AND: [
-                  { type: 'promo' },
-                  { title: { contains: deal.merchantName, mode: 'insensitive' } },
-                  { message: { contains: deal.title, mode: 'insensitive' } },
-                ],
-              },
-              {
-                AND: [
-                  { type: 'promo' },
-                  { message: { contains: deal.title, mode: 'insensitive' } },
-                ],
-              },
-            ],
-          },
-        });
-      } catch (notifErr) {
-        console.error('[Deals] Error cleaning up notifications for deal:', notifErr);
-      }
-    } else {
-      // Fallback if not found by id
-      await prisma.deal.deleteMany({
-        where: { id },
-      });
+    } catch (notifErr) {
+      console.error('[Deals] Error cleaning up notifications for deal:', notifErr);
     }
 
     // 3. Clear server cache so all users get clean listings immediatelyt fbfghfgt  make  dnnrmake
@@ -252,16 +252,13 @@ router.delete('/:id', async (req, res) => {
 });
 
 // PATCH /api/deals/:id/toggle - Toggle deal active status
-router.patch('/:id/toggle', async (req, res) => {
+router.patch('/:id/toggle', authenticateToken, async (req: AuthenticatedRequest, res) => {
   try {
-    const { id } = req.params;
-    const existing = await prisma.deal.findUnique({ where: { id } });
-    if (!existing) {
-      return res.status(404).json({ error: 'Deal not found' });
-    }
+    const existing = await changeableDeal(req, res);
+    if (!existing) return;
 
     const updated = await prisma.deal.update({
-      where: { id },
+      where: { id: existing.id },
       data: { isActive: !existing.isActive },
     });
 
@@ -274,22 +271,15 @@ router.patch('/:id/toggle', async (req, res) => {
 });
 
 // PUT /api/deals/:id - Update deal details and/or photo
-router.put('/:id', async (req, res) => {
+router.put('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => {
   try {
-    const { id } = req.params;
     const { title, discount, category, validUntil, linkUrl, imageUrl, isActive } = req.body;
 
-    const existingDeal = await prisma.deal.findUnique({ where: { id } });
-    if (!existingDeal) {
-      return res.status(404).json({ error: 'Deal not found' });
-    }
-
-    if (imageUrl !== undefined && imageUrl !== existingDeal.imageUrl) {
-      await handleImageReplacement(existingDeal.imageUrl, imageUrl);
-    }
+    const existingDeal = await changeableDeal(req, res);
+    if (!existingDeal) return;
 
     const updated = await prisma.deal.update({
-      where: { id },
+      where: { id: existingDeal.id },
       data: {
         ...(title ? { title: title.trim() } : {}),
         ...(discount ? { discount: discount.trim() } : {}),
@@ -300,6 +290,7 @@ router.put('/:id', async (req, res) => {
         ...(isActive !== undefined ? { isActive: Boolean(isActive) } : {}),
       },
     });
+    if (imageUrl !== undefined) await handleImageReplacement(existingDeal.imageUrl, imageUrl);
 
     invalidateCache();
     res.json({ success: true, deal: updated });

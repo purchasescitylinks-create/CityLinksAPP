@@ -1,8 +1,10 @@
 import express, { Request, Response } from 'express';
 import multer from 'multer';
+import { authenticateToken } from '../middleware/auth';
 import { deleteCloudflareImage, extractCloudflareImageId } from '../utils/cloudflareImages';
 
 const router = express.Router();
+router.use(authenticateToken);
 
 // Store files in memory buffer to stream directly to Cloudflare Images
 const upload = multer({
@@ -130,7 +132,7 @@ router.delete('/', async (req: Request, res: Response): Promise<void> => {
       success: true,
       deleted,
       imageId,
-      message: deleted ? 'Image deleted from Cloudflare successfully.' : 'Image already deleted or failed to delete.',
+      message: deleted ? 'Image deleted from Cloudflare successfully.' : 'Image already deleted, still in use or failed to delete.',
     });
   } catch (error: any) {
     console.error('[Delete Image Exception]:', error);

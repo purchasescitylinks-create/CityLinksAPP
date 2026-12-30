@@ -102,5 +102,23 @@ apiClient.interceptors.request.use(async (config) => {
   return config;
 });
 
+let sessionEnded: (() => void) | null = null;
+
+/** Called when the server no longer accepts the stored sign-in (expired, or the password was changed). */
+export const onSessionEnded = (callback: () => void) => {
+  sessionEnded = callback;
+  return () => {
+    sessionEnded = null;
+  };
+};
+
+apiClient.interceptors.response.use(undefined, async (error) => {
+  const refused = error?.response?.status === 403 && /invalid token/i.test(error.response.data?.error || '');
+  // A late answer for an older sign-in must not end the new one.
+  const sent = String(error?.config?.headers?.Authorization || '').replace('Bearer ', '');
+  if (refused && sent && sent === (await AsyncStorage.getItem('user_token').catch(() => null))) sessionEnded?.();
+  return Promise.reject(error);
+});
+
 
 

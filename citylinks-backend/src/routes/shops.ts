@@ -2,7 +2,9 @@ import express from 'express';
 import { cacheResponse, invalidateCache } from '../middleware/cache';
 import { prisma } from '../lib/prisma';
 import { getShopPhoneDisplayEnabled } from './admin';
-import { deleteCloudflareImage, handleImageReplacement } from '../utils/cloudflareImages';
+import { deleteMultipleCloudflareImages, handleImageReplacement } from '../utils/cloudflareImages';
+import { authenticateToken, requireAdmin, AuthenticatedRequest } from '../middleware/auth';
+import { mayChange, myShop, nameIsTaken } from '../services/ownership';
 
 const router = express.Router();
 
@@ -31,7 +33,7 @@ router.get('/categories', async (req, res) => {
 });
 
 // POST /api/shops/categories - Register a newly entered shop category into DB
-router.post('/categories', async (req, res) => {
+router.post('/categories', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const { name } = req.body;
     if (!name || !name.trim()) {
@@ -176,92 +178,50 @@ router.get('/', cacheResponse(60), async (req, res) => {
 });
 
 // GET /api/shops/my-shop - Fetch the logged-in Shop Keeper's storefront details
-router.get('/my-shop', async (req, res) => {
+router.get('/my-shop', authenticateToken, async (req: AuthenticatedRequest, res) => {
   try {
-    const authHeader = req.headers['authorization'];
-    const token = authHeader && authHeader.split(' ')[1];
-    if (!token) return res.status(401).json({ error: 'Authentication required' });
+    const own = await myShop(req.user!);
+    if (!own) return res.status(404).json({ error: 'No shop belongs to this account' });
+    const [shop, joinRequest] = await Promise.all([
+      prisma.shop.findUnique({ where: { id: own.id }, include: { products: true } }),
+      prisma.joinRequest.findFirst({ where: { userId: req.user!.id, role: 'MERCHANT' }, orderBy: { createdAt: 'desc' } }),
+    ]);
 
-    const jwt = require('jsonwebtoken');
-    const decoded: any = jwt.verify(token, process.env.JWT_SECRET || 'supersecretjwtkey');
-    if (!decoded || !decoded.id) return res.status(401).json({ error: 'Invalid token' });
-
-    const user = await prisma.user.findUnique({ where: { id: decoded.id } });
-    if (!user) return res.status(404).json({ error: 'User not found' });
-
-    // Strictly find shop linked to THIS user:
-    // 1. Through their join request
-    // 2. Through exact matching email
-    // 3. Through exact matching phone
-    const joinReq = await prisma.joinRequest.findFirst({
-      where: { userId: user.id, role: 'MERCHANT' },
-      orderBy: { createdAt: 'desc' },
-    });
-
-    let shop = null;
-    if (joinReq && joinReq.shopName) {
-      shop = await prisma.shop.findFirst({
-        where: { name: { equals: joinReq.shopName.trim(), mode: 'insensitive' } },
-        include: { products: true },
-      });
-    }
-
-    if (!shop && user.email) {
-      shop = await prisma.shop.findFirst({
-        where: { email: { equals: user.email.trim(), mode: 'insensitive' } },
-        include: { products: true },
-      });
-    }
-
-    if (!shop && user.phone) {
-      shop = await prisma.shop.findFirst({
-        where: { phone: user.phone.trim() },
-        include: { products: true },
-      });
-    }
-
-    // If no shop exists yet for this merchant, create a clean dedicated storefront with 0 products
-    if (!shop) {
-      const storeName = joinReq?.shopName?.trim() || `${user.fullName || user.firstName || 'My'} Store`;
-      const storeCat = joinReq?.serviceType?.trim() || 'Retail';
-      const storeLoc = joinReq?.location?.trim() || user.address?.trim() || 'Haveri, Karnataka';
-
-      shop = await prisma.shop.create({
-        data: {
-          name: storeName,
-          category: storeCat,
-          location: storeLoc,
-          address: storeLoc,
-          phone: joinReq?.phone || user.phone || '',
-          email: joinReq?.email || user.email || '',
-          imageUrl: joinReq?.imageUrl || null,
-          status: 'ACTIVE',
-        },
-        include: { products: true },
-      });
-    }
-
-    res.json({ shop, joinRequest: joinReq });
+    res.json({ shop, joinRequest });
   } catch (err: any) {
     console.error('Error fetching my shop:', err);
     res.status(500).json({ error: 'Failed to fetch shop details' });
   }
 });
 
+/** The shop named in the request, if this person may change it. Otherwise it answers and returns null. */
+async function changeableShop(req: AuthenticatedRequest, res: express.Response, shopId: string) {
+  // The app says 'my-shop' or 'temp-shop' while it does not know the id yet.
+  const id = ['my-shop', 'temp-shop'].includes(shopId) ? (await myShop(req.user!))?.id : shopId;
+  const shop = id ? await prisma.shop.findUnique({ where: { id }, omit: { ownerId: false } }) : null;
+  if (!shop) {
+    res.status(404).json({ error: 'Shop not found' });
+    return null;
+  }
+  if (!mayChange(req.user!, shop)) {
+    res.status(403).json({ error: 'You can only change your own shop.' });
+    return null;
+  }
+  return shop;
+}
+
 // PUT /api/shops/my-shop - Update the logged-in Shop Keeper's storefront details
-router.put('/my-shop', async (req, res) => {
+router.put('/my-shop', authenticateToken, async (req: AuthenticatedRequest, res) => {
   try {
-    const authHeader = req.headers['authorization'];
-    const token = authHeader && authHeader.split(' ')[1];
-    if (!token) return res.status(401).json({ error: 'Authentication required' });
-
-    const jwt = require('jsonwebtoken');
-    const decoded: any = jwt.verify(token, process.env.JWT_SECRET || 'supersecretjwtkey');
-    if (!decoded || !decoded.id) return res.status(401).json({ error: 'Invalid token' });
-
     const { id, name, category, location, address, phone, email, imageUrl, latitude, longitude } = req.body;
 
     if (!id) return res.status(400).json({ error: 'Shop ID is required' });
+    const existingShop = await changeableShop(req, res, String(id));
+    if (!existingShop) return;
+    // The lists show one shop per name, so a copied name would hide the other shop.
+    if (name && name.trim().toLowerCase() !== existingShop.name.trim().toLowerCase() && (await nameIsTaken(name, existingShop.ownerId || ''))) {
+      return res.status(409).json({ error: 'Another business already uses this name.' });
+    }
 
     // If category is provided, ensure CategoryTile is created if custom
     if (category && category.trim()) {
@@ -284,13 +244,8 @@ router.put('/my-shop', async (req, res) => {
       }
     }
 
-    const existingShop = await prisma.shop.findUnique({ where: { id: String(id) } });
-    if (existingShop && imageUrl !== undefined) {
-      await handleImageReplacement(existingShop.imageUrl, imageUrl);
-    }
-
     const updated = await prisma.shop.update({
-      where: { id: String(id) },
+      where: { id: existingShop.id },
       data: {
         ...(name ? { name: name.trim() } : {}),
         ...(category ? { category: category.trim() } : {}),
@@ -303,6 +258,7 @@ router.put('/my-shop', async (req, res) => {
         ...(longitude !== undefined && longitude !== null ? { longitude: Number(longitude) } : {}),
       },
     });
+    if (imageUrl !== undefined) await handleImageReplacement(existingShop.imageUrl, imageUrl);
 
     invalidateCache();
     res.json({ success: true, shop: updated });
@@ -312,116 +268,11 @@ router.put('/my-shop', async (req, res) => {
   }
 });
 
-// Helper to reliably find or create a shop for a merchant
-async function resolveShop(shopIdOrAlias?: string, authHeader?: string) {
-  if (shopIdOrAlias && shopIdOrAlias !== 'my-shop' && shopIdOrAlias !== 'temp-shop') {
-    try {
-      const existing = await prisma.shop.findUnique({ where: { id: String(shopIdOrAlias) } });
-      if (existing) return existing;
-    } catch (e) {}
-  }
-
-  const token = authHeader && authHeader.split(' ')[1];
-  if (!token) return null;
-
+// POST /api/shops/:id/products - Add product to shop ('my-shop' for the own one)
+router.post('/:id/products', authenticateToken, async (req: AuthenticatedRequest, res) => {
   try {
-    const jwt = require('jsonwebtoken');
-    const decoded: any = jwt.verify(token, process.env.JWT_SECRET || 'supersecretjwtkey');
-    if (!decoded || !decoded.id) return null;
-
-    const user = await prisma.user.findUnique({ where: { id: decoded.id } });
-    if (!user) return null;
-
-    const joinReq = await prisma.joinRequest.findFirst({
-      where: { userId: user.id, role: 'MERCHANT' },
-      orderBy: { createdAt: 'desc' },
-    });
-
-    let shop = null;
-    if (joinReq && joinReq.shopName) {
-      shop = await prisma.shop.findFirst({
-        where: { name: { equals: joinReq.shopName.trim(), mode: 'insensitive' } },
-      });
-    }
-
-    if (!shop && user.email) {
-      shop = await prisma.shop.findFirst({
-        where: { email: { equals: user.email.trim(), mode: 'insensitive' } },
-      });
-    }
-
-    if (!shop && user.phone) {
-      shop = await prisma.shop.findFirst({
-        where: { phone: user.phone.trim() },
-      });
-    }
-
-    if (!shop) {
-      const storeName = joinReq?.shopName?.trim() || `${user.fullName || user.firstName || 'My'} Store`;
-      const storeCat = joinReq?.serviceType?.trim() || 'Retail';
-      const storeLoc = joinReq?.location?.trim() || user.address?.trim() || 'Haveri, Karnataka';
-
-      shop = await prisma.shop.create({
-        data: {
-          name: storeName,
-          category: storeCat,
-          location: storeLoc,
-          address: storeLoc,
-          phone: joinReq?.phone || user.phone || '',
-          email: joinReq?.email || user.email || '',
-          imageUrl: joinReq?.imageUrl || null,
-          status: 'ACTIVE',
-        },
-      });
-    }
-
-    return shop;
-  } catch (err) {
-    return null;
-  }
-}
-
-// POST /api/shops/my-shop/products - Add product directly for authenticated merchant
-router.post('/my-shop/products', async (req, res) => {
-  try {
-    const targetShop = await resolveShop('my-shop', req.headers['authorization']);
-    if (!targetShop) {
-      return res.status(404).json({ error: 'Shop not found for this account' });
-    }
-
-    const { name, price, unit, stock, description, imageUrl } = req.body;
-    if (!name || !name.trim()) {
-      return res.status(400).json({ error: 'Product name is required' });
-    }
-
-    const product = await prisma.product.create({
-      data: {
-        shopId: targetShop.id,
-        name: name.trim(),
-        description: description ? description.trim() : name.trim(),
-        price: Number(price) >= 0 ? Number(price) : 0,
-        unit: unit ? unit.trim() : 'piece',
-        stock: stock !== undefined ? Number(stock) : 100,
-        imageUrl: imageUrl || null,
-        isActive: true,
-      },
-    });
-
-    invalidateCache();
-    res.status(201).json({ success: true, product });
-  } catch (err: any) {
-    console.error('Error adding product to my-shop:', err);
-    res.status(500).json({ error: err.message || 'Failed to add product' });
-  }
-});
-
-// POST /api/shops/:id/products - Add product to shop
-router.post('/:id/products', async (req, res) => {
-  try {
-    const targetShop = await resolveShop(req.params.id, req.headers['authorization']);
-    if (!targetShop) {
-      return res.status(404).json({ error: 'Shop not found' });
-    }
+    const targetShop = await changeableShop(req, res, String(req.params.id));
+    if (!targetShop) return;
 
     const { name, price, unit, stock, description, imageUrl } = req.body;
     if (!name || !name.trim()) {
@@ -450,20 +301,18 @@ router.post('/:id/products', async (req, res) => {
 });
 
 // PUT /api/shops/:id/products/:productId - Update product details and/or photo
-router.put('/:id/products/:productId', async (req, res) => {
+router.put('/:id/products/:productId', authenticateToken, async (req: AuthenticatedRequest, res) => {
   try {
     const { productId } = req.params;
     const { name, price, unit, stock, description, imageUrl, isActive } = req.body;
 
+    const shop = await changeableShop(req, res, String(req.params.id));
+    if (!shop) return;
     const existingProduct = await prisma.product.findUnique({
       where: { id: String(productId) },
     });
-    if (!existingProduct) {
+    if (existingProduct?.shopId !== shop.id) {
       return res.status(404).json({ error: 'Product not found' });
-    }
-
-    if (imageUrl !== undefined && imageUrl !== existingProduct.imageUrl) {
-      await handleImageReplacement(existingProduct.imageUrl, imageUrl);
     }
 
     const updated = await prisma.product.update({
@@ -478,6 +327,7 @@ router.put('/:id/products/:productId', async (req, res) => {
         ...(isActive !== undefined ? { isActive: Boolean(isActive) } : {}),
       },
     });
+    if (imageUrl !== undefined) await handleImageReplacement(existingProduct.imageUrl, imageUrl);
 
     invalidateCache();
     res.json({ success: true, product: updated });
@@ -488,20 +338,17 @@ router.put('/:id/products/:productId', async (req, res) => {
 });
 
 // DELETE /api/shops/:id/products/:productId - Delete product
-router.delete('/:id/products/:productId', async (req, res) => {
+router.delete('/:id/products/:productId', authenticateToken, async (req: AuthenticatedRequest, res) => {
   try {
-    const { productId } = req.params;
-    const product = await prisma.product.findUnique({
-      where: { id: String(productId) },
-    });
-
-    if (product && product.imageUrl) {
-      await deleteCloudflareImage(product.imageUrl);
+    const shop = await changeableShop(req, res, String(req.params.id));
+    if (!shop) return;
+    const product = await prisma.product.findUnique({ where: { id: String(req.params.productId) } });
+    if (product?.shopId !== shop.id) {
+      return res.status(404).json({ error: 'Product not found' });
     }
 
-    await prisma.product.delete({
-      where: { id: String(productId) },
-    });
+    await prisma.product.delete({ where: { id: product.id } });
+    await deleteMultipleCloudflareImages([product.imageUrl]);
     invalidateCache();
     res.json({ success: true, message: 'Product deleted successfully' });
   } catch (err: any) {
@@ -511,25 +358,14 @@ router.delete('/:id/products/:productId', async (req, res) => {
 });
 
 // DELETE /api/shops/:id - Delete a shop and all its products & Cloudflare images
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => {
   try {
-    const { id } = req.params;
-    const shop = await prisma.shop.findUnique({
-      where: { id: String(id) },
-      include: { products: true },
-    });
+    const shop = await changeableShop(req, res, String(req.params.id));
+    if (!shop) return;
+    const products = await prisma.product.findMany({ where: { shopId: shop.id }, select: { imageUrl: true } });
 
-    if (shop) {
-      if (shop.imageUrl) {
-        await deleteCloudflareImage(shop.imageUrl);
-      }
-      for (const prod of shop.products) {
-        if (prod.imageUrl) {
-          await deleteCloudflareImage(prod.imageUrl);
-        }
-      }
-      await prisma.shop.delete({ where: { id: String(id) } });
-    }
+    await prisma.shop.delete({ where: { id: shop.id } });
+    await deleteMultipleCloudflareImages([shop.imageUrl, ...products.map((p) => p.imageUrl)]);
 
     invalidateCache();
     res.json({ success: true, message: 'Shop and all associated items deleted successfully' });
@@ -569,7 +405,8 @@ router.get('/products/:productId', async (req, res) => {
       return res.status(404).json({ error: 'Product not found' });
     }
 
-    res.json(product);
+    const shop = getShopPhoneDisplayEnabled() ? product.shop : { ...product.shop, phone: null };
+    res.json({ ...product, shop });
   } catch (err: any) {
     res.status(500).json({ error: err.message || 'Failed to fetch product details' });
   }
@@ -649,7 +486,7 @@ router.get('/:id/products', cacheResponse(60), async (req, res) => {
 });
 
 // PATCH /api/shops/:id/toggle-popular - Super Admin toggle for popular listing
-router.patch('/:id/toggle-popular', async (req, res) => {
+router.patch('/:id/toggle-popular', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const { id } = req.params;
     const shop = await prisma.shop.findUnique({ where: { id: String(id) } });
@@ -666,7 +503,7 @@ router.patch('/:id/toggle-popular', async (req, res) => {
 });
 
 // PATCH /api/shops/:id/toggle-sponsored - Super Admin toggle for sponsored listing
-router.patch('/:id/toggle-sponsored', async (req, res) => {
+router.patch('/:id/toggle-sponsored', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const { id } = req.params;
     const shop = await prisma.shop.findUnique({ where: { id: String(id) } });
@@ -687,7 +524,7 @@ router.patch('/:id/toggle-sponsored', async (req, res) => {
 });
 
 // PATCH /api/shops/:id/toggle-featured - Super Admin toggle for featured listing
-router.patch('/:id/toggle-featured', async (req, res) => {
+router.patch('/:id/toggle-featured', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const { id } = req.params;
     const shop = await prisma.shop.findUnique({ where: { id: String(id) } });

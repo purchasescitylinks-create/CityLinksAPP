@@ -1,6 +1,6 @@
 import { Router, Response } from 'express';
 import { prisma } from '../lib/prisma';
-import { authenticateToken, AuthenticatedRequest } from '../middleware/auth';
+import { authenticateToken, isAdmin, requireAdmin, AuthenticatedRequest } from '../middleware/auth';
 import { Role } from '@prisma/client';
 import { createAndSendNotification } from '../services/notificationService';
 import { deleteMultipleCloudflareImages } from '../utils/cloudflareImages';
@@ -336,7 +336,7 @@ router.get('/my-status', authenticateToken, async (req: AuthenticatedRequest, re
  * GET /api/join-requests
  * Retrieve all join requests (for Super Admin dashboard)
  */
-router.get('/', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+router.get('/', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const status = req.query.status as string | undefined;
 
@@ -375,7 +375,7 @@ router.get('/', authenticateToken, async (req: AuthenticatedRequest, res: Respon
  * Super admin approves a join request.
  * Converts the user to the requested role!
  */
-router.patch('/:id/approve', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+router.patch('/:id/approve', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const id = req.params.id as string;
 
@@ -390,6 +390,18 @@ router.patch('/:id/approve', authenticateToken, async (req: AuthenticatedRequest
 
     if (request.status === 'APPROVED') {
       return res.status(400).json({ error: 'This request is already approved.' });
+    }
+
+    // Approving hands over an existing shop of the same name, so it must not belong to anybody else.
+    const existingShop = request.role === Role.MERCHANT
+      ? await prisma.shop.findFirst({ where: { name: { equals: request.shopName.trim(), mode: 'insensitive' } }, omit: { ownerId: false } })
+      : null;
+    if (existingShop?.ownerId && existingShop.ownerId !== request.userId) {
+      return res.status(409).json({ error: `A shop named "${request.shopName}" already belongs to someone else.` });
+    }
+    // The new role replaces the old one, which would lock a staff member out.
+    if (isAdmin(request.user)) {
+      return res.status(409).json({ error: 'This applicant is staff. They need a separate account for a business.' });
     }
 
     // 1. Update JoinRequest status
@@ -411,10 +423,6 @@ router.patch('/:id/approve', authenticateToken, async (req: AuthenticatedRequest
 
     // 3. If role is MERCHANT, ensure Shop is created/listed with the chosen category
     if (request.role === Role.MERCHANT) {
-      const existingShop = await prisma.shop.findFirst({
-        where: { name: request.shopName },
-      });
-
       const shopCategory = request.serviceType || 'Retail';
 
       // Also ensure CategoryTile exists so it appears in filters
@@ -438,6 +446,7 @@ router.patch('/:id/approve', authenticateToken, async (req: AuthenticatedRequest
       if (!existingShop) {
         await prisma.shop.create({
           data: {
+            ownerId: request.userId,
             name: request.shopName,
             category: shopCategory,
             location: request.location,
@@ -454,6 +463,7 @@ router.patch('/:id/approve', authenticateToken, async (req: AuthenticatedRequest
         await prisma.shop.update({
           where: { id: existingShop.id },
           data: {
+            ownerId: request.userId,
             category: shopCategory,
             location: request.location,
             address: request.location,
@@ -476,7 +486,8 @@ router.patch('/:id/approve', authenticateToken, async (req: AuthenticatedRequest
       }
 
       const existingDriver = await prisma.transportProvider.findFirst({
-        where: { OR: [{ userId: request.userId }, { phone: request.phone }] },
+        where: { OR: [{ userId: request.userId }, { userId: null, phone: request.phone }] },
+        orderBy: { userId: { sort: 'asc', nulls: 'last' } },
       });
 
       const vehicleType = request.vehicleType || 'Car';
@@ -659,7 +670,7 @@ router.patch('/:id/approve', authenticateToken, async (req: AuthenticatedRequest
  * PATCH /api/join-requests/:id/reject
  * Super admin rejects a join request
  */
-router.patch('/:id/reject', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+router.patch('/:id/reject', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const id = req.params.id as string;
     const { reason } = req.body;
@@ -670,6 +681,9 @@ router.patch('/:id/reject', authenticateToken, async (req: AuthenticatedRequest,
 
     if (!request) {
       return res.status(404).json({ error: 'Join request not found.' });
+    }
+    if (request.status === 'APPROVED') {
+      return res.status(400).json({ error: 'This request is already approved.' });
     }
 
     const updated = await prisma.joinRequest.update({
@@ -710,15 +724,18 @@ router.delete('/:id', authenticateToken, async (req: AuthenticatedRequest, res: 
     if (!request) {
       return res.status(404).json({ error: 'Join request not found.' });
     }
+    // An approved request is the proof of the role, so its owner cannot take it back here.
+    if (!isAdmin(req.user) && (request.userId !== req.user!.id || request.status === 'APPROVED')) {
+      return res.status(403).json({ error: 'You can only withdraw your own open requests.' });
+    }
 
     const imagesToDelete: (string | null | undefined)[] = [
       request.imageUrl,
       request.drivingLicensePhoto,
       request.aadhaarPhoto,
     ];
-    await deleteMultipleCloudflareImages(imagesToDelete);
-
     await prisma.joinRequest.delete({ where: { id } });
+    await deleteMultipleCloudflareImages(imagesToDelete);
 
     return res.json({ success: true, message: 'Join request and associated photos removed successfully.' });
   } catch (error: any) {

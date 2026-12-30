@@ -17,6 +17,7 @@ export interface DeduplicationReport {
 /**
  * Scans the database and cleans up duplicate records created by duplicate imports or seeds.
  * Preserves the best/richest records and cascades product associations cleanly.
+ * Records of two different people are never duplicates, even with the same name.
  */
 export async function deduplicateDatabase(): Promise<DeduplicationReport> {
   const report: DeduplicationReport = {
@@ -81,12 +82,12 @@ export async function deduplicateDatabase(): Promise<DeduplicationReport> {
     }
 
     // 3. Digital Service Providers (serviceType + name)
-    const digitalProviders = await prisma.digitalServiceProvider.findMany({ orderBy: { createdAt: 'asc' } });
+    const digitalProviders = await prisma.digitalServiceProvider.findMany({ orderBy: { createdAt: 'asc' }, omit: { ownerId: false } });
     const seenProviders = new Map<string, string>();
     const providerIdsToDelete: string[] = [];
 
     for (const dp of digitalProviders) {
-      const key = `${dp.serviceType.trim().toLowerCase()}:${dp.name.trim().toLowerCase()}`;
+      const key = `${dp.serviceType.trim().toLowerCase()}:${dp.name.trim().toLowerCase()}:${dp.ownerId}`;
       if (seenProviders.has(key)) {
         providerIdsToDelete.push(dp.id);
       } else {
@@ -125,12 +126,12 @@ export async function deduplicateDatabase(): Promise<DeduplicationReport> {
     }
 
     // 5. Services (title + providerName)
-    const services = await prisma.service.findMany({ orderBy: { createdAt: 'asc' } });
+    const services = await prisma.service.findMany({ orderBy: { createdAt: 'asc' }, omit: { ownerId: false } });
     const seenServices = new Map<string, any>();
     const serviceIdsToDelete: string[] = [];
 
     for (const s of services) {
-      const key = `${s.title.trim().toLowerCase()}:${(s.providerName || '').trim().toLowerCase()}`;
+      const key = `${s.title.trim().toLowerCase()}:${(s.providerName || '').trim().toLowerCase()}:${s.ownerId}`;
       if (seenServices.has(key)) {
         const primary = seenServices.get(key);
         // If the duplicate has isFeatured, ensure primary is featured
@@ -156,12 +157,12 @@ export async function deduplicateDatabase(): Promise<DeduplicationReport> {
     }
 
     // 6. Deals (title + merchantName)
-    const deals = await prisma.deal.findMany({ orderBy: { createdAt: 'asc' } });
+    const deals = await prisma.deal.findMany({ orderBy: { createdAt: 'asc' }, omit: { ownerId: false } });
     const seenDeals = new Map<string, string>();
     const dealIdsToDelete: string[] = [];
 
     for (const d of deals) {
-      const key = `${d.title.trim().toLowerCase()}:${d.merchantName.trim().toLowerCase()}`;
+      const key = `${d.title.trim().toLowerCase()}:${d.merchantName.trim().toLowerCase()}:${d.ownerId}`;
       if (seenDeals.has(key)) {
         dealIdsToDelete.push(d.id);
       } else {
@@ -208,7 +209,7 @@ export async function deduplicateDatabase(): Promise<DeduplicationReport> {
     const transportIdsToDelete: string[] = [];
 
     for (const tp of transportProviders) {
-      const key = `${tp.type.trim().toLowerCase()}:${tp.name.trim().toLowerCase()}`;
+      const key = `${tp.type.trim().toLowerCase()}:${tp.name.trim().toLowerCase()}:${tp.userId}`;
       if (seenTransport.has(key)) {
         const primary = seenTransport.get(key);
         // Move any unique vehicles to primary provider
@@ -260,12 +261,13 @@ export async function deduplicateDatabase(): Promise<DeduplicationReport> {
     // 10. Shops & Products Deduplication
     const shops = await prisma.shop.findMany({
       include: { products: true },
+      omit: { ownerId: false },
       orderBy: { createdAt: 'asc' },
     });
 
     const shopGroups = new Map<string, any[]>();
     for (const shop of shops) {
-      const key = shop.name.trim().toLowerCase();
+      const key = `${shop.name.trim().toLowerCase()}:${shop.ownerId}`;
       if (!shopGroups.has(key)) {
         shopGroups.set(key, []);
       }

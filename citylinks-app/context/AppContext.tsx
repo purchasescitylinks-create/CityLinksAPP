@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SplashScreen from 'expo-splash-screen';
-import { apiClient } from '../api/apiClient';
+import { apiClient, onSessionEnded } from '../api/apiClient';
 import { registerForPushNotificationsAsync } from '../services/pushNotifications';
 
 // Instantly dismiss Expo Go's default screen so our custom splash shows immediately
@@ -158,6 +158,8 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
     setCartCount(0);
     setUnreadNotificationsCount(0);
   }, []);
+
+  useEffect(() => onSessionEnded(logout), [logout]);
 
   useEffect(() => {
     const initializeAppData = async () => {

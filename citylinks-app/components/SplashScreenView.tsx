@@ -56,10 +56,10 @@ export default function SplashScreenView() {
           className="mb-4"
         />
         <Text className="text-3xl font-extrabold text-slate-900 tracking-tight">
-          City<Text className="text-[#2563eb]">Links</Text>
+          Link<Text className="text-[#2563eb]">bek</Text>
         </Text>
         <Text className="text-slate-400 text-sm mt-1 font-medium">
-          Your city, connected.
+          Your city is now Linked
         </Text>
       </Animated.View>
 

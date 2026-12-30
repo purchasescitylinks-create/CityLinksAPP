@@ -227,7 +227,7 @@ export default function CompleteProfileScreen() {
   };
 
   return (
-    <SafeAreaView edges={['top', 'bottom']} className="flex-1 bg-[#f4f6fc]">
+    <SafeAreaView edges={['top', 'bottom']} className="flex-1 bg-white">
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         keyboardVerticalOffset={Platform.OS === 'ios' ? 12 : 0}

@@ -232,3 +232,17 @@ To publish an update to all mobile app users:
    - Push notification broadcasted to all citizen devices via Firebase FCM.
    - Entry created in the in-app **Notifications Tab** with a direct "Tap to Update App" button.
    - Locked Update Card displayed on all user screens (cannot be closed until the user taps Update).
+
+
+
+
+<!-- Terminal 1 — Open the SSH Tunnel to Production PostgreSQL
+bash
+ssh -N -L 5556:localhost:5432 root@200.97.176.71
+
+(Enter password @CityLinks#2004 when prompted, and leave this terminal open.)
+
+Terminal 2 — Start Prisma Studio
+bash
+cd /Users/apple/Documents/CityLinks/citylinks-backend
+DATABASE_URL="postgresql://citylinks_user:%40CityLinks%232004@localhost:5556/citylinks?schema=public" npx prisma studio -->

@@ -1,9 +1,13 @@
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
-import { apiClient } from '../api/apiClient';
+import * as WebBrowser from 'expo-web-browser';
+import * as Linking from 'expo-linking';
+import { apiClient, getLocalApiUrl } from '../api/apiClient';
 import { registerForPushNotificationsAsync } from './pushNotifications';
 import { getParticularLoggedPage } from '../utils/authRedirect';
+
+WebBrowser.maybeCompleteAuthSession();
 
 // Safely obtain GoogleSignin if available in the current native binary
 let GoogleSignin: any = null;
@@ -97,119 +101,100 @@ export async function tryAutoDetectAndSaveAddress(token: string): Promise<string
 }
 
 /**
- * Native Google Play Services Sign-In implementation matching the reference pattern.
+ * Initiates Google Sign-In using the in-app WebBrowser OAuth session.
  */
 export async function startGoogleOAuthFlow(
   redirectParam?: string | string[] | null
 ): Promise<GoogleAuthResult> {
+  return await startWebBrowserOAuthFallback(redirectParam);
+}
+
+/**
+ * In-app WebBrowser OAuth fallback (works without Android SHA-1 / in Expo Go)
+ */
+async function startWebBrowserOAuthFallback(
+  redirectParam?: string | string[] | null
+): Promise<GoogleAuthResult> {
+  let linkSubscription: any = null;
   try {
-    if (!GoogleSignin || typeof GoogleSignin.signIn !== 'function') {
-      return {
-        success: false,
-        error: 'Google Sign-In module is not loaded in this build.',
-      };
-    }
+    const clientRedirectUri = Linking.createURL('oauthredirect');
+    const baseUrl = apiClient.defaults.baseURL || getLocalApiUrl();
+    const startUrl = `${baseUrl}/auth/google/start?redirect_uri=${encodeURIComponent(clientRedirectUri)}`;
 
-    if (Platform.OS === 'android') {
-      await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
-    }
-
-    // Clear any previously cached session so user always gets the native account chooser
-    try {
-      await GoogleSignin.signOut();
-    } catch (signOutErr) {}
-
-    const response = await GoogleSignin.signIn();
-    console.log('[GoogleAuth] Sign-in response received');
-
-    // Handle v12 and v13+ response shapes
-    let resUser = (response as any)?.data?.user || (response as any)?.user;
-    let resIdToken = (response as any)?.data?.idToken || (response as any)?.idToken;
-
-    // Fallback: check getTokens if idToken is absent in the response object
-    if (!resIdToken && typeof GoogleSignin.getTokens === 'function') {
-      try {
-        const tokens = await GoogleSignin.getTokens();
-        resIdToken = tokens?.idToken;
-      } catch (tErr) {}
-    }
-
-    // Fallback: check getCurrentUser if user object is absent
-    if (!resUser && typeof GoogleSignin.getCurrentUser === 'function') {
-      try {
-        const currentUser = await GoogleSignin.getCurrentUser();
-        resUser = (currentUser as any)?.data?.user || (currentUser as any)?.user;
-        if (!resIdToken) {
-          resIdToken = (currentUser as any)?.data?.idToken || (currentUser as any)?.idToken;
+    const authPromise = new Promise<string>((resolve) => {
+      linkSubscription = Linking.addEventListener('url', (event) => {
+        if (event.url && (event.url.includes('token=') || event.url.includes('error='))) {
+          try {
+            WebBrowser.dismissAuthSession();
+          } catch {}
+          resolve(event.url);
         }
-      } catch (uErr) {}
-    }
+      });
 
-    const email = resUser?.email || (response as any)?.email;
-    const name = resUser?.name || resUser?.givenName || (response as any)?.name;
-    const photo = resUser?.photo || (response as any)?.photo;
-
-    if (!email && !resIdToken) {
-      return {
-        success: false,
-        error: 'No Google account was selected.',
-      };
-    }
-
-    // Authenticate with Linkbek backend
-    const backendRes = await apiClient.post('/auth/google', {
-      idToken: resIdToken,
-      user: {
-        email,
-        name,
-        photo,
-      },
+      WebBrowser.openAuthSessionAsync(startUrl, clientRedirectUri)
+        .then((result) => {
+          if (result.type === 'success' && result.url) {
+            resolve(result.url);
+          } else if (result.type === 'cancel' || result.type === 'dismiss') {
+            resolve('CANCELLED');
+          }
+        })
+        .catch(() => {});
     });
 
-    const data = backendRes.data;
-    if (!data?.token || !data?.user) {
-      throw new Error(data?.error || 'Authentication failed on server');
+    const returnedUrl = await authPromise;
+    if (linkSubscription && typeof linkSubscription.remove === 'function') {
+      linkSubscription.remove();
     }
 
-    const { token, user, isProfileComplete } = data;
-
-    // Persist credentials
-    await AsyncStorage.setItem('user_token', token);
-    await AsyncStorage.setItem('user_data', JSON.stringify(user));
-
-    registerForPushNotificationsAsync().catch(() => {});
-
-    if (!user.address) {
-      tryAutoDetectAndSaveAddress(token).catch(() => {});
+    if (returnedUrl === 'CANCELLED') {
+      return { success: false, error: 'Google sign-in was cancelled' };
     }
 
-    const targetRoute = getParticularLoggedPage(user, redirectParam);
+    if (returnedUrl && returnedUrl.includes('token=')) {
+      const parsed = Linking.parse(returnedUrl);
+      const query = parsed.queryParams || {};
+      if (query.error) {
+        return { success: false, error: String(query.error) };
+      }
 
-    return {
-      success: true,
-      user,
-      token,
-      targetRoute,
-      isProfileComplete: Boolean(isProfileComplete),
-    };
-  } catch (error: any) {
-    if (
-      error.code === statusCodes?.SIGN_IN_CANCELLED ||
-      error.code === '12501' ||
-      error.message?.includes('12501') ||
-      error.message?.includes('cancelled')
-    ) {
-      return { success: false, error: 'Sign-in was cancelled' };
-    } else if (error.code === statusCodes?.IN_PROGRESS) {
-      return { success: false, error: 'Google Sign-In is already in progress' };
-    } else if (error.code === statusCodes?.PLAY_SERVICES_NOT_AVAILABLE) {
-      return { success: false, error: 'Google Play Services are not available on this device' };
+      const token = query.token as string;
+      const userRaw = query.user as string;
+      const isProfileComplete = query.isProfileComplete === 'true';
+
+      if (token && userRaw) {
+        let user: any;
+        try {
+          user = typeof userRaw === 'string' ? JSON.parse(decodeURIComponent(userRaw)) : userRaw;
+        } catch {
+          user = userRaw;
+        }
+
+        await AsyncStorage.setItem('user_token', token);
+        await AsyncStorage.setItem('user_data', JSON.stringify(user));
+        registerForPushNotificationsAsync().catch(() => {});
+        if (!user.address) {
+          tryAutoDetectAndSaveAddress(token).catch(() => {});
+        }
+
+        return {
+          success: true,
+          user,
+          token,
+          targetRoute: getParticularLoggedPage(user, redirectParam),
+          isProfileComplete,
+        };
+      }
     }
 
-    console.error('Google Sign-In Error:', error);
+    return { success: false, error: 'Google authentication was not completed' };
+  } catch (err: any) {
+    if (linkSubscription && typeof linkSubscription.remove === 'function') {
+      linkSubscription.remove();
+    }
     return {
       success: false,
-      error: error.message || 'Unable to sign in with Google',
+      error: err.message || 'Unable to sign in with Google',
     };
   }
 }

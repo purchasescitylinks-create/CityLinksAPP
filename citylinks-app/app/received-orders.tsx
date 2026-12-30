@@ -6,6 +6,7 @@ import {
   Pressable,
   Image,
   ActivityIndicator,
+  TextInput,
   Linking,
   Alert,
   ScrollView,
@@ -66,7 +67,32 @@ export default function ReceivedOrdersScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [dispatchingId, setDispatchingId] = useState<string | null>(null);
+  const [otpInputs, setOtpInputs] = useState<Record<string, string>>({});
+  const [verifyingOtpId, setVerifyingOtpId] = useState<string | null>(null);
   const [listedProductsCount, setListedProductsCount] = useState<number>(0);
+
+  const handleVerifyOrderOtp = async (orderId: string) => {
+    const code = (otpInputs[orderId] || '').trim();
+    if (code.length !== 4) {
+      showError('Please enter the 4-digit OTP from the customer', 'Invalid OTP');
+      return;
+    }
+    try {
+      setVerifyingOtpId(orderId);
+      const res = await apiClient.post(`/orders/${orderId}/verify-otp`, { otp: code });
+      if (res.data?.success) {
+        showSuccess('OTP verified! Order marked as Delivered.', 'Order Delivered');
+        setOrders((prev) =>
+          prev.map((o) => (o.id === orderId ? { ...o, orderStatus: 'DELIVERED', paymentStatus: 'PAID' } : o))
+        );
+        setOtpInputs((prev) => ({ ...prev, [orderId]: '' }));
+      }
+    } catch (err: any) {
+      showError(err.response?.data?.error || 'Invalid OTP. Please check with customer.', 'OTP Failed');
+    } finally {
+      setVerifyingOtpId(null);
+    }
+  };
 
   // Shop details
   const [activeShopName, setActiveShopName] = useState<string>(
@@ -736,6 +762,39 @@ export default function ReceivedOrdersScreen() {
               </>
             )}
           </TouchableOpacity>
+        )}
+
+        {!isDelivered && (
+          <View className="mt-2.5 bg-slate-50 border border-slate-200 rounded-xl p-3">
+            <Text className="text-[11px] font-bold text-slate-700 mb-2">
+              Enter Customer 4-Digit Delivery OTP to Complete Order:
+            </Text>
+            <View className="flex-row items-center gap-2">
+              <TextInput
+                value={otpInputs[order.id] || ''}
+                onChangeText={(txt: string) =>
+                  setOtpInputs((prev) => ({ ...prev, [order.id]: txt.replace(/[^0-9]/g, '').slice(0, 4) }))
+                }
+                placeholder="4-digit OTP"
+                placeholderTextColor="#94a3b8"
+                keyboardType="number-pad"
+                maxLength={4}
+                className="flex-1 bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm font-black text-slate-900 tracking-widest"
+              />
+              <TouchableOpacity
+                activeOpacity={0.85}
+                disabled={verifyingOtpId === order.id}
+                onPress={() => handleVerifyOrderOtp(order.id)}
+                className="bg-emerald-600 px-4 py-2.5 rounded-xl flex-row items-center justify-center"
+              >
+                {verifyingOtpId === order.id ? (
+                  <ActivityIndicator size="small" color="#ffffff" />
+                ) : (
+                  <Text className="text-white text-xs font-extrabold">Verify & Deliver</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
         )}
 
         {isDispatched && (

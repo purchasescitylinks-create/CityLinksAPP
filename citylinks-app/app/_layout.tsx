@@ -51,7 +51,7 @@ function RootContent() {
         translucent={true} 
       />
       {/* Always mount Stack navigator so Expo Router's NavigationContainer is constantly active */}
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#ffffff' } }}>
+      <Stack screenOptions={{ headerShown: false, freezeOnBlur: true, contentStyle: { backgroundColor: '#ffffff' } }}>
         <Stack.Screen name="index" options={{ title: 'Home' }} />
         <Stack.Screen name="auth" options={{ title: 'Authentication' }} />
         <Stack.Screen name="forgot-password" options={{ title: 'Forgot Password' }} />

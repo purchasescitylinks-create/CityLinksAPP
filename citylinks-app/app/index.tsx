@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
-import { View, Text, ScrollView, TouchableOpacity, TextInput, ActivityIndicator, Image, Modal, Pressable } from "react-native";
+import { View, Text, ScrollView, TouchableOpacity, TextInput, ActivityIndicator, Modal, Pressable } from "react-native";
+import { LazyImage as Image } from "../components/ui/LazyImage";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
   Search,

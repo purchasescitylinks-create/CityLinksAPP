@@ -1,11 +1,13 @@
 import express from 'express';
+import crypto from 'crypto';
 import { authenticateToken, AuthenticatedRequest } from '../middleware/auth';
 import { prisma } from '../lib/prisma';
-import { randomUUID } from 'crypto';
 import { createAndSendNotification } from '../services/notificationService';
-import { createCashfreePaymentOrder, getCashfreeOrderStatus } from '../services/cashfreeService';
 
 const router = express.Router();
+
+// Ensure "otp" column exists on "Order" table
+prisma.$executeRawUnsafe(`ALTER TABLE "Order" ADD COLUMN IF NOT EXISTS "otp" TEXT;`).catch(() => {});
 
 /**
  * POST /api/orders
@@ -37,6 +39,7 @@ router.post('/', authenticateToken, async (req: AuthenticatedRequest, res) => {
     });
 
     const orderId = `ORD-${Date.now().toString(36).toUpperCase()}-${Math.floor(100 + Math.random() * 900)}`;
+    const orderOtp = crypto.randomInt(1000, 10000).toString();
 
     const deliveryAddress =
       userLocation?.address ||
@@ -52,13 +55,13 @@ router.post('/', authenticateToken, async (req: AuthenticatedRequest, res) => {
         "id", "userId", "userName", "userPhone", "userAddress", 
         "userLatitude", "userLongitude", "shopId", "shopName", 
         "items", "subtotal", "deliveryFee", "totalAmount", 
-        "paymentMethod", "paymentStatus", "transactionRef", "orderStatus", 
+        "paymentMethod", "paymentStatus", "transactionRef", "orderStatus", "otp",
         "createdAt", "updatedAt"
       ) VALUES (
         $1, $2, $3, $4, $5, 
         $6, $7, $8, $9, 
         $10::jsonb, $11, $12, $13, 
-        $14, $15, $16, $17, 
+        $14, $15, $16, $17, $18,
         NOW(), NOW()
       );`,
       orderId,
@@ -76,8 +79,9 @@ router.post('/', authenticateToken, async (req: AuthenticatedRequest, res) => {
       Number(totalAmount) || 0,
       paymentMethod,
       paymentStatus,
-      transactionRef || `UPI-${Date.now()}`,
-      'PLACED'
+      transactionRef || `ORD-${Date.now()}`,
+      'PLACED',
+      orderOtp
     );
 
     // Remove ordered items from the user's Cart
@@ -145,6 +149,7 @@ router.post('/', authenticateToken, async (req: AuthenticatedRequest, res) => {
         paymentStatus,
         transactionRef,
         orderStatus: 'PLACED',
+        otp: orderOtp,
       },
     });
   } catch (error: any) {
@@ -425,157 +430,56 @@ router.post('/verify-payment', authenticateToken, async (req: AuthenticatedReque
 });
 
 /**
- * POST /api/orders/create-cashfree-session
- * Creates Cashfree Payment Gateway Session & Payment Link
+ * POST /api/orders/:id/verify-otp
+ * Shopkeeper verifies customer's 4-digit delivery OTP to complete the order
  */
-router.post('/create-cashfree-session', authenticateToken, async (req: AuthenticatedRequest, res) => {
+router.post('/:id/verify-otp', authenticateToken, async (req: AuthenticatedRequest, res) => {
   try {
-    const userId = req.user!.id;
-    const { shopId, shopName, items, subtotal, deliveryFee, totalAmount, userLocation } = req.body;
+    const { id } = req.params;
+    const { otp } = req.body;
 
-    if (!shopId || !items || !Array.isArray(items) || items.length === 0) {
-      return res.status(400).json({ error: 'Shop ID and items are required' });
+    if (!otp || String(otp).trim().length !== 4) {
+      return res.status(400).json({ error: 'Please enter the 4-digit OTP provided by the customer' });
     }
 
-    const user = await prisma.user.findUnique({ where: { id: userId } });
-    const orderId = `CF_${Date.now()}_${Math.floor(100 + Math.random() * 900)}`;
-
-    const deliveryAddress =
-      userLocation?.address || user?.address || 'Customer Location, Haveri, Karnataka';
-
-    // Create preliminary order in DB with PENDING status
-    await prisma.$executeRawUnsafe(
-      `INSERT INTO "Order" (
-        "id", "userId", "userName", "userPhone", "userAddress", 
-        "userLatitude", "userLongitude", "shopId", "shopName", 
-        "items", "subtotal", "deliveryFee", "totalAmount", 
-        "paymentMethod", "paymentStatus", "transactionRef", "orderStatus", 
-        "createdAt", "updatedAt"
-      ) VALUES (
-        $1, $2, $3, $4, $5, 
-        $6, $7, $8, $9, 
-        $10::jsonb, $11, $12, $13, 
-        $14, $15, $16, $17, 
-        NOW(), NOW()
-      );`,
-      orderId,
-      userId,
-      user?.fullName || user?.firstName || 'Customer',
-      user?.phone || '',
-      deliveryAddress,
-      userLocation?.latitude || null,
-      userLocation?.longitude || null,
-      shopId,
-      shopName || 'Local Shop',
-      JSON.stringify(items),
-      Number(subtotal) || 0,
-      Number(deliveryFee) || 0,
-      Number(totalAmount) || 0,
-      'CASHFREE_GATEWAY',
-      'PENDING',
-      orderId,
-      'PENDING_PAYMENT'
+    const rows: any = await prisma.$queryRawUnsafe(
+      `SELECT "id", "userId", "shopName", "otp", "orderStatus" FROM "Order" WHERE "id" = $1 LIMIT 1;`,
+      id
     );
 
-    // Create session with Cashfree
-    const returnUrl = `https://connect.linkbek.com/api/orders/cashfree-return?order_id=${orderId}`;
-    const cfOrder = await createCashfreePaymentOrder({
-      orderId,
-      orderAmount: Number(totalAmount),
-      customerPhone: user?.phone || '9999999999',
-      customerEmail: user?.email || 'support@citylinks.in',
-      customerName: user?.fullName || 'Customer',
-      customerId: userId,
-      returnUrl,
-    });
-
-    return res.json({
-      success: true,
-      orderId,
-      paymentSessionId: cfOrder?.payment_session_id,
-      cfOrder,
-    });
-  } catch (error: any) {
-    console.error('Cashfree session creation error:', error);
-    return res.status(500).json({ error: error.message || 'Failed to initialize Cashfree gateway' });
-  }
-});
-
-/**
- * GET/POST /api/orders/cashfree-return
- * Cashfree Return URL webhook / redirect handler
- */
-router.all('/cashfree-return', async (req, res) => {
-  try {
-    const orderId = (req.query.order_id as string) || (req.body?.order_id as string);
-    if (!orderId) {
-      return res.redirect('citylinksapp://cart?payment_status=FAILED&error=Missing order ID');
+    if (!rows || rows.length === 0) {
+      return res.status(404).json({ error: 'Order not found' });
     }
 
-    const orderData = await getCashfreeOrderStatus(orderId);
-    const isSuccess = orderData?.order_status === 'PAID';
-
-    if (isSuccess) {
-      await prisma.$executeRawUnsafe(
-        `UPDATE "Order" SET "paymentStatus" = 'PAID', "orderStatus" = 'PLACED', "updatedAt" = NOW() WHERE "id" = $1;`,
-        orderId
-      );
-      return res.redirect(`citylinksapp://cart?payment_status=SUCCESS&order_id=${encodeURIComponent(orderId)}`);
-    } else {
-      await prisma.$executeRawUnsafe(
-        `UPDATE "Order" SET "paymentStatus" = 'FAILED', "orderStatus" = 'CANCELLED', "updatedAt" = NOW() WHERE "id" = $1;`,
-        orderId
-      );
-      return res.redirect(`citylinksapp://cart?payment_status=FAILED&order_id=${encodeURIComponent(orderId)}`);
+    const order = rows[0];
+    if (order.orderStatus === 'DELIVERED') {
+      return res.status(400).json({ error: 'Order is already marked as DELIVERED' });
     }
+
+    if (order.otp && String(order.otp).trim() !== String(otp).trim()) {
+      return res.status(400).json({ error: 'Invalid OTP. Please ask the customer for the correct 4-digit OTP.' });
+    }
+
+    await prisma.$executeRawUnsafe(
+      `UPDATE "Order" SET "orderStatus" = 'DELIVERED', "paymentStatus" = 'PAID', "updatedAt" = NOW() WHERE "id" = $1;`,
+      id
+    );
+
+    try {
+      await createAndSendNotification({
+        userId: order.userId,
+        title: '✅ Order Delivered!',
+        message: `Your order #${id} from ${order.shopName || 'the shop'} has been delivered and verified via OTP.`,
+        type: 'order',
+        route: '/orders',
+        data: { orderId: id },
+      });
+    } catch (e) {}
+
+    return res.json({ success: true, message: 'OTP verified! Order marked as DELIVERED.' });
   } catch (err: any) {
-    console.error('Cashfree return error:', err);
-    return res.redirect('citylinksapp://cart?payment_status=FAILED');
-  }
-});
-
-/**
- * POST /api/orders/cashfree-verify
- * Direct verification from mobile app
- */
-router.post('/cashfree-verify', authenticateToken, async (req: AuthenticatedRequest, res) => {
-  try {
-    const { orderId } = req.body;
-    if (!orderId) return res.status(400).json({ error: 'Order ID is required' });
-
-    const orderData = await getCashfreeOrderStatus(orderId);
-    const isPaid = orderData?.order_status === 'PAID';
-
-    if (isPaid) {
-      await prisma.$executeRawUnsafe(
-        `UPDATE "Order" SET "paymentStatus" = 'PAID', "orderStatus" = 'PLACED', "updatedAt" = NOW() WHERE "id" = $1;`,
-        orderId
-      );
-
-      // Clean up cart
-      const rows: any = await prisma.$queryRawUnsafe(`SELECT "items" FROM "Order" WHERE "id" = $1;`, orderId);
-      if (rows && rows[0]?.items) {
-        try {
-          const items = typeof rows[0].items === 'string' ? JSON.parse(rows[0].items) : rows[0].items;
-          const cart = await prisma.cart.findUnique({ where: { userId: req.user!.id } });
-          if (cart) {
-            const productIds = items.map((i: any) => i.productId).filter(Boolean);
-            if (productIds.length > 0) {
-              await prisma.cartItem.deleteMany({
-                where: { cartId: cart.id, productId: { in: productIds } },
-              });
-            }
-          }
-        } catch (e) {}
-      }
-
-      return res.json({ success: true, paymentStatus: 'PAID', orderId });
-    }
-
-    return res.json({ success: false, paymentStatus: orderData?.order_status || 'FAILED', orderId });
-  } catch (err: any) {
-    console.error('Cashfree verify error:', err);
-    return res.status(500).json({ error: err.message || 'Payment verification failed' });
+    console.error('Order OTP verify error:', err);
+    return res.status(500).json({ error: err.message || 'Failed to verify order OTP' });
   }
 });
 

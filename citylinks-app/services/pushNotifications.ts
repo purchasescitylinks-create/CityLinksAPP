@@ -45,7 +45,6 @@ export async function ensureNotificationChannels(): Promise<void> {
       importance: Notifications.AndroidImportance.MAX,
       vibrationPattern: [0, 250, 250, 250],
       lightColor: '#2563eb',
-      sound: 'default',
       enableVibrate: true,
       showBadge: true,
     });
@@ -55,7 +54,6 @@ export async function ensureNotificationChannels(): Promise<void> {
       importance: Notifications.AndroidImportance.MAX,
       vibrationPattern: [0, 250, 200, 250],
       lightColor: '#16a34a',
-      sound: 'default',
       enableVibrate: true,
       showBadge: true,
     });
@@ -86,7 +84,7 @@ export async function triggerLocalNotification(
         title,
         body,
         data,
-        sound: 'default',
+        sound: true,
         channelId: (data.type || '').includes('ride') ? 'citylinks_rides' : 'citylinks_alerts',
         priority: Notifications.AndroidNotificationPriority?.MAX,
         vibrate: [0, 250, 250, 250],

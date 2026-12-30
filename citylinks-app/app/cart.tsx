@@ -7,10 +7,9 @@ import {
   ActivityIndicator,
   Alert,
   Modal,
-  Image,
   TextInput,
 } from 'react-native';
-import { WebView } from 'react-native-webview';
+import { LazyImage as Image } from '../components/ui/LazyImage';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -95,12 +94,9 @@ export default function CartScreen() {
   const [customAddressInput, setCustomAddressInput] = useState<string>('');
   const [isFetchingAutoLoc, setIsFetchingAutoLoc] = useState<boolean>(false);
 
-  // Checkout & Payment Gateway States
+  // Checkout & OTP Order Booking States
   const [checkoutModalVisible, setCheckoutModalVisible] = useState(false);
-  const [cashfreeModalVisible, setCashfreeModalVisible] = useState(false);
-  const [paymentSessionId, setPaymentSessionId] = useState<string | null>(null);
-  const [cashfreeOrderId, setCashfreeOrderId] = useState<string | null>(null);
-  const [isProcessingPayment, setIsProcessingPayment] = useState(false);
+  const [isProcessingOrder, setIsProcessingOrder] = useState(false);
 
   // Order Success Modal State
   const [successModalVisible, setSuccessModalVisible] = useState(false);
@@ -337,10 +333,10 @@ export default function CartScreen() {
     setCheckoutModalVisible(true);
   };
 
-  // Initiate Cashfree Payment Gateway Session
-  const handleStartCashfreePayment = async () => {
+  // Place Order directly with 4-digit Delivery OTP (no payment gateway)
+  const handleConfirmOrderBooking = async () => {
     try {
-      setIsProcessingPayment(true);
+      setIsProcessingOrder(true);
       const primaryShop = selectedItems[0]?.product.shop;
       const shopId = primaryShop?.id || 'shop-general';
       const shopName = primaryShop?.name || 'Local Store';
@@ -371,58 +367,33 @@ export default function CartScreen() {
         subtotal: selectedSubtotal,
         deliveryFee,
         totalAmount: grandTotal,
+        paymentMethod: 'PAY_ON_DELIVERY',
+        paymentStatus: 'PENDING',
         userLocation: userLoc,
       };
 
-      const res = await apiClient.post('/orders/create-cashfree-session', payload);
+      const res = await apiClient.post('/orders', payload);
 
-      if (res.data?.success && res.data?.paymentSessionId) {
-        setCashfreeOrderId(res.data.orderId);
-        setPaymentSessionId(res.data.paymentSessionId);
+      if (res.data?.success && res.data?.order) {
         setCheckoutModalVisible(false);
-        setCashfreeModalVisible(true);
-      } else {
-        showError(res.data?.error || 'Failed to initialize payment gateway', 'Gateway Error');
-      }
-    } catch (err: any) {
-      console.error('Cashfree init error:', err);
-      showError(err.response?.data?.error || 'Could not connect to payment gateway', 'Payment Error');
-    } finally {
-      setIsProcessingPayment(false);
-    }
-  };
-
-  // Verify Cashfree Payment completion
-  const handleVerifyCashfreePayment = async () => {
-    if (!cashfreeOrderId) return;
-    try {
-      setIsProcessingPayment(true);
-      const res = await apiClient.post('/orders/cashfree-verify', { orderId: cashfreeOrderId });
-
-      if (res.data?.success && res.data.paymentStatus === 'PAID') {
-        setCashfreeModalVisible(false);
         setPlacedOrderDetails({
-          id: cashfreeOrderId,
-          shopName: selectedItems[0]?.product?.shop?.name || 'Local Store',
-          totalAmount: grandTotal,
+          ...res.data.order,
+          shopName,
           itemsCount: selectedCount,
-          deliveryAddress: selectedAddress || userData?.address || 'Haveri, Karnataka',
-          paymentMethod: 'Cashfree Gateway',
+          deliveryAddress: finalAddress,
+          paymentMethod: 'Pay on Delivery (OTP Verified)',
         });
         setSuccessModalVisible(true);
         await refreshCartCount();
         await fetchCart(true);
       } else {
-        Alert.alert(
-          'Payment Incomplete',
-          'We have not yet received payment confirmation from the gateway. Please complete the transaction or retry.',
-          [{ text: 'OK' }]
-        );
+        showError(res.data?.error || 'Failed to place order', 'Order Error');
       }
     } catch (err: any) {
-      showError(err.response?.data?.error || 'Failed to verify payment', 'Verification Failed');
+      console.error('Order booking error:', err);
+      showError(err.response?.data?.error || 'Could not place order. Please try again.', 'Order Error');
     } finally {
-      setIsProcessingPayment(false);
+      setIsProcessingOrder(false);
     }
   };
 
@@ -971,17 +942,17 @@ export default function CartScreen() {
             {/* Cashfree Payment Gateway Button */}
             <TouchableOpacity
               activeOpacity={0.85}
-              disabled={isProcessingPayment}
-              onPress={handleStartCashfreePayment}
-              className="w-full bg-[#059669] py-3.5 rounded-2xl flex-row items-center justify-center shadow-lg shadow-emerald-600/30 mb-2"
+              disabled={isProcessingOrder}
+              onPress={handleConfirmOrderBooking}
+              className="w-full bg-[#2563eb] py-3.5 rounded-2xl flex-row items-center justify-center shadow-lg shadow-blue-600/30 mb-2"
             >
-              {isProcessingPayment ? (
+              {isProcessingOrder ? (
                 <ActivityIndicator size="small" color="#ffffff" />
               ) : (
                 <>
-                  <CreditCard size={18} color="#ffffff" />
+                  <ShieldCheck size={18} color="#ffffff" />
                   <Text className="text-white font-black text-sm ml-2">
-                    Pay ₹{grandTotal} via Cashfree Gateway
+                    Confirm Order • ₹{grandTotal} (OTP Verified)
                   </Text>
                 </>
               )}
@@ -990,132 +961,11 @@ export default function CartScreen() {
             <View className="flex-row items-center justify-center pt-2">
               <ShieldCheck size={14} color="#64748b" />
               <Text className="text-[11px] text-slate-500 font-medium ml-1">
-                Secured by Cashfree Payments (Cards, Netbanking & Verified UPI)
+                Pay on Delivery • Share 4-digit OTP with merchant on delivery
               </Text>
             </View>
           </View>
         </View>
-      </Modal>
-
-      {/* MODAL 3: IN-APP CASHFREE CHECKOUT WEBVIEW */}
-      <Modal
-        visible={cashfreeModalVisible}
-        transparent={false}
-        animationType="slide"
-        onRequestClose={() => {
-          Alert.alert(
-            'Cancel Payment?',
-            'Are you sure you want to exit? Your transaction will not be completed.',
-            [
-              { text: 'Stay', style: 'cancel' },
-              {
-                text: 'Cancel',
-                style: 'destructive',
-                onPress: () => setCashfreeModalVisible(false),
-              },
-            ]
-          );
-        }}
-      >
-        <SafeAreaView className="flex-1 bg-white">
-          <View className="flex-row items-center justify-between px-4 py-3 border-b border-slate-200">
-            <View className="flex-row items-center">
-              <ShieldCheck size={20} color="#059669" />
-              <Text className="text-sm font-black text-slate-900 ml-2">
-                Cashfree Secure Checkout
-              </Text>
-            </View>
-            <TouchableOpacity
-              onPress={() => {
-                Alert.alert(
-                  'Exit Payment?',
-                  'If you close this now, please verify whether money was debited.',
-                  [
-                    { text: 'Wait', style: 'cancel' },
-                    { text: 'Verify Payment', onPress: handleVerifyCashfreePayment },
-                    {
-                      text: 'Close',
-                      style: 'destructive',
-                      onPress: () => setCashfreeModalVisible(false),
-                    },
-                  ]
-                );
-              }}
-              className="p-1.5 rounded-full bg-slate-100"
-            >
-              <X size={18} color="#64748b" />
-            </TouchableOpacity>
-          </View>
-
-          {paymentSessionId ? (
-            <WebView
-              source={{
-                html: `
-                  <!DOCTYPE html>
-                  <html>
-                  <head>
-                    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-                    <script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
-                    <style>
-                      body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0; background-color: #f8fafc; }
-                      .spinner { border: 4px solid #f3f3f3; border-top: 4px solid #059669; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; margin-bottom: 16px; }
-                      @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
-                    </style>
-                  </head>
-                  <body>
-                    <div id="loader" style="text-align: center;">
-                      <div class="spinner"></div>
-                      <p style="color: #475569; font-weight: 600; font-size: 14px;">Loading Cashfree Gateway...</p>
-                    </div>
-                    <script>
-                      const cashfree = Cashfree({ mode: "sandbox" });
-                      cashfree.checkout({
-                        paymentSessionId: "${paymentSessionId}",
-                        redirectTarget: "_self"
-                      }).then(() => {
-                        document.getElementById('loader').style.display = 'none';
-                      }).catch((e) => {
-                        console.error(e);
-                      });
-                    </script>
-                  </body>
-                  </html>
-                `,
-              }}
-              onNavigationStateChange={(navState) => {
-                if (
-                  navState.url.includes('citylinksapp://cart') ||
-                  navState.url.includes('payment_status=SUCCESS') ||
-                  navState.url.includes('cashfree-return')
-                ) {
-                  handleVerifyCashfreePayment();
-                }
-              }}
-              startInLoadingState
-              renderLoading={() => (
-                <View className="flex-1 items-center justify-center">
-                  <ActivityIndicator size="large" color="#059669" />
-                  <Text className="text-xs text-slate-500 font-bold mt-2">Opening Cashfree...</Text>
-                </View>
-              )}
-            />
-          ) : (
-            <View className="flex-1 items-center justify-center p-6">
-              <ActivityIndicator size="large" color="#059669" />
-            </View>
-          )}
-
-          {/* Bottom Verification Trigger */}
-          <View className="p-4 border-t border-slate-200 bg-slate-50 flex-row justify-between items-center">
-            <Text className="text-xs text-slate-500 font-medium">Completed payment in gateway?</Text>
-            <TouchableOpacity
-              onPress={handleVerifyCashfreePayment}
-              className="bg-emerald-600 px-4 py-2 rounded-xl"
-            >
-              <Text className="text-white text-xs font-bold">Check Status</Text>
-            </TouchableOpacity>
-          </View>
-        </SafeAreaView>
       </Modal>
 
       {/* MODAL 4: ORDER SUCCESSFUL POPUP */}
@@ -1136,8 +986,19 @@ export default function CartScreen() {
             </Text>
 
             <Text className="text-xs text-slate-500 text-center mb-4 leading-relaxed">
-              Your payment has been received and verified. The store has received your order and location details.
+              Your order has been sent to the store! Share the 4-digit OTP below with the merchant upon delivery.
             </Text>
+
+            {placedOrderDetails?.otp && (
+              <View className="w-full bg-blue-50 border border-blue-200 rounded-2xl p-3 mb-4 items-center">
+                <Text className="text-[10px] font-bold text-blue-600 uppercase tracking-wider mb-1">
+                  Your 4-Digit Delivery OTP
+                </Text>
+                <Text className="text-3xl font-black text-blue-700 tracking-[8px]">
+                  {placedOrderDetails.otp}
+                </Text>
+              </View>
+            )}
 
             {placedOrderDetails && (
               <View className="w-full bg-slate-50 border border-slate-200/90 rounded-2xl p-3.5 mb-4">

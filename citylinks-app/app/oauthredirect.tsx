@@ -1,9 +1,8 @@
 import React, { useEffect, useRef } from 'react';
-import { View, Text, ActivityIndicator, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, Image, Animated, Easing } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as WebBrowser from 'expo-web-browser';
-import { ShieldCheck } from 'lucide-react-native';
 import { registerForPushNotificationsAsync } from '../services/pushNotifications';
 import { tryAutoDetectAndSaveAddress } from '../services/googleAuth';
 import { getParticularLoggedPage } from '../utils/authRedirect';
@@ -14,6 +13,59 @@ export default function OAuthRedirectScreen() {
   const { refreshAuth } = useApp();
   const params = useLocalSearchParams();
   const hasHandled = useRef(false);
+  const scaleAnim = useRef(new Animated.Value(0.85)).current;
+  const opacityAnim = useRef(new Animated.Value(0)).current;
+  const pulseAnim = useRef(new Animated.Value(1)).current;
+  const lineAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(opacityAnim, {
+        toValue: 1,
+        duration: 400,
+        useNativeDriver: true,
+      }),
+      Animated.spring(scaleAnim, {
+        toValue: 1,
+        friction: 6,
+        tension: 45,
+        useNativeDriver: true,
+      }),
+    ]).start();
+
+    Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, {
+          toValue: 1.06,
+          duration: 900,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulseAnim, {
+          toValue: 1,
+          duration: 900,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+      ])
+    ).start();
+
+    Animated.loop(
+      Animated.sequence([
+        Animated.timing(lineAnim, {
+          toValue: 1,
+          duration: 1200,
+          easing: Easing.inOut(Easing.cubic),
+          useNativeDriver: false,
+        }),
+        Animated.timing(lineAnim, {
+          toValue: 0,
+          duration: 0,
+          useNativeDriver: false,
+        }),
+      ])
+    ).start();
+  }, []);
 
   useEffect(() => {
     // Dismiss any active WebBrowser auth modal
@@ -103,15 +155,35 @@ export default function OAuthRedirectScreen() {
     processAuthRedirect();
   }, [params, router]);
 
+  const lineWidth = lineAnim.interpolate({
+    inputRange: [0, 0.5, 1],
+    outputRange: ['10%', '75%', '100%'],
+  });
+
   return (
     <View style={styles.container}>
-      <View style={styles.card}>
-        <View style={styles.iconCircle}>
-          <ShieldCheck size={36} color="#2563eb" />
-        </View>
-        <Text style={styles.title}>Signing you in...</Text>
-        <Text style={styles.subtitle}>Setting up your Linkbek account</Text>
-        <ActivityIndicator size="small" color="#2563eb" style={styles.spinner} />
+      <Animated.View
+        style={[
+          styles.centerContent,
+          {
+            opacity: opacityAnim,
+            transform: [{ scale: Animated.multiply(scaleAnim, pulseAnim) }],
+          },
+        ]}
+      >
+        <Image
+          source={require('../assets/images/logo.png')}
+          style={styles.logo}
+          resizeMode="contain"
+        />
+        <Text style={styles.brandTitle}>
+          Link<Text style={styles.brandAccent}>bek</Text>
+        </Text>
+        <Text style={styles.subtitle}>Completing Google Sign-In...</Text>
+      </Animated.View>
+
+      <View style={styles.loaderTrack}>
+        <Animated.View style={[styles.loaderFill, { width: lineWidth }]} />
       </View>
     </View>
   );
@@ -120,47 +192,48 @@ export default function OAuthRedirectScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8fafc',
+    backgroundColor: '#ffffff',
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
   },
-  card: {
-    backgroundColor: '#ffffff',
-    borderRadius: 24,
-    paddingVertical: 36,
-    paddingHorizontal: 28,
-    alignItems: 'center',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.08,
-    shadowRadius: 16,
-    elevation: 4,
-    width: '100%',
-    maxWidth: 320,
-  },
-  iconCircle: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
-    backgroundColor: '#eff6ff',
+  centerContent: {
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 18,
   },
-  title: {
-    fontSize: 18,
-    fontWeight: '700',
+  logo: {
+    width: 110,
+    height: 110,
+    marginBottom: 14,
+  },
+  brandTitle: {
+    fontSize: 30,
+    fontWeight: '800',
     color: '#0f172a',
+    letterSpacing: -0.5,
     marginBottom: 6,
+  },
+  brandAccent: {
+    color: '#2563eb',
   },
   subtitle: {
     fontSize: 13,
     color: '#64748b',
+    fontWeight: '500',
     textAlign: 'center',
-    marginBottom: 20,
   },
-  spinner: {
-    marginTop: 4,
+  loaderTrack: {
+    position: 'absolute',
+    bottom: 84,
+    width: 192,
+    height: 5,
+    backgroundColor: '#f1f5f9',
+    borderRadius: 999,
+    overflow: 'hidden',
+  },
+  loaderFill: {
+    height: '100%',
+    backgroundColor: '#2563eb',
+    borderRadius: 999,
   },
 });

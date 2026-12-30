@@ -2642,7 +2642,8 @@ export default function DashboardScreen() {
               borderTopRightRadius: 32,
               paddingHorizontal: 20,
               paddingTop: 20,
-              paddingBottom: 40,
+              paddingBottom: 24,
+              maxHeight: '88%',
               shadowColor: '#000',
               shadowOffset: { width: 0, height: -4 },
               shadowOpacity: 0.15,
@@ -2700,7 +2701,11 @@ export default function DashboardScreen() {
             </View>
 
             {/* Menu Action Items */}
-            <View style={{ gap: 12 }}>
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              style={{ flexGrow: 0 }}
+              contentContainerStyle={{ gap: 12, paddingBottom: 12 }}
+            >
               {/* 1. APPROVE JOINERS */}
               <TouchableOpacity
                 activeOpacity={0.8}
@@ -2732,8 +2737,8 @@ export default function DashboardScreen() {
                   <ShieldCheck size={24} color="#7c3aed" />
                 </View>
 
-                <View style={{ flex: 1 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
                     <Text style={{ fontSize: 15, fontWeight: '800', color: '#581c87' }}>
                       Approve Joiners
                     </Text>
@@ -2791,8 +2796,8 @@ export default function DashboardScreen() {
                   <BarChart2 size={24} color="#0284c7" />
                 </View>
 
-                <View style={{ flex: 1 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
                     <Text style={{ fontSize: 15, fontWeight: '800', color: '#075985' }}>
                       GUI Analyser
                     </Text>
@@ -2848,8 +2853,8 @@ export default function DashboardScreen() {
                   <Bell size={22} color="#d97706" />
                 </View>
 
-                <View style={{ flex: 1 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
                     <Text style={{ fontSize: 15, fontWeight: '800', color: '#92400e' }}>
                       Broadcast Notifications
                     </Text>
@@ -2905,8 +2910,8 @@ export default function DashboardScreen() {
                   <Sparkles size={22} color="#d97706" />
                 </View>
 
-                <View style={{ flex: 1 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
                     <Text style={{ fontSize: 15, fontWeight: '800', color: '#92400e' }}>
                       Sponsored Listings
                     </Text>
@@ -2962,8 +2967,8 @@ export default function DashboardScreen() {
                   <Tag size={22} color="#d97706" />
                 </View>
 
-                <View style={{ flex: 1 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
                     <Text style={{ fontSize: 15, fontWeight: '800', color: '#92400e' }}>
                       Deals & Offers Manager
                     </Text>
@@ -3019,8 +3024,8 @@ export default function DashboardScreen() {
                   <Wrench size={22} color="#16a34a" />
                 </View>
 
-                <View style={{ flex: 1 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
                     <Text style={{ fontSize: 15, fontWeight: '800', color: '#14532d' }}>
                       + Add Manual Service
                     </Text>
@@ -3076,8 +3081,8 @@ export default function DashboardScreen() {
                   <Sparkles size={22} color="#9333ea" />
                 </View>
 
-                <View style={{ flex: 1 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
                     <Text style={{ fontSize: 15, fontWeight: '800', color: '#581c87' }}>
                       + Add Digital Service
                     </Text>
@@ -3133,8 +3138,8 @@ export default function DashboardScreen() {
                   <Wrench size={22} color="#16a34a" />
                 </View>
 
-                <View style={{ flex: 1 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
                     <Text style={{ fontSize: 15, fontWeight: '800', color: '#14532d' }}>
                       Manual Service Console
                     </Text>
@@ -3190,8 +3195,8 @@ export default function DashboardScreen() {
                   <Sparkles size={22} color="#9333ea" />
                 </View>
 
-                <View style={{ flex: 1 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
                     <Text style={{ fontSize: 15, fontWeight: '800', color: '#581c87' }}>
                       Digital Specialist Console
                     </Text>
@@ -3247,7 +3252,7 @@ export default function DashboardScreen() {
                 </View>
 
                 <View style={{ flex: 1, marginRight: 8 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
                     <Text
                       style={{
                         fontSize: 15,
@@ -3295,7 +3300,7 @@ export default function DashboardScreen() {
                   />
                 )}
               </View>
-            </View>
+            </ScrollView>
           </View>
         </View>
       </Modal>

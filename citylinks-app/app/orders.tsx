@@ -445,6 +445,24 @@ export default function OrdersScreen() {
                       </View>
                     )}
 
+                    {order.orderStatus !== 'DELIVERED' && order.otp && (
+                      <View className="mt-2.5 bg-blue-50 border border-blue-200 rounded-xl p-2.5 flex-row items-center justify-between">
+                        <View className="flex-1 mr-2">
+                          <Text className="text-[10px] font-bold text-blue-600 uppercase tracking-wider">
+                            Delivery Verification OTP
+                          </Text>
+                          <Text className="text-[10px] text-slate-600 mt-0.5">
+                            Share this 4-digit OTP with the shopkeeper upon delivery
+                          </Text>
+                        </View>
+                        <View className="bg-white border border-blue-300 px-3 py-1.5 rounded-lg">
+                          <Text className="text-base font-black text-blue-700 tracking-widest">
+                            {order.otp}
+                          </Text>
+                        </View>
+                      </View>
+                    )}
+
                     {(!order.orderStatus || order.orderStatus === 'PLACED') && (
                       <View className="mt-2.5 bg-slate-50 border border-slate-200/80 rounded-xl p-2 flex-row items-center justify-center">
                         <Clock size={12} color="#64748b" />

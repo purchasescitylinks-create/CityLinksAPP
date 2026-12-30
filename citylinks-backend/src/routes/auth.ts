@@ -1298,15 +1298,14 @@ router.delete('/role-account', authenticateToken, async (req: any, res) => {
       },
     });
 
-    // Issue a refreshed JWT token with the new CUSTOMER role
+    // Issue a permanent refreshed JWT token with the new CUSTOMER role (no expiration)
     const newToken = jwt.sign(
       {
         id: updatedUser.id,
         email: updatedUser.email,
         role: updatedUser.role,
       },
-      JWT_SECRET,
-      { expiresIn: '30d' }
+      JWT_SECRET
     );
 
     // Invalidate caches

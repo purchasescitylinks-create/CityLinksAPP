@@ -57,8 +57,6 @@ export async function seedAll() {
         phone: '09449084242',
         email: 'sachi.hvr@gmail.com',
         category: 'Retail',
-        rating: 4.9,
-        reviewCount: 348,
       },
     });
   }
@@ -314,8 +312,6 @@ export async function seedAll() {
       await prisma.shop.update({
         where: { id: existingShop.id },
         data: {
-          rating: shopItem.rating,
-          reviewCount: shopItem.reviewCount,
           address: shopItem.address,
         },
       });

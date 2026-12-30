@@ -256,6 +256,120 @@ test('orders cost what the shop says and only the shop and the customer handle t
   await want(200, customer.token, 'PATCH', `/orders/${second.id}/receive`);
 });
 
+test('a packed order goes to a delivery partner, who gets the address only with the code of the shop', async () => {
+  const wrong = (code: string) => (code === '1000' ? '1001' : '1000');
+  const place = async (more: object = {}) =>
+    (await want(201, customer.token, 'POST', '/orders', { shopId, items: [{ productId, quantity: 1 }], userLocation: { address: 'Secret Street 7' }, ...more })).order;
+  const seenBy = async (who: Person, path: string, id: string) => (await want(200, who.token, 'GET', path)).orders.find((o: any) => o.id === id);
+  const inShop = (id: string) => seenBy(shop, '/orders/shop/my-shop', id);
+  const carriedBy = (who: Person, id: string) => seenBy(who, '/orders/deliveries', id);
+  const pack = async (id: string) => {
+    await want(200, shop.token, 'PATCH', `/orders/${id}/accept`);
+    await want(200, shop.token, 'PATCH', `/orders/${id}/ready`);
+    return inShop(id);
+  };
+  const lastNotice = async (who: Person) => (await prisma.notification.findFirstOrThrow({ where: { userId: who.id }, orderBy: { createdAt: 'desc' } }));
+  const online = (who: Person, isAvailable: boolean) => want(200, who.token, 'POST', '/transport/driver/toggle-online', { isAvailable });
+  await prisma.rideBooking.updateMany({ where: { status: { in: ['REQUESTED', 'ACCEPTED', 'ONGOING', 'DESTINATION_REACHED'] } }, data: { status: 'CANCELLED' } });
+  await prisma.order.updateMany({ where: { orderStatus: { in: ['READY', 'DISPATCHED'] } }, data: { orderStatus: 'CANCELLED' } });
+  await prisma.transportProvider.updateMany({ where: { userId: { not: null, notIn: [driver.id, driver2.id] } }, data: { isAvailable: false } }); // of earlier runs
+  await online(driver, true);
+  await online(driver2, false);
+
+  // Only the shop, only in this order
+  const order = await place();
+  assert.match((await lastNotice(shop)).title, /accept and pack/);
+  for (const move of ['accept', 'ready', 'dispatch']) {
+    await want(403, rival.token, 'PATCH', `/orders/${order.id}/${move}`);
+    await want(403, customer.token, 'PATCH', `/orders/${order.id}/${move}`);
+  }
+  await want(409, shop.token, 'PATCH', `/orders/${order.id}/ready`);
+  const packed = await pack(order.id);
+  await want(409, shop.token, 'PATCH', `/orders/${order.id}/accept`);
+
+  // The first driver is told, without the code
+  assert.deepEqual([packed.orderStatus, packed.driverName], ['READY', driver.business]);
+  assert.match(packed.pickupOtp, /^\d{4}$/);
+  const notice = await lastNotice(driver);
+  assert.match(notice.title, /New delivery/);
+  assert.ok(!notice.message.includes(packed.pickupOtp) && !notice.message.includes('Secret Street'));
+  const mine = await seenBy(customer, '/orders/my-orders', order.id);
+  assert.ok(!('pickupOtp' in mine) && !('phone' in mine.shop));
+  const before = JSON.stringify(await carriedBy(driver, order.id));
+  assert.ok(!/Secret Street|pickupOtp|"otp"/.test(before) && !before.includes(customer.phone), before);
+  assert.ok(!(await want(200, null, 'GET', '/transport/live-vehicles')).some((d: any) => d.name === driver.business));
+
+  // Given back: the next free driver gets it, and never the same one again
+  await want(404, driver2.token, 'PATCH', `/orders/${order.id}/release`);
+  await online(driver2, true);
+  await want(200, driver.token, 'PATCH', `/orders/${order.id}/release`);
+  assert.equal((await inShop(order.id)).driverName, driver2.business);
+  await want(404, driver.token, 'POST', `/orders/${order.id}/verify-pickup`, { otp: packed.pickupOtp });
+  await want(400, driver2.token, 'POST', `/orders/${order.id}/verify-pickup`, { otp: wrong(packed.pickupOtp) });
+  await want(409, driver2.token, 'POST', `/orders/${order.id}/verify-otp`, { otp: order.otp });
+  await want(409, shop.token, 'PATCH', `/orders/${order.id}/dispatch`);
+  const taken = (await want(200, driver2.token, 'POST', `/orders/${order.id}/verify-pickup`, { otp: packed.pickupOtp })).order;
+  assert.deepEqual([taken.orderStatus, taken.userAddress, taken.userPhone], ['DISPATCHED', 'Secret Street 7', customer.phone]);
+  assert.match((await lastNotice(customer)).title, /picked up/);
+  await want(409, driver2.token, 'PATCH', `/orders/${order.id}/release`);
+  await want(409, shop.token, 'POST', `/orders/${order.id}/verify-otp`, { otp: order.otp });
+  await want(400, driver2.token, 'POST', `/orders/${order.id}/verify-otp`, { otp: wrong(order.otp) });
+  await want(200, driver2.token, 'POST', `/orders/${order.id}/verify-otp`, { otp: order.otp });
+  const done = await inShop(order.id);
+  assert.deepEqual([done.orderStatus, done.paymentStatus], ['DELIVERED', 'PAID']);
+  assert.equal((await carriedBy(driver2, order.id)).userAddress, null);
+
+  // The customer rates both, once each
+  const rate = (target: string, rating: unknown, feedback?: string) => ['POST', `/orders/${order.id}/rate`, { target, rating, feedback }] as const;
+  for (const bad of [0, 6, 2.5, null]) await want(400, customer.token, ...rate('SHOP', bad));
+  await want(404, stranger.token, ...rate('SHOP', 1));
+  await want(404, shop.token, ...rate('SHOP', 5));
+  await want(200, customer.token, ...rate('SHOP', 2, 'Late'));
+  await want(200, customer.token, ...rate('DRIVER', 3, 'Kind'));
+  await want(409, customer.token, ...rate('SHOP', 5));
+  const rated = await prisma.shop.findUniqueOrThrow({ where: { id: shopId } });
+  assert.deepEqual([rated.rating, rated.reviewCount], [2, 1]);
+  const driverStars = async (who: Person) => (await want(200, who.token, 'GET', '/transport/driver/me')).driver.rating;
+  assert.equal(await driverStars(driver2), 3);
+  const [byShop, byDriver] = [await inShop(order.id), await carriedBy(driver2, order.id)];
+  assert.deepEqual([byShop.shopRating, byShop.shopFeedback, 'driverRating' in byShop], [2, 'Late', false]);
+  assert.deepEqual([byDriver.driverRating, byDriver.driverFeedback, 'shopRating' in byDriver], [3, 'Kind', false]);
+
+  // Many at once: one order for each driver, the others wait until a driver is free
+  const several = await Promise.all([place(), place(), place()]);
+  const states = await Promise.all(several.map((o) => pack(o.id)));
+  const now = await Promise.all(states.map((o) => inShop(o.id)));
+  assert.deepEqual(now.map((o) => o.driverName).filter(Boolean).sort(), [driver.business, driver2.business].sort());
+  assert.equal(new Set(now.map((o) => o.pickupOtp)).size, 3);
+  const waiting = now.find((o) => !o.driverName);
+  const first = now.find((o) => o.driverName === driver.business);
+  await want(200, driver.token, 'POST', `/orders/${first.id}/verify-pickup`, { otp: first.pickupOtp });
+  await want(200, customer.token, 'PATCH', `/orders/${first.id}/receive`);
+  for (let i = 0; i < 50 && !(await inShop(waiting.id)).driverName; i++) await new Promise((r) => setTimeout(r, 50));
+  assert.equal((await inShop(waiting.id)).driverName, driver.business);
+  // The shop asks for another driver; without one it can deliver by itself
+  await want(200, shop.token, 'PATCH', `/orders/${waiting.id}/release`);
+  assert.equal((await inShop(waiting.id)).driverName, null);
+  await want(200, shop.token, 'PATCH', `/orders/${waiting.id}/dispatch`);
+  await want(200, shop.token, 'POST', `/orders/${waiting.id}/verify-otp`, { otp: several.find((o) => o.id === waiting.id).otp });
+});
+
+test('an order the customer collects has no delivery fee and gets no driver', async () => {
+  const { order } = await want(201, customer.token, 'POST', '/orders', { shopId, items: [{ productId, quantity: 1 }], deliveryMode: 'PICKUP' });
+  assert.deepEqual([order.deliveryFee, order.totalAmount], [0, 61]);
+  await want(200, shop.token, 'PATCH', `/orders/${order.id}/accept`);
+  await want(200, shop.token, 'PATCH', `/orders/${order.id}/ready`);
+  const seen = (await want(200, shop.token, 'GET', '/orders/shop/my-shop')).orders.find((o: any) => o.id === order.id);
+  assert.deepEqual([seen.orderStatus, seen.driverId, seen.pickupOtp], ['READY', null, null]);
+  await want(409, shop.token, 'PATCH', `/orders/${order.id}/dispatch`);
+  await want(409, customer.token, 'POST', `/orders/${order.id}/rate`, { target: 'SHOP', rating: 5 });
+  await want(200, shop.token, 'POST', `/orders/${order.id}/verify-otp`, { otp: order.otp });
+  await want(409, customer.token, 'POST', `/orders/${order.id}/rate`, { target: 'DRIVER', rating: 5 });
+  await want(200, customer.token, 'POST', `/orders/${order.id}/rate`, { target: 'SHOP', rating: 5 });
+  assert.equal((await prisma.shop.findUniqueOrThrow({ where: { id: shopId } })).rating, 3.5); // 2 and 5
+  assert.match((await prisma.notification.findFirstOrThrow({ where: { userId: customer.id }, orderBy: { createdAt: 'desc' } })).title, /picked up/);
+});
+
 test('a cart belongs to one person', async () => {
   const { item } = await want(201, customer.token, 'POST', '/cart/items', { productId, quantity: 2 });
   await want(404, stranger.token, 'PATCH', `/cart/items/${item.id}`, { quantity: 9 });
@@ -329,6 +443,7 @@ test('a ride belongs to its passenger and its driver', async () => {
   await want(400, customer.token, 'POST', `${ride}/complete`, { rating: 9 });
   await want(200, customer.token, 'POST', `${ride}/complete`, { rating: 4 });
   assert.equal((await want(200, customer.token, 'PATCH', `${ride}/status`, { rating: 3, feedback: 'ok' })).booking.rating, 3);
+  assert.equal((await want(200, driver.token, 'GET', '/transport/driver/me')).driver.rating, 3); // rides count for the driver
 
   const next = (await want(200, customer.token, 'POST', '/transport/book', request)).booking;
   await want(200, driver.token, 'POST', `/transport/bookings/${next.id}/accept`);

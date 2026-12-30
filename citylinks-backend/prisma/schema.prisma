@@ -481,13 +481,24 @@ model Order {
   paymentMethod  String
   paymentStatus  String
   transactionRef String?
-  orderStatus    String
+  orderStatus    String    // PLACED, CONFIRMED, READY (packed), DISPATCHED (picked up), DELIVERED, CANCELLED
   otp            String?   // Delivery code: only the customer may see it
+  deliveryMode   String    @default("DELIVERY") // or PICKUP: the customer collects it, without a delivery fee
+  pickupOtp      String?   // Only the shop may see it. The driver enters it to take over the order
+  driverId       String?   // TransportProvider who delivers it
+  driverName     String?
+  driverPhone    String?
+  declinedBy     String[]  @default([]) // Drivers who gave the order back
+  shopRating     Int?      // 1 to 5 stars from the customer, after the delivery
+  shopFeedback   String?
+  driverRating   Int?
+  driverFeedback String?
   createdAt      DateTime? @default(now())
   updatedAt      DateTime? @updatedAt
 
   @@index([userId])
   @@index([shopId])
+  @@index([driverId])
   @@index([orderStatus])
   @@index([createdAt(sort: Desc)])
 }

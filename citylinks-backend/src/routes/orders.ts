@@ -1,10 +1,12 @@
 import express from 'express';
 import crypto from 'crypto';
+import { Order } from '@prisma/client';
 import { authenticateToken, AuthenticatedRequest } from '../middleware/auth';
 import { allowAttempt, clearAttempts, TOO_MANY } from '../middleware/limit';
+import { refreshDriverRating, refreshShopRating, reviewOf } from '../services/ratings';
 import { mayChange, myShop } from '../services/ownership';
 import { prisma } from '../lib/prisma';
-import { createAndSendNotification } from '../services/notificationService';
+import { assignDriversSoon, newCode, newPickupCode, orderNotice } from '../services/deliveries';
 
 const router = express.Router();
 
@@ -18,6 +20,32 @@ async function orderForShop(id: string, req: AuthenticatedRequest) {
   return { order, allowed: mayChange(req.user!, { ownerId: shop?.ownerId ?? null }) };
 }
 
+type Step = Partial<Pick<Order, 'orderStatus' | 'paymentStatus' | 'pickupOtp' | 'driverId' | 'driverName' | 'driverPhone'>>;
+
+/** Changes an order only while it is still in the state the caller saw. Two taps at once cannot both succeed. */
+const moveOrder = async (id: string, from: string[], data: Step, driverId?: string | null) =>
+  (await prisma.order.updateMany({ where: { id, orderStatus: { in: from }, ...(driverId === undefined ? {} : { driverId }) }, data })).count > 0;
+
+const MOVED_ON = 'This order has moved on. Refresh to see where it stands.';
+
+/** The driver profile of the caller. */
+const driverOf = (req: AuthenticatedRequest) =>
+  prisma.transportProvider.findFirst({ where: { userId: req.user!.id }, orderBy: { createdAt: 'asc' } });
+
+/** Adds where the shop is. Its phone number is only for the driver: staff can hide the numbers of shops from customers. */
+const withShops = async <T extends { shopId: string }>(orders: T[], phone: boolean) => {
+  const shops = await prisma.shop.findMany({
+    where: { id: { in: orders.map((o) => o.shopId) } }, select: { id: true, address: true, location: true, phone, latitude: true, longitude: true },
+  });
+  return orders.map((o) => ({ ...o, shop: shops.find((s) => s.id === o.shopId) ?? null }));
+};
+
+/** What a driver gets. Who the customer is and where they live is shown only between the pickup and the delivery. */
+const forDriver = <T extends { orderStatus: string }>(order: T) =>
+  order.orderStatus === 'DISPATCHED'
+    ? order
+    : { ...order, userId: null, userName: null, userPhone: null, userAddress: null, userLatitude: null, userLongitude: null };
+
 /**
  * POST /api/orders
  * Create new order from selected cart items, paid on delivery.
@@ -28,6 +56,7 @@ router.post('/', authenticateToken, async (req: AuthenticatedRequest, res) => {
     const userId = req.user!.id;
     const { shopId, transactionRef, userLocation } = req.body;
     const sent = req.body.items;
+    const deliveryMode = req.body.deliveryMode === 'PICKUP' ? 'PICKUP' : 'DELIVERY';
 
     if (typeof shopId !== 'string' || !Array.isArray(sent) || sent.length === 0 || sent.length > 100) {
       return res.status(400).json({ error: 'Shop ID and order items are required' });
@@ -56,7 +85,7 @@ router.post('/', authenticateToken, async (req: AuthenticatedRequest, res) => {
       return { productId: p.id, productName: p.name, quantity, price: p.price, unit: p.unit, imageUrl: p.imageUrl, itemTotal: money(p.price * quantity) };
     });
     const subtotal = money(items.reduce((sum, i) => sum + i.itemTotal, 0));
-    const deliveryFee = subtotal > 200 || subtotal === 0 ? 0 : 25; // the rule the app shows in the cart
+    const deliveryFee = deliveryMode === 'PICKUP' || subtotal > 200 || subtotal === 0 ? 0 : 25; // the rule the app shows in the cart
     const totalAmount = money(subtotal + deliveryFee);
     const paymentMethod = 'PAY_ON_DELIVERY';
     const paymentStatus = 'PENDING';
@@ -67,9 +96,10 @@ router.post('/', authenticateToken, async (req: AuthenticatedRequest, res) => {
     });
 
     const orderId = `ORD-${Date.now().toString(36).toUpperCase()}-${crypto.randomInt(100, 1000)}`;
-    const orderOtp = crypto.randomInt(1000, 10000).toString();
+    const orderOtp = newCode();
 
     const deliveryAddress =
+      (deliveryMode === 'PICKUP' && 'Self-pickup: the customer collects it at the shop') ||
       userLocation?.address ||
       user?.address ||
       'Customer Location, Haveri, Karnataka';
@@ -98,6 +128,7 @@ router.post('/', authenticateToken, async (req: AuthenticatedRequest, res) => {
         transactionRef: reference,
         orderStatus: 'PLACED',
         otp: orderOtp,
+        deliveryMode,
       },
     });
 
@@ -119,28 +150,14 @@ router.post('/', authenticateToken, async (req: AuthenticatedRequest, res) => {
       console.warn('Could not remove ordered items from cart:', cartErr);
     }
 
-    // Create notification & push for customer
-    try {
-      await createAndSendNotification({
-        userId,
-        title: '🛍️ Order Confirmed!',
-        message: `Your order #${orderId} with ${shopName} has been placed (₹${totalAmount}, pay on delivery).`,
-        type: 'order',
-        route: '/orders',
-        data: { orderId },
-      });
-
-      if (shop.ownerId) {
-        await createAndSendNotification({
-          userId: shop.ownerId,
-          title: '🔔 New Customer Order Received!',
-          message: `New order #${orderId} placed for ₹${totalAmount} at ${shopName}. Tap to view order.`,
-          type: 'order',
-          route: '/received-orders',
-          data: { orderId },
-        });
-      }
-    } catch (notifErr) {}
+    await orderNotice(
+      userId, orderId, '🛍️ Order placed',
+      `Your order #${orderId} went to ${shopName} (₹${totalAmount}, ${deliveryMode === 'PICKUP' ? 'pay at the shop' : 'pay on delivery'}). We tell you when the shop confirms it.`
+    );
+    await orderNotice(
+      shop.ownerId, orderId, '🔔 New order: accept and pack',
+      `Order #${orderId} for ₹${totalAmount} at ${shopName}${deliveryMode === 'PICKUP' ? '. The customer collects it' : ''}. Accept it and start packing.`, '/received-orders'
+    );
 
     return res.status(201).json({
       success: true,
@@ -148,6 +165,8 @@ router.post('/', authenticateToken, async (req: AuthenticatedRequest, res) => {
         id: orderId,
         shopId,
         shopName,
+        deliveryMode,
+        deliveryFee,
         totalAmount,
         paymentStatus,
         transactionRef: reference,
@@ -167,17 +186,14 @@ router.post('/', authenticateToken, async (req: AuthenticatedRequest, res) => {
  */
 router.get('/my-orders', authenticateToken, async (req: AuthenticatedRequest, res) => {
   try {
-    const userId = req.user!.id;
     // Automatically hide completed/received (DELIVERED) orders after 30 days
-    const rows: any = await prisma.$queryRawUnsafe(
-      `SELECT * FROM "Order" 
-       WHERE "userId" = $1 
-         AND NOT ("orderStatus" = 'DELIVERED' AND "updatedAt" < NOW() - INTERVAL '30 days')
-       ORDER BY "createdAt" DESC;`,
-      userId
-    );
+    const orders = await prisma.order.findMany({
+      where: { userId: req.user!.id, NOT: { orderStatus: 'DELIVERED', updatedAt: { lt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) } } },
+      orderBy: { createdAt: 'desc' },
+      omit: { otp: false },
+    });
 
-    return res.json({ orders: rows || [] });
+    return res.json({ orders: await withShops(orders, false) });
   } catch (error: any) {
     console.error('Error fetching user orders:', error);
     return res.status(500).json({ error: 'Failed to fetch orders' });
@@ -186,7 +202,7 @@ router.get('/my-orders', authenticateToken, async (req: AuthenticatedRequest, re
 
 /**
  * GET /api/orders/shop/:shopId
- * The shopkeeper gets all orders of the shop, without the delivery codes: the customer reads those out.
+ * The shopkeeper gets all orders of the shop with the pickup codes for the drivers, without the delivery codes: the customer reads those out.
  * A customer gets only their own orders with this shop.
  */
 router.get('/shop/:shopId', authenticateToken, async (req: AuthenticatedRequest, res) => {
@@ -196,7 +212,7 @@ router.get('/shop/:shopId', authenticateToken, async (req: AuthenticatedRequest,
     if (!shop) return res.json({ orders: [] });
 
     const orders = mayChange(req.user!, shop)
-      ? await prisma.order.findMany({ where: { shopId: shop.id }, orderBy: { createdAt: 'desc' } })
+      ? await prisma.order.findMany({ where: { shopId: shop.id }, orderBy: { createdAt: 'desc' }, omit: { pickupOtp: false, driverRating: true, driverFeedback: true } })
       : await prisma.order.findMany({ where: { shopId: shop.id, userId: req.user!.id }, orderBy: { createdAt: 'desc' }, omit: { otp: false } });
 
     return res.json({ orders });
@@ -206,104 +222,203 @@ router.get('/shop/:shopId', authenticateToken, async (req: AuthenticatedRequest,
   }
 });
 
+/** Runs a step of an order: finds it, and answers for the errors all steps share. */
+const step = (name: string, run: (id: string, req: AuthenticatedRequest, res: express.Response) => Promise<unknown>) =>
+  async (req: AuthenticatedRequest, res: express.Response) => {
+    try {
+      await run(String(req.params.id), req, res);
+    } catch (error: any) {
+      console.error(`Order step "${name}" failed:`, error);
+      res.status(500).json({ error: 'This did not work. Please try again.' });
+    }
+  };
+
+/** The same for the steps only the shop may take. */
+const shopStep = (name: string, run: (order: Order, req: AuthenticatedRequest, res: express.Response) => Promise<unknown>) =>
+  step(name, async (id, req, res) => {
+    const found = await orderForShop(id, req);
+    if (!found) return res.status(404).json({ error: 'Order not found' });
+    if (!found.allowed) return res.status(403).json({ error: 'Only the shop can do this.' });
+    return run(found.order as Order, req, res);
+  });
+
+/** PATCH /api/orders/:id/accept - The shop accepts the order and starts packing */
+router.patch('/:id/accept', authenticateToken, shopStep('accept', async (order, _req, res) => {
+  if (!(await moveOrder(order.id, ['PLACED'], { orderStatus: 'CONFIRMED' }))) return res.status(409).json({ error: MOVED_ON });
+  await orderNotice(order.userId, order.id, '✅ Order confirmed', `${order.shopName || 'The shop'} accepted your order #${order.id} and is packing it.`);
+  return res.json({ success: true, orderStatus: 'CONFIRMED' });
+}));
+
+/** PATCH /api/orders/:id/ready - The order is packed: the customer collects it, or a delivery partner is assigned */
+router.patch('/:id/ready', authenticateToken, shopStep('ready', async (order, _req, res) => {
+  const delivery = order.deliveryMode !== 'PICKUP';
+  if (!(await moveOrder(order.id, ['CONFIRMED'], { orderStatus: 'READY', pickupOtp: delivery ? await newPickupCode(order) : null }))) {
+    return res.status(409).json({ error: MOVED_ON });
+  }
+  if (delivery) {
+    await assignDriversSoon();
+  } else {
+    const shop = await prisma.shop.findUnique({ where: { id: order.shopId } });
+    await orderNotice(
+      order.userId, order.id, '🛍️ Ready for pickup',
+      `Your order #${order.id} is packed. Collect it at ${order.shopName || 'the shop'}, ${shop?.address || shop?.location || ''}, and tell the shop the code of your order.`
+    );
+  }
+  return res.json({ success: true, orderStatus: 'READY' });
+}));
+
+/**
+ * PATCH /api/orders/:id/release
+ * The driver gives a delivery back, or the shop asks for another driver, before the pickup.
+ */
+router.patch('/:id/release', authenticateToken, step('release', async (id, req, res) => {
+  const [found, driver] = await Promise.all([orderForShop(id, req), driverOf(req)]);
+  const order = found?.order;
+  const byDriver = !!driver && order?.driverId === driver.id;
+  if (!order || (!byDriver && !found.allowed)) return res.status(404).json({ error: 'Order not found' });
+  if (!order.driverId) return res.status(409).json({ error: MOVED_ON });
+  const { count } = await prisma.order.updateMany({
+    where: { id, orderStatus: 'READY', driverId: order.driverId },
+    data: { driverId: null, driverName: null, driverPhone: null, declinedBy: { push: order.driverId } },
+  });
+  if (!count) return res.status(409).json({ error: MOVED_ON });
+  if (!byDriver) {
+    const old = await prisma.transportProvider.findUnique({ where: { id: order.driverId } });
+    await orderNotice(old?.userId, id, 'Delivery taken back', `The shop gave order #${id} to someone else. You do not have to pick it up.`, '/transport-dashboard');
+  }
+  await assignDriversSoon();
+  return res.json({ success: true });
+}));
+
+/** GET /api/orders/deliveries - The orders the calling driver delivers or delivered */
+router.get('/deliveries', authenticateToken, step('deliveries', async (_id, req, res) => {
+  const driver = await driverOf(req);
+  const orders = driver ? await prisma.order.findMany({ where: { driverId: driver.id }, orderBy: { createdAt: 'desc' }, take: 200, omit: { shopRating: true, shopFeedback: true } }) : [];
+  return res.json({ orders: (await withShops(orders, true)).map(forDriver) });
+}));
+
+/** POST /api/orders/:id/verify-pickup - The driver enters the code the shop shows, takes over the order and gets the address */
+router.post('/:id/verify-pickup', authenticateToken, step('verify-pickup', async (id, req, res) => {
+  const driver = await driverOf(req);
+  const order = driver ? await prisma.order.findFirst({ where: { id, driverId: driver.id }, omit: { pickupOtp: false } }) : null;
+  if (!driver || !order) return res.status(404).json({ error: 'Order not found' });
+  if (order.orderStatus !== 'READY') return res.status(409).json({ error: MOVED_ON });
+  if (!allowAttempt(`pickup:${id}`, 8, 60)) return res.status(429).json({ error: TOO_MANY });
+  if (!order.pickupOtp || order.pickupOtp !== String(req.body?.otp ?? '').trim()) {
+    return res.status(400).json({ error: 'Wrong OTP. Ask the shop for the 4-digit pickup OTP of this order.' });
+  }
+  if (!(await moveOrder(id, ['READY'], { orderStatus: 'DISPATCHED' }, driver.id))) return res.status(409).json({ error: MOVED_ON });
+  clearAttempts(`pickup:${id}`);
+  await orderNotice(
+    order.userId, id, '🛵 Order picked up',
+    `${driver.name} (${driver.phone}) picked up your order #${id} from ${order.shopName || 'the shop'} and is on the way. Give them your delivery code when you have your items.`
+  );
+  const [now] = await withShops([await prisma.order.findUniqueOrThrow({ where: { id } })], true);
+  return res.json({ success: true, order: forDriver(now) });
+}));
+
 /**
  * PATCH /api/orders/:id/dispatch
- * Shopkeeper marks an order as dispatched
+ * The shop delivers the order itself
  */
-router.patch('/:id/dispatch', authenticateToken, async (req: AuthenticatedRequest, res) => {
-  try {
-    const found = await orderForShop(String(req.params.id), req);
-    if (!found) return res.status(404).json({ error: 'Order not found' });
-    if (!found.allowed) return res.status(403).json({ error: 'Only the shop can send out this order.' });
-    const { order } = found;
-    // Checked in the same step as the change, so a delivered order can never go back.
-    const { count } = await prisma.order.updateMany({ where: { id: order.id, orderStatus: 'PLACED' }, data: { orderStatus: 'DISPATCHED' } });
-    if (count === 0) return res.status(409).json({ error: 'This order was already sent out.' });
-
-    if (order.userId) {
-      try {
-        await createAndSendNotification({
-          userId: order.userId,
-          title: '🚚 Order Dispatched!',
-          message: `Your order #${order.id} from ${order.shopName || 'the shop'} has been dispatched for delivery.`,
-          type: 'order',
-          route: '/orders',
-          data: { orderId: order.id },
-        });
-      } catch (e) {}
-    }
-
-    return res.json({ success: true, orderStatus: 'DISPATCHED' });
-  } catch (error: any) {
-    console.error('Error dispatching order:', error);
-    return res.status(500).json({ error: 'Failed to dispatch order' });
+router.patch('/:id/dispatch', authenticateToken, shopStep('dispatch', async (order, _req, res) => {
+  if (order.deliveryMode === 'PICKUP') return res.status(409).json({ error: 'The customer collects this order at the shop.' });
+  // Checked in the same step as the change, so a delivered order can never go back.
+  if (!(await moveOrder(order.id, ['PLACED', 'CONFIRMED', 'READY'], { orderStatus: 'DISPATCHED' }, null))) {
+    return res.status(409).json({ error: order.driverId ? 'A delivery partner has this order.' : 'This order was already sent out.' });
   }
-});
+  await orderNotice(order.userId, order.id, '🚚 Order on its way', `Your order #${order.id} from ${order.shopName || 'the shop'} has been picked up for delivery.`);
+  return res.json({ success: true, orderStatus: 'DISPATCHED' });
+}));
 
 /**
  * PATCH /api/orders/:id/receive
  * Customer marks order as received (delivered)
  */
-router.patch('/:id/receive', authenticateToken, async (req: AuthenticatedRequest, res) => {
-  try {
-    const { count } = await prisma.order.updateMany({
-      where: { id: String(req.params.id), userId: req.user!.id, orderStatus: 'DISPATCHED' },
-      data: { orderStatus: 'DELIVERED' },
-    });
-    if (count === 0) return res.status(404).json({ error: 'You have no such order on its way.' });
-
-    return res.json({ success: true, orderStatus: 'DELIVERED' });
-  } catch (error: any) {
-    console.error('Error marking order received:', error);
-    return res.status(500).json({ error: 'Failed to mark order as received' });
-  }
-});
+router.patch('/:id/receive', authenticateToken, step('receive', async (id, req, res) => {
+  const { count } = await prisma.order.updateMany({
+    where: { id, userId: req.user!.id, orderStatus: 'DISPATCHED' },
+    data: { orderStatus: 'DELIVERED' },
+  });
+  if (count === 0) return res.status(404).json({ error: 'You have no such order on its way.' });
+  void assignDriversSoon(); // its driver is free again
+  return res.json({ success: true, orderStatus: 'DELIVERED' });
+}));
 
 /**
  * POST /api/orders/:id/verify-otp
- * Shopkeeper verifies customer's 4-digit delivery OTP to complete the order
+ * Whoever hands the order over (the delivery partner, or the shop when it has none) enters the customer's 4-digit code
  */
-router.post('/:id/verify-otp', authenticateToken, async (req: AuthenticatedRequest, res) => {
-  try {
-    const id = String(req.params.id);
-    const otp = String(req.body.otp || '').trim();
-
-    if (otp.length !== 4) {
-      return res.status(400).json({ error: 'Please enter the 4-digit OTP provided by the customer' });
-    }
-
-    const found = await orderForShop(id, req);
-    if (!found) return res.status(404).json({ error: 'Order not found' });
-    if (!found.allowed) return res.status(403).json({ error: 'Only the shop can deliver this order.' });
-    const { order } = found;
-    if (order.orderStatus === 'DELIVERED') {
-      return res.status(400).json({ error: 'Order is already marked as DELIVERED' });
-    }
-    // Without a limit all 9,000 codes can be tried in a minute.
-    if (!allowAttempt(`order:${id}`, 8, 60)) return res.status(429).json({ error: TOO_MANY });
-    if (!order.otp || order.otp.trim() !== otp) {
-      return res.status(400).json({ error: 'Invalid OTP. Please ask the customer for the correct 4-digit OTP.' });
-    }
-    clearAttempts(`order:${id}`);
-
-    await prisma.order.update({ where: { id }, data: { orderStatus: 'DELIVERED', paymentStatus: 'PAID' } });
-
-    try {
-      await createAndSendNotification({
-        userId: order.userId,
-        title: '✅ Order Delivered!',
-        message: `Your order #${id} from ${order.shopName || 'the shop'} has been delivered and verified via OTP.`,
-        type: 'order',
-        route: '/orders',
-        data: { orderId: id },
-      });
-    } catch (e) {}
-
-    return res.json({ success: true, message: 'OTP verified! Order marked as DELIVERED.' });
-  } catch (err: any) {
-    console.error('Order OTP verify error:', err);
-    return res.status(500).json({ error: err.message || 'Failed to verify order OTP' });
+router.post('/:id/verify-otp', authenticateToken, step('verify-otp', async (id, req, res) => {
+  const otp = String(req.body?.otp || '').trim();
+  if (otp.length !== 4) {
+    return res.status(400).json({ error: 'Please enter the 4-digit OTP provided by the customer' });
   }
-});
+
+  const [found, driver] = await Promise.all([orderForShop(id, req), driverOf(req)]);
+  if (!found) return res.status(404).json({ error: 'Order not found' });
+  const { order } = found;
+  const byDriver = !!driver && order.driverId === driver.id;
+  if (!byDriver && !found.allowed) return res.status(403).json({ error: 'Only the shop or its delivery partner can deliver this order.' });
+  if (!byDriver && order.driverId) return res.status(409).json({ error: 'The delivery partner enters the code of this order.' });
+  if (order.orderStatus === 'DELIVERED') {
+    return res.status(400).json({ error: 'Order is already marked as DELIVERED' });
+  }
+  if (byDriver && order.orderStatus !== 'DISPATCHED') return res.status(409).json({ error: 'Pick up the order with the OTP of the shop first.' });
+  // Without a limit all 9,000 codes can be tried in a minute.
+  if (!allowAttempt(`order:${id}`, 8, 60)) return res.status(429).json({ error: TOO_MANY });
+  if (!order.otp || order.otp.trim() !== otp) {
+    return res.status(400).json({ error: 'Invalid OTP. Please ask the customer for the correct 4-digit OTP.' });
+  }
+
+  const from = byDriver ? ['DISPATCHED'] : ['PLACED', 'CONFIRMED', 'READY', 'DISPATCHED'];
+  if (!(await moveOrder(id, from, { orderStatus: 'DELIVERED', paymentStatus: 'PAID' }, order.driverId))) return res.status(409).json({ error: MOVED_ON });
+  clearAttempts(`order:${id}`);
+
+  const pickup = order.deliveryMode === 'PICKUP';
+  await orderNotice(
+    order.userId, id, pickup ? '✅ Order picked up' : '✅ Order delivered',
+    `Your order #${id} from ${order.shopName || 'the shop'} has been ${pickup ? 'handed to you' : 'delivered'}. Thank you!`
+  );
+  if (byDriver) {
+    const shop = await prisma.shop.findUnique({ where: { id: order.shopId }, select: { ownerId: true } });
+    await orderNotice(shop?.ownerId, id, '✅ Order delivered', `${driver.name} delivered order #${id} and collected ₹${order.totalAmount}.`, '/received-orders');
+    void assignDriversSoon();
+  }
+
+  return res.json({ success: true, message: 'OTP verified! Order marked as DELIVERED.' });
+}));
+
+/**
+ * POST /api/orders/:id/rate
+ * The customer rates the shop or the delivery partner of a delivered order, each of them once
+ */
+router.post('/:id/rate', authenticateToken, step('rate', async (id, req, res) => {
+  const review = reviewOf(req.body);
+  const target = req.body?.target;
+  if (!review?.rating || (target !== 'SHOP' && target !== 'DRIVER')) return res.status(400).json({ error: 'The rating must be 1 to 5 stars' });
+  const order = await prisma.order.findFirst({ where: { id, userId: req.user!.id } });
+  if (!order) return res.status(404).json({ error: 'Order not found' });
+  if (order.orderStatus !== 'DELIVERED') return res.status(409).json({ error: 'You can rate an order when you have it.' });
+  if (target === 'DRIVER' && !order.driverId) return res.status(409).json({ error: 'This order had no delivery partner.' });
+
+  const { rating, feedback = null } = review;
+  const { count } = target === 'SHOP'
+    ? await prisma.order.updateMany({ where: { id, shopRating: null }, data: { shopRating: rating, shopFeedback: feedback } })
+    : await prisma.order.updateMany({ where: { id, driverRating: null }, data: { driverRating: rating, driverFeedback: feedback } });
+  if (!count) return res.status(409).json({ error: 'You already gave this rating.' });
+
+  const message = `${rating} of 5 stars for order #${id}${feedback ? `: ${feedback}` : ''}`;
+  if (target === 'SHOP') {
+    await refreshShopRating(order.shopId);
+    const shop = await prisma.shop.findUnique({ where: { id: order.shopId }, select: { ownerId: true } });
+    await orderNotice(shop?.ownerId, id, '⭐ New rating', message, '/received-orders');
+  } else {
+    await refreshDriverRating(order.driverId!);
+    const driver = await prisma.transportProvider.findUnique({ where: { id: order.driverId! } });
+    await orderNotice(driver?.userId, id, '⭐ New rating', message, '/transport-dashboard');
+  }
+  return res.json({ success: true });
+}));
 
 export default router;

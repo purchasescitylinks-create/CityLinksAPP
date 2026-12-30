@@ -7,6 +7,8 @@ import { authenticateToken, isAdmin, AuthenticatedRequest, SignedInUser } from '
 import { allowAttempt, clearAttempts, TOO_MANY } from '../middleware/limit';
 import { holdsRole } from '../services/ownership';
 import { createAndSendNotification } from '../services/notificationService';
+import { assignDriversSoon, deliveringDriverIds } from '../services/deliveries';
+import { refreshDriverRating, reviewOf } from '../services/ratings';
 import { handleImageReplacement } from '../utils/cloudflareImages';
 
 const router = express.Router();
@@ -359,7 +361,8 @@ router.get('/live-vehicles', async (req, res) => {
     });
     const busyDriverIds = activeBookings
       .map((b) => b.driverId)
-      .filter((id): id is string => Boolean(id));
+      .filter((id): id is string => Boolean(id))
+      .concat(await deliveringDriverIds());
 
     // Fetch only available drivers who are free (not currently on active bookings)
     const providers = await prisma.transportProvider.findMany({
@@ -588,13 +591,6 @@ async function notifyDriver(booking: RideBooking, type: string, title: string, m
     userId: driver.userId, title, message, type: 'transport', route: '/transport-dashboard',
     data: { type, bookingId: booking.id, route: '/transport-dashboard' },
   });
-}
-
-/** 1 to 5 stars and a comment, or null when the rating is not valid. */
-function reviewOf(body: any): { rating?: number; feedback?: string } | null {
-  const rating = body?.rating == null ? undefined : Number(body.rating);
-  if (rating !== undefined && (!Number.isInteger(rating) || rating < 1 || rating > 5)) return null;
-  return { rating, feedback: body?.feedback == null ? undefined : String(body.feedback).slice(0, 1000) };
 }
 
 // POST /api/transport/book
@@ -919,9 +915,11 @@ router.post('/bookings/:id/complete', authenticateToken, async (req: Authenticat
       // The driver was faster: only the passenger's rating is still missing.
       const rated = passenger ? await moveRide(booking.id, ['COMPLETED'], review) : null;
       if (!rated) return res.status(400).json({ error: 'This ride has not started or is already closed' });
+      if (rated.driverId) await refreshDriverRating(rated.driverId);
       return res.json({ success: true, message: 'Trip completed successfully!', booking: rideFor(rated, true) });
     }
 
+    if (updated.rating && updated.driverId) await refreshDriverRating(updated.driverId);
     await notifyDriver(
       updated, 'ride_completed', '🎉 Trip Completed!',
       `Trip to ${updated.destinationAddress} with ${updated.userName || 'Passenger'} completed successfully!`
@@ -1091,6 +1089,7 @@ router.patch('/bookings/:id/status', authenticateToken, async (req: Authenticate
     if (!ride) return;
     const updated = await moveRide(ride.booking.id, ['COMPLETED'], review);
     if (!updated) return res.status(400).json({ error: 'Only a completed ride can be rated' });
+    if (updated.driverId) await refreshDriverRating(updated.driverId);
 
     res.json({ success: true, booking: rideFor(updated, true) });
   } catch (err: any) {
@@ -1699,6 +1698,8 @@ router.post('/driver/toggle-online', authenticateToken, async (req: Authenticate
         ...(longitude ? { longitude: parseFloat(longitude) } : {}),
       },
     });
+
+    if (updated.isAvailable) void assignDriversSoon();
 
     res.json({
       success: true,

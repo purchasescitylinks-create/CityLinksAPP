@@ -25,6 +25,7 @@ import uploadRoutes from './routes/upload';
 import { seedAll } from '../prisma/seed';
 import { deduplicateDatabase } from './services/deduplicationService';
 import { prepareDatabase } from './services/ownership';
+import { assignDriversSoon } from './services/deliveries';
 
 app.use(cors());
 app.use(express.json({ limit: '15mb' }));
@@ -128,6 +129,9 @@ setInterval(async () => {
     console.error("[RideMessage Cleanup Error]:", err);
   }
 }, 5 * 60 * 1000);
+
+// Background job: orders that found no free delivery partner try again
+setInterval(assignDriversSoon, 30 * 1000);
 
 // The owner checks need their columns before the first request.
 prepareDatabase()

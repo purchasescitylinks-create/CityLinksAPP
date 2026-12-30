@@ -74,6 +74,18 @@ export async function prepareDatabase() {
   }
   await prisma.$executeRawUnsafe(`ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "passwordChangedAt" TIMESTAMP(3)`);
   await prisma.$executeRawUnsafe(`ALTER TABLE "Order" ADD COLUMN IF NOT EXISTS "otp" TEXT`);
+  await prisma.$executeRawUnsafe(`ALTER TABLE "Order"
+    ADD COLUMN IF NOT EXISTS "deliveryMode" TEXT NOT NULL DEFAULT 'DELIVERY',
+    ADD COLUMN IF NOT EXISTS "pickupOtp" TEXT,
+    ADD COLUMN IF NOT EXISTS "driverId" TEXT,
+    ADD COLUMN IF NOT EXISTS "driverName" TEXT,
+    ADD COLUMN IF NOT EXISTS "driverPhone" TEXT,
+    ADD COLUMN IF NOT EXISTS "shopRating" INTEGER,
+    ADD COLUMN IF NOT EXISTS "shopFeedback" TEXT,
+    ADD COLUMN IF NOT EXISTS "driverRating" INTEGER,
+    ADD COLUMN IF NOT EXISTS "driverFeedback" TEXT,
+    ADD COLUMN IF NOT EXISTS "declinedBy" TEXT[] DEFAULT ARRAY[]::TEXT[]`);
+  await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "Order_driverId_idx" ON "Order" ("driverId")`);
   await prisma.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS "SystemSetting" ("key" TEXT PRIMARY KEY, "value" TEXT NOT NULL, "updatedAt" TIMESTAMP NOT NULL DEFAULT NOW())`);
   const done: any[] = await prisma.$queryRawUnsafe(`SELECT 1 FROM "SystemSetting" WHERE "key" = 'OWNERS_LINKED'`);
   if (done.length === 0) {

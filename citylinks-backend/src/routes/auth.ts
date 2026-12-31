@@ -6,9 +6,10 @@ import { User } from '@prisma/client';
 import { z } from 'zod';
 import { invalidateCache } from '../middleware/cache';
 import { authenticateToken, isAdmin, SignedInUser } from '../middleware/auth';
-import { allowAttempt, clearAttempts, TOO_MANY } from '../middleware/limit';
+import { allowAddress, allowAttempt, clearAttempts, takeBackAddress, TOO_MANY } from '../middleware/limit';
 import { prisma } from '../lib/prisma';
 import { signToken } from '../lib/token';
+import { fromWebsite, visitorOf } from '../lib/visitor';
 import { holdsRole, PartnerRole, PARTNER_ROLES } from '../services/ownership';
 import { verifyGoogleToken, upsertGoogleUser } from '../services/googleAuthService';
 import { deleteMultipleCloudflareImages, handleImageReplacement } from '../utils/cloudflareImages';
@@ -47,12 +48,19 @@ const ownProfile = (u: User) => ({
 });
 
 // A code has only 90,000 values, so guesses are counted per account.
-const mayGuessCode = async (email: string) => (await allowAttempt(`code:${email}`, 8, 15)) && allowAttempt(`code-day:${email}`, 20, 24 * 60);
-const codeAccepted = async (email: string) => {
+const mayGuessCode = async (req: express.Request, email: string) => (await allowAddress(req, 'code')) && (await allowAttempt(`code:${email}`, 8, 15)) && allowAttempt(`code-day:${email}`, 20, 24 * 60);
+const codeAccepted = async (req: express.Request, email: string) => {
+  await takeBackAddress(req, 'code');
   await clearAttempts(`code:${email}`);
   await clearAttempts(`code-day:${email}`);
 };
 const maySendCode = (email: string) => allowAttempt(`send:${email}`, 5, 15);
+
+/** People choose their own names, and these mails go out under ours. */
+const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+// Compared when there is no account, so that the answer takes as long as with one.
+const NO_ACCOUNT = bcrypt.hashSync(crypto.randomBytes(16).toString('hex'), 10);
 
 const registerSchema = z.object({
   email: z.string().trim().toLowerCase().email("Invalid email format"),
@@ -87,6 +95,7 @@ router.post('/register', async (req, res) => {
       return res.status(400).json({ error: parsed.error.issues[0].message });
     }
     const { email, password, fullName } = parsed.data;
+    if (!(await allowAddress(req, 'signup'))) return res.status(429).json({ error: TOO_MANY });
     
     // Check if user already exists
     let user = await prisma.user.findUnique({ where: { email } });
@@ -191,13 +200,14 @@ router.post('/register', async (req, res) => {
 // Route for Resend OTP
 router.post('/resend-otp', async (req, res) => {
   try {
-    const email = String(req.body.email || '').trim().toLowerCase();
-    if (!email) return res.status(400).json({ error: 'Email is required' });
+    const parsed = forgotPasswordSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
+    const { email } = parsed.data;
 
-    let user = await prisma.user.findUnique({ where: { email } });
-    if (!user) return res.status(404).json({ error: 'User not found' });
-    if (user.isVerified) return res.status(400).json({ error: 'User is already verified' });
-    if (!(await maySendCode(email))) return res.status(429).json({ error: TOO_MANY });
+    if (!(await allowAddress(req, 'send')) || !(await maySendCode(email))) return res.status(429).json({ error: TOO_MANY });
+    const user = await prisma.user.findUnique({ where: { email } });
+    // The same answer as below, so that nobody can find out who has an account.
+    if (!user || user.isVerified) return res.json({ message: 'New OTP sent to email', email });
 
     const otp = generateOTP();
     const otpExpiresAt = new Date(Date.now() + 120 * 1000); // 120 seconds
@@ -266,18 +276,15 @@ router.post('/verify-otp', async (req, res) => {
       return res.status(400).json({ error: parsed.error.issues[0].message });
     }
     const { email, otp } = parsed.data;
-    if (!(await mayGuessCode(email))) return res.status(429).json({ error: TOO_MANY });
+    if (!(await mayGuessCode(req, email))) return res.status(429).json({ error: TOO_MANY });
     
     const user = await prisma.user.findUnique({ where: { email } });
-    if (!user) return res.status(404).json({ error: 'User not found' });
-    if (user.isVerified) return res.status(400).json({ error: 'User already verified' });
-    
-    if (user.otp !== otp) return res.status(400).json({ error: 'Invalid OTP' });
+    if (!user || user.isVerified || user.otp !== otp) return res.status(400).json({ error: 'Invalid OTP' });
     if (!user.otpExpiresAt || user.otpExpiresAt < new Date()) {
       return res.status(400).json({ error: 'OTP expired' });
     }
 
-    await codeAccepted(email);
+    await codeAccepted(req, email);
     await prisma.user.update({
       where: { email },
       data: { isVerified: true, otp: null, otpExpiresAt: null },
@@ -286,7 +293,7 @@ router.post('/verify-otp', async (req, res) => {
     // Check if user has already completed profile setup
     const isProfileComplete = Boolean(user.firstName || user.phone);
 
-    const token = signToken(user.id);
+    const token = signToken(user.id, fromWebsite(req));
     res.json({ 
       message: 'Verification successful', 
       token, 
@@ -306,20 +313,17 @@ router.post('/login', async (req, res) => {
       return res.status(400).json({ error: parsed.error.issues[0].message });
     }
     const { email, password } = parsed.data;
-    const attempt = `login:${email}:${req.ip}`;
-    if (!(await allowAttempt(attempt, 10, 15))) return res.status(429).json({ error: TOO_MANY });
+    const attempt = `login:${email}:${visitorOf(req)}`;
+    if (!(await allowAddress(req, 'login')) || !(await allowAttempt(attempt, 10, 15))) return res.status(429).json({ error: TOO_MANY });
 
     const user = await prisma.user.findUnique({ where: { email } });
-    if (!user) {
-      return res.status(401).json({ error: 'Your email or password is wrong' });
-    }
-
-    const isMatch = await bcrypt.compare(password, user.password);
-    if (!isMatch) {
+    const isMatch = await bcrypt.compare(password, user?.password ?? NO_ACCOUNT);
+    if (!user || !isMatch) {
       return res.status(401).json({ error: 'Your email or password is wrong' });
     }
 
     await clearAttempts(attempt);
+    await takeBackAddress(req, 'login');
 
     if (!user.isVerified) {
       return res.status(403).json({ 
@@ -331,7 +335,7 @@ router.post('/login', async (req, res) => {
 
     const isProfileComplete = Boolean(user.firstName || user.phone);
 
-    const token = signToken(user.id);
+    const token = signToken(user.id, fromWebsite(req));
     res.json({
       message: 'Login successful',
       token,
@@ -456,7 +460,7 @@ router.get('/google/callback', async (req, res) => {
       return res.redirect(`${clientRedirectUri}?error=${encodeURIComponent('Google user verification failed')}`);
     }
 
-    const { user, token, isProfileComplete } = await upsertGoogleUser(verified);
+    const { user, token, isProfileComplete } = await upsertGoogleUser(verified, /^https?:/i.test(clientRedirectUri));
 
     const redirectUrl = `${clientRedirectUri}?token=${encodeURIComponent(token)}&user=${encodeURIComponent(JSON.stringify(publicUser(user)))}&isProfileComplete=${isProfileComplete}`;
 
@@ -541,7 +545,7 @@ router.get('/google/callback', async (req, res) => {
 </html>`);
   } catch (err: any) {
     console.error('Google callback error:', err);
-    return res.redirect(`citylinksapp://auth?error=${encodeURIComponent(err.message || 'OAuth error')}`);
+    return res.redirect(`citylinksapp://auth?error=${encodeURIComponent('Google sign-in did not work. Please try again.')}`);
   }
 });
 
@@ -561,7 +565,7 @@ router.post('/google', async (req, res) => {
       return res.status(401).json({ error: 'Invalid, expired, or unverified Google token.' });
     }
 
-    const { user, token, isProfileComplete } = await upsertGoogleUser(verified);
+    const { user, token, isProfileComplete } = await upsertGoogleUser(verified, fromWebsite(req));
 
     return res.json({
       message: 'Google authentication successful',
@@ -576,7 +580,7 @@ router.post('/google', async (req, res) => {
 });
 
 
-// Route for Forgot Password - sends OTP only if email exists in DB
+// Route for Forgot Password - sends a code only if the account exists, and answers the same either way
 router.post('/forgot-password', async (req, res) => {
   try {
     const parsed = forgotPasswordSchema.safeParse(req.body);
@@ -585,12 +589,11 @@ router.post('/forgot-password', async (req, res) => {
     }
     const { email } = parsed.data;
 
-    // Check if user exists in database
+    if (!(await allowAddress(req, 'send')) || !(await maySendCode(email))) return res.status(429).json({ error: TOO_MANY });
+
     const user = await prisma.user.findUnique({ where: { email } });
-    if (!user) {
-      return res.status(404).json({ error: 'No account found with this email address' });
-    }
-    if (!(await maySendCode(email))) return res.status(429).json({ error: TOO_MANY });
+    // The same answer as below, so that nobody can find out who has an account.
+    if (!user) return res.json({ message: 'Password reset code sent to your email', email });
 
     const otp = generateOTP();
     const otpExpiresAt = new Date(Date.now() + 120 * 1000); // 120 seconds
@@ -608,7 +611,7 @@ router.post('/forgot-password', async (req, res) => {
         </div>
         <div style="background-color: #ffffff; padding: 30px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.05);">
           <h2 style="color: #1e293b; font-size: 20px; margin-top: 0;">Reset Your Password</h2>
-          <p style="color: #475569; font-size: 16px; line-height: 1.5;">Hello ${user.fullName ? user.fullName : ''},</p>
+          <p style="color: #475569; font-size: 16px; line-height: 1.5;">Hello ${escapeHtml(user.fullName || '')},</p>
           <p style="color: #475569; font-size: 16px; line-height: 1.5;">We received a request to reset your password. Use the verification code below to proceed. This code is valid for <strong>120 seconds</strong>.</p>
           <div style="text-align: center; margin: 30px 0;">
             <div style="display: inline-block; padding: 15px 30px; background: linear-gradient(135deg, #2563eb, #3b82f6); border-radius: 8px; box-shadow: 0 4px 15px rgba(37, 99, 235, 0.2);">
@@ -664,17 +667,15 @@ router.post('/verify-reset-otp', async (req, res) => {
       return res.status(400).json({ error: parsed.error.issues[0].message });
     }
     const { email, otp } = parsed.data;
-    if (!(await mayGuessCode(email))) return res.status(429).json({ error: TOO_MANY });
+    if (!(await mayGuessCode(req, email))) return res.status(429).json({ error: TOO_MANY });
 
     const user = await prisma.user.findUnique({ where: { email } });
-    if (!user) return res.status(404).json({ error: 'User not found' });
-
-    if (user.otp !== otp) return res.status(400).json({ error: 'Invalid OTP' });
+    if (!user || user.otp !== otp) return res.status(400).json({ error: 'Invalid OTP' });
     if (!user.otpExpiresAt || user.otpExpiresAt < new Date()) {
       return res.status(400).json({ error: 'OTP expired' });
     }
 
-    await codeAccepted(email);
+    await codeAccepted(req, email);
     res.json({ message: 'OTP verified successfully', email, otp });
   } catch (err: any) {
     res.status(500).json({ error: err.message || 'Internal server error' });
@@ -689,17 +690,15 @@ router.post('/reset-password', async (req, res) => {
       return res.status(400).json({ error: parsed.error.issues[0].message });
     }
     const { email, otp, password } = parsed.data;
-    if (!(await mayGuessCode(email))) return res.status(429).json({ error: TOO_MANY });
+    if (!(await mayGuessCode(req, email))) return res.status(429).json({ error: TOO_MANY });
 
     const user = await prisma.user.findUnique({ where: { email } });
-    if (!user) return res.status(404).json({ error: 'User not found' });
-
-    if (user.otp !== otp) return res.status(400).json({ error: 'Invalid or expired OTP' });
+    if (!user || user.otp !== otp) return res.status(400).json({ error: 'Invalid or expired OTP' });
     if (!user.otpExpiresAt || user.otpExpiresAt < new Date()) {
       return res.status(400).json({ error: 'OTP has expired' });
     }
 
-    await codeAccepted(email);
+    await codeAccepted(req, email);
     const hashedPassword = await bcrypt.hash(password, 10);
 
     const updatedUser = await prisma.user.update({
@@ -714,7 +713,7 @@ router.post('/reset-password', async (req, res) => {
       },
     });
 
-    const token = signToken(updatedUser.id);
+    const token = signToken(updatedUser.id, fromWebsite(req));
 
     res.json({
       message: 'Password reset successfully',
@@ -863,7 +862,7 @@ router.delete('/role-account', authenticateToken, async (req: any, res) => {
       success: true,
       message: `${targetRole} role account and all associated details have been permanently deleted.`,
       user: ownProfile(updatedUser),
-      token: signToken(ownerId),
+      token: signToken(ownerId, fromWebsite(req)),
     });
   } catch (err: any) {
     console.error('Error deleting role account:', err);

@@ -337,7 +337,7 @@ router.post('/cleanup-duplicates', authenticateToken, requireAdmin, async (req, 
 router.get('/popular', async (req, res) => {
   try {
     res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-    const limit = parseInt(req.query.limit as string) || 20;
+    const limit = Math.min(Math.max(parseInt(req.query.limit as string) || 20, 1), 100);
     const shops = await prisma.shop.findMany({
       where: {
         isSponsored: true,
@@ -464,7 +464,7 @@ router.get('/category-tiles', cacheResponse(300), async (req, res) => {
 router.get('/featured-services', async (req, res) => {
   try {
     res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-    const limit = parseInt(req.query.limit as string) || 20;
+    const limit = Math.min(Math.max(parseInt(req.query.limit as string) || 20, 1), 100);
     const services = await prisma.service.findMany({
       where: {
         isFeatured: true,

@@ -7,9 +7,9 @@ import dotenv from 'dotenv';
 dotenv.config();
 
 const app = express();
-// Nginx on this machine passes the visitor's address on.
-app.set('trust proxy', 'loopback');
 import { prisma } from './lib/prisma';
+import { PROXIES } from './lib/visitor';
+import { answerErrors, hideServerErrors, limitFlood, securityHeaders } from './middleware/protect';
 const PORT = process.env.PORT || 5000;
 
 import authRoutes from './routes/auth';
@@ -24,6 +24,7 @@ import joinRequestsRoutes from './routes/joinRequests';
 import adminRoutes from './routes/admin';
 import orderRoutes from './routes/orders';
 import uploadRoutes from './routes/upload';
+import limitRoutes from './routes/limits';
 import { seedAll } from '../prisma/seed';
 import { deduplicateDatabase } from './services/deduplicationService';
 import { prepareDatabase } from './services/ownership';
@@ -32,6 +33,9 @@ import { listenForNews } from './lib/shared';
 import { invalidateCache } from './middleware/cache';
 import { forgetOldAttempts } from './middleware/limit';
 
+app.set('trust proxy', PROXIES);
+app.disable('x-powered-by');
+app.use(securityHeaders, hideServerErrors, limitFlood);
 app.use(cors());
 app.use(express.json({ limit: '15mb' }));
 app.use(express.urlencoded({ extended: true, limit: '15mb' }));
@@ -48,6 +52,7 @@ app.use('/api/join-requests', joinRequestsRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/upload', uploadRoutes);
+app.use('/api/limits', limitRoutes);
 
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', message: 'Linkbek API is running' });
@@ -78,6 +83,8 @@ app.get('/api/app-release/latest', async (req, res) => {
     return res.json({ success: true, release: null });
   }
 });
+
+app.use(answerErrors);
 
 /** With several processes, only the first one runs these. */
 function startJobs() {

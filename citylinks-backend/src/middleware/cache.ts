@@ -7,6 +7,9 @@ interface CacheEntry {
 }
 
 const memoryStore = new Map<string, CacheEntry>();
+// Anyone can ask for endless different addresses, and each answer would stay in memory.
+const MAX_ENTRIES = 500;
+const MAX_KEY = 300;
 
 /**
  * In-memory API cache middleware with TTL (time to live) in seconds
@@ -43,7 +46,9 @@ export function cacheResponse(durationSeconds: number = 60) {
     const startedAt = clearings;
     res.json = (body: any) => {
       // Only cache successful status codes, and nothing that was read before a change
-      if (res.statusCode >= 200 && res.statusCode < 300 && startedAt === clearings) {
+      if (res.statusCode >= 200 && res.statusCode < 300 && startedAt === clearings && cacheKey.length <= MAX_KEY) {
+        memoryStore.delete(cacheKey); // an old one moves to the end
+        if (memoryStore.size >= MAX_ENTRIES) memoryStore.delete(memoryStore.keys().next().value!); // the oldest
         memoryStore.set(cacheKey, {
           data: body,
           expiresAt: now + durationSeconds * 1000,

@@ -1,4 +1,6 @@
+import type { Request } from 'express';
 import { prisma } from '../lib/prisma';
+import { visitorOf } from '../lib/visitor';
 
 // Counted in the database, so that all processes count together. The table is made in services/ownership.ts.
 
@@ -11,6 +13,25 @@ export async function allowAttempt(key: string, max: number, minutes: number): P
       "resetAt" = CASE WHEN a."resetAt" <= NOW() THEN EXCLUDED."resetAt" ELSE a."resetAt" END
     RETURNING "count"`;
   return count <= max;
+}
+
+/** Forgets one attempt, for callers that count only failures. Never fails: the caller's own work is already done. */
+export const takeBack = (key: string) =>
+  prisma.$executeRaw`UPDATE "Attempt" SET "count" = "count" - 1 WHERE "key" = ${key} AND "count" > 0`.catch((err) => console.error('[Limit] Could not take back an attempt:', err));
+
+// Many phones share one address at their mobile provider, so these are far higher than the limits for one account.
+const PER_ADDRESS = { signup: [30, 60], login: [40, 15], code: [60, 15], send: [30, 15] } as const; // attempts, minutes
+type Action = keyof typeof PER_ADDRESS;
+
+/** Counts over all accounts: against sign-ups in bulk, and one password tried on many accounts. */
+export async function allowAddress(req: Request, action: Action): Promise<boolean> {
+  const visitor = visitorOf(req);
+  const [max, minutes] = PER_ADDRESS[action];
+  return !visitor || allowAttempt(`from:${action}:${visitor}`, max, minutes);
+}
+export async function takeBackAddress(req: Request, action: Action): Promise<void> {
+  const visitor = visitorOf(req);
+  if (visitor) await takeBack(`from:${action}:${visitor}`);
 }
 
 /** Never fails: the caller's own work is already done. */

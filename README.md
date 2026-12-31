@@ -96,6 +96,7 @@ Whenever you push new code to GitHub (`git push origin main`), update the VPS:
 ```bash
 cd ~/Citylinks-app/citylinks-backend
 git pull origin main
+npm ci
 npm run build
 pm2 restart citylinks-backend
 ```

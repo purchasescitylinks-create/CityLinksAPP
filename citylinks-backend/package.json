@@ -49,5 +49,16 @@
     "prisma": "^7.9.0",
     "ts-node": "^10.9.2",
     "typescript": "^6.0.3"
+  },
+  "overrides": {
+    "prisma": {
+      "mysql2": "^3.27.0"
+    },
+    "@prisma/config": {
+      "effect": "^3.22.1"
+    },
+    "rimraf": {
+      "glob": "^15.0.20"
+    }
   }
 }

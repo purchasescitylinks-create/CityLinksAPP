@@ -16,7 +16,8 @@ const upload = multer({
     if (file.mimetype.startsWith('image/')) {
       cb(null, true);
     } else {
-      cb(new Error('Only image files (JPEG, PNG, WebP) are allowed.'));
+      const forVisitor = 'Only image files (JPEG, PNG, WebP) are allowed.';
+      cb(Object.assign(new Error(forVisitor), { status: 400, forVisitor }));
     }
   },
 });

@@ -505,3 +505,17 @@ model Order {
   @@index([orderStatus])
   @@index([createdAt(sort: Desc)])
 }
+
+/// Settings that staff change, such as the payment gateway. Also made at the start by server.ts.
+model SystemSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @default(now()) @db.Timestamp(6)
+}
+
+/// Counted attempts, see middleware/limit.ts. Also made at the start by services/ownership.ts.
+model Attempt {
+  key     String   @id
+  count   Int
+  resetAt DateTime @db.Timestamptz(6)
+}

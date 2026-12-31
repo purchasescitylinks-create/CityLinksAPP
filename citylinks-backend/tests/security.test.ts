@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
 import jwt from 'jsonwebtoken';
+import nodemailer from 'nodemailer';
 
 const secret = 'only-for-the-local-security-test';
 const port = Number(process.env.TEST_PORT || 5055);
@@ -11,7 +12,10 @@ if (!['127.0.0.1', 'localhost'].includes(host)) throw new Error('DATABASE_URL mu
 Object.assign(process.env, {
   JWT_SECRET: secret, PORT: String(port), WORKERS: process.env.WORKERS || '1', MY_EMAIL: '', MY_PASSWORD: '', CLOUDFLARE_ACCOUNT_ID: '', CLOUDFLARE_API_TOKEN: '',
   GOOGLE_CLIENT_ID: 'test-client', GOOGLE_CLIENT_SECRET: '', APP_RETURN_URLS: 'https://shop.example.test', FIREBASE_SERVICE_ACCOUNT_KEY: '',
+  MIDDLEWARE_KEY: 'only-for-the-local-middleware-test',
 });
+const mails: { to: string; html: string }[] = [];
+nodemailer.createTransport = (() => ({ sendMail: async (mail: any) => { mails.push(mail); return { messageId: 'test' }; } })) as any;
 
 let prisma: typeof import('../src/lib/prisma').prisma;
 let deduplicate: () => Promise<unknown>;
@@ -28,7 +32,7 @@ async function call(token: string | null, method: string, path: string, body?: o
   const text = await res.text();
   let data: any = text;
   try { data = JSON.parse(text); } catch {}
-  return { status: res.status, data, location: res.headers.get('location') };
+  return { status: res.status, data, location: res.headers.get('location'), headers: res.headers };
 }
 async function want(status: number, ...args: Parameters<typeof call>) {
   const res = await call(...args);
@@ -603,4 +607,169 @@ test('closing a business removes only the own one', async () => {
   await want(403, admin.token, 'DELETE', '/auth/role-account', {});
   await want(200, driver2.token, 'DELETE', '/auth/account');
   assert.equal(await prisma.transportProvider.count({ where: { name: driver2.business, aadhaarNumber: null, isAvailable: false } }), 1);
+});
+
+// ---- What attackers try on every website ----
+
+/** An address nobody used before. Nginx on this machine is trusted, and so are these requests from it. */
+const newAddress = () => `198.18.${Math.floor(Math.random() * 256)}.${Math.floor(Math.random() * 254) + 1}`;
+const from = (address: string) => ({ 'X-Forwarded-For': address });
+const asWebsite = (visitor: string, key = process.env.MIDDLEWARE_KEY!) => ({ 'X-Middleware-Key': key, 'X-Visitor-Address': visitor });
+const INTERNALS = /prisma|node_modules|syntax error|invocation|[A-Z]:\\|\.ts:|at .+\(|\$2[aby]\$/i;
+
+test('SQL in a search, an id or a form is only text', async () => {
+  const attacks = [
+    `'`, `' OR '1'='1`, `' OR 1=1 --`, `'; DROP TABLE "Product"; --`, `' UNION SELECT id,email,password FROM "User" --`, `'; SELECT pg_sleep(3); --`,
+    `1) OR (SELECT pg_sleep(3)) IS NULL --`, `\\'; --`, `%27%20OR%201=1`, `"; SELECT 1; --`,
+  ];
+  const paths = [
+    '/shops?q=@', '/shops?category=@', '/shops/@', '/shops/@/products?q=x', '/shops/products/@', '/services?q=@', '/services?category=@', '/deals?q=@',
+    '/marketplace/digital-providers?q=@', '/transport?q=@', '/transport?vehicleType=@', '/transport/bookings/@', '/orders/shop/@',
+  ];
+  const products = await prisma.product.count();
+  for (const path of paths) {
+    await Promise.all(attacks.map(async (attack) => {
+      const started = Date.now();
+      const { status, data } = await call(stranger.token, 'GET', path.replace('@', encodeURIComponent(attack)));
+      const what = `${path} with ${attack}: ${status} ${JSON.stringify(data).slice(0, 200)}`;
+      assert.ok(status < 500 && !INTERNALS.test(JSON.stringify(data)), what);
+      assert.ok(Date.now() - started < 2500, `${what} ran the pg_sleep`);
+      if (Array.isArray(data) && attack.length > 1) assert.equal(data.length, 0, what);
+    }));
+  }
+  for (const attack of attacks) {
+    await want(400, null, 'POST', '/auth/login', { email: attack, password: attack });
+    const { user } = await want(200, stranger.token, 'PUT', '/auth/profile', { address: attack });
+    assert.equal(user.address, attack);
+  }
+  assert.equal(await prisma.product.count(), products);
+});
+
+test('objects and lists in place of text open nothing, and errors tell nothing', async () => {
+  const p = await person('Objects');
+  await want(200, p.token, 'POST', '/notifications/register-token', { token: `device-${run}` });
+  for (const odd of [{ not: '' }, { contains: '' }, ['a', 'b'], { $ne: null }]) {
+    await want(400, null, 'POST', '/auth/login', { email: odd, password: odd });
+    await want(400, null, 'POST', '/auth/reset-password', { email: p.email, otp: odd, password: 'Stolen-pass-1' });
+    await want(400, p.token, 'POST', '/orders', { shopId: odd, items: [{ productId: odd, quantity: 1 }] });
+    await want(200, null, 'POST', '/notifications/unregister-token', { token: odd });
+    for (const [path, body] of [
+      ['/notifications/register-token', { token: 't', platform: odd }], ['/transport/book', { rideType: odd, distanceKm: 2 }], ['/join-requests', { shopName: odd, role: odd }],
+    ] as const) {
+      const { status, data } = await call(p.token, 'POST', path, body);
+      assert.ok(status >= 400 && !INTERNALS.test(JSON.stringify(data)), `${path}: ${status} ${JSON.stringify(data).slice(0, 300)}`);
+    }
+  }
+  assert.equal(await prisma.userDeviceToken.count({ where: { token: `device-${run}` } }), 1);
+
+  const broken = await fetch(`${api}/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"a":' });
+  assert.deepEqual([broken.status, await broken.json()], [400, { error: 'This request could not be read.' }]);
+  const form = new FormData();
+  form.append('image', new Blob(['<script>'], { type: 'text/html' }), 'x.html');
+  const upload = await fetch(`${api}/upload`, { method: 'POST', headers: { Authorization: `Bearer ${p.token}` }, body: form });
+  assert.deepEqual([upload.status, await upload.json()], [400, { error: 'Only image files (JPEG, PNG, WebP) are allowed.' }]);
+});
+
+test('one address cannot try many accounts or open many', async () => {
+  const [address, neighbour] = [newAddress(), newAddress()];
+  // Cloudflare adds the visitor's address, and Nginx adds Cloudflare's. What the visitor claims stands before both.
+  const login = (i: number, headers: Record<string, string>) => call(null, 'POST', '/auth/login', { email: `spray${i}.${run}@example.test`, password: 'Password1' }, headers);
+  for (let i = 0; i < 40; i++) assert.equal((await login(i, from(`10.9.8.${i}, ${address}, 172.67.130.${i}`))).status, 401, `try ${i + 1}`);
+  assert.equal((await login(40, from(`${address}, 104.21.3.150`))).status, 429);
+  assert.equal((await login(41, from(`${neighbour}, 104.21.3.150`))).status, 401);
+  // Sign-ins that work do not count
+  for (let i = 0; i < 45; i++) await want(200, null, 'POST', '/auth/login', { email: customer.email, password: 'Test-pass-123' }, from(neighbour));
+
+  const signUp = (i: number) => call(null, 'POST', '/auth/register', { email: `bulk${i}.${run}@example.test`, password: 'Test-pass-123' }, from(neighbour));
+  const answers = await Promise.all(Array.from({ length: 35 }, (_, i) => signUp(i)));
+  assert.equal(answers.filter((a) => a.status === 200).length, 30);
+  assert.equal(answers.filter((a) => a.status === 429).length, 5);
+});
+
+test('an address with IPv6 cannot escape by changing its last half', async () => {
+  const net = `2001:db8:${run.slice(-4).replace(/[^0-9a-f]/g, '0')}:${Math.floor(Math.random() * 65535).toString(16)}`;
+  for (let i = 0; i < 40; i++) await call(null, 'POST', '/auth/login', { email: `six${i}.${run}@example.test`, password: 'x' }, from(`${net}::${i + 1}`));
+  await want(429, null, 'POST', '/auth/login', { email: `six.${run}@example.test`, password: 'x' }, from(`${net}:a:b:c:d`));
+});
+
+test('a flood from one address is stopped', async () => {
+  const address = newAddress();
+  let stopped = 0;
+  for (let i = 0; i < 125 && !stopped; i++) { // more than a minute's worth, in case the minute ends in between
+    const all = await Promise.all(Array.from({ length: 50 }, () => call(null, 'GET', '/health', undefined, from(address))));
+    if (all.some((a) => a.status === 429)) stopped = (i + 1) * 50;
+  }
+  assert.ok(stopped >= 3000, `stopped after ${stopped}`);
+  await want(200, null, 'GET', '/health', undefined, from(newAddress()));
+});
+
+test('only the middleware of the website speaks for its visitors', async () => {
+  const visitor = newAddress();
+  const spray = (i: number, headers: Record<string, string>) => call(null, 'POST', '/auth/login', { email: `web${i}.${run}@example.test`, password: 'x' }, headers);
+  for (let i = 0; i < 40; i++) await spray(i, asWebsite(visitor));
+  assert.equal((await spray(40, asWebsite(visitor))).status, 429);
+  assert.equal((await spray(41, asWebsite(newAddress()))).status, 401);
+  // With a wrong key the named address is ignored
+  const liar = newAddress();
+  for (let i = 0; i < 40; i++) await spray(i, { ...asWebsite(newAddress(), 'guess'), ...from(liar) });
+  assert.equal((await spray(40, { ...asWebsite(newAddress(), 'guess'), ...from(liar) })).status, 429);
+
+  const body = { key: `test:${run}`, max: 2, minutes: 5 };
+  await want(404, admin.token, 'POST', '/limits', body);
+  await want(404, admin.token, 'POST', '/limits', body, asWebsite(visitor, 'guess'));
+  const count = async () => (await want(200, null, 'POST', '/limits', body, asWebsite(visitor))).allowed;
+  assert.deepEqual([await count(), await count(), await count()], [true, true, false]);
+  for (let i = 0; i < 2; i++) await want(200, null, 'POST', '/limits', { key: body.key, undo: true }, asWebsite(visitor));
+  assert.equal(await count(), true);
+  await want(400, null, 'POST', '/limits', { key: 'x', max: '1; DROP', minutes: 1 }, asWebsite(visitor));
+
+  const days = async (headers = {}) => {
+    const { token } = await want(200, null, 'POST', '/auth/login', { email: customer.email, password: 'Test-pass-123' }, headers);
+    const { exp, iat } = jwt.decode(token) as jwt.JwtPayload;
+    return (exp! - iat!) / 86400;
+  };
+  assert.deepEqual([await days(), await days(asWebsite(newAddress()))], [180, 30]);
+});
+
+test('nobody learns who has an account', async () => {
+  const nobody = `nobody.${run}@example.test`;
+  const same = async (path: string, more = {}) => {
+    const [known, unknown] = [await call(null, 'POST', path, { email: stranger.email, ...more }), await call(null, 'POST', path, { email: nobody, ...more })];
+    assert.deepEqual([unknown.status, { ...unknown.data, email: 0 }], [known.status, { ...known.data, email: 0 }], path);
+  };
+  await same('/auth/forgot-password');
+  await same('/auth/resend-otp');
+  await same('/auth/verify-otp', { otp: '00000' });
+  await same('/auth/verify-reset-otp', { otp: '00000' });
+  await same('/auth/reset-password', { otp: '00000', password: 'Other-pass-123' });
+  await same('/auth/login', { password: 'nope' });
+  for (let i = 0; i < 4; i++) await call(null, 'POST', '/auth/forgot-password', { email: nobody });
+  await want(429, null, 'POST', '/auth/forgot-password', { email: nobody });
+  assert.equal(mails.some((mail) => mail.to === nobody), false);
+});
+
+test('a name cannot put its own content into our mails', async () => {
+  const email = `mail.${run}@example.test`;
+  await want(200, null, 'POST', '/auth/register', { email, password: 'Test-pass-123', fullName: `<a href="https://evil.example">Click</a>` });
+  await want(200, null, 'POST', '/auth/forgot-password', { email });
+  const { html } = mails.filter((mail) => mail.to === email).at(-1)!;
+  assert.ok(html.includes('Hello &#60;a href=&#34;https://evil.example&#34;&#62;Click'), html.slice(0, 900));
+  assert.ok(!html.includes('<a '));
+});
+
+test('made-up searches do not fill the memory', async () => {
+  const cached = async (q: string) => (await call(null, 'GET', `/deals?q=${q}`)).headers.get('x-cache');
+  assert.deepEqual([await cached(`first${run}`), await cached(`first${run}`)], ['MISS', 'HIT']);
+  for (let i = 0; i < 510; i += 30) await Promise.all(Array.from({ length: 30 }, (_, n) => cached(`${run}-${i + n}`)));
+  assert.equal(await cached(`first${run}`), 'MISS'); // pushed out by newer ones
+  const long = 'z'.repeat(400);
+  assert.deepEqual([await cached(long), await cached(long)], ['MISS', 'MISS']);
+});
+
+test('answers carry the security headers', async () => {
+  const { headers } = await call(null, 'GET', '/health');
+  assert.deepEqual(
+    ['x-powered-by', 'x-content-type-options', 'x-frame-options', 'strict-transport-security'].map((name) => headers.get(name)),
+    [null, 'nosniff', 'DENY', 'max-age=15552000'],
+  );
 });

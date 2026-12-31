@@ -57,7 +57,7 @@ export async function verifyGoogleToken(idToken?: string, accessToken?: string):
 /**
  * Creates or updates user in database with verified Google credentials.
  */
-export async function upsertGoogleUser(profile: VerifiedGoogleProfile) {
+export async function upsertGoogleUser(profile: VerifiedGoogleProfile, forWebsite: boolean) {
   const cleanEmail = profile.email.toLowerCase().trim();
   const cleanName = profile.name.trim() || cleanEmail.split('@')[0];
 
@@ -103,7 +103,7 @@ export async function upsertGoogleUser(profile: VerifiedGoogleProfile) {
 
   const isProfileComplete = Boolean(user.firstName || user.phone);
 
-  const token = signToken(user.id);
+  const token = signToken(user.id, forWebsite);
 
   return { user, token, isProfileComplete };
 }

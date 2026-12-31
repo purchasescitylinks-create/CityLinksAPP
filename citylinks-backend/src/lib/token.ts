@@ -10,8 +10,9 @@ if (secret.length < 16 || secret === 'supersecretjwtkey') {
   throw new Error('JWT_SECRET is missing, too short or the old default. Set a random value of at least 16 characters in .env (for example from: openssl rand -hex 32).');
 }
 
-export function signToken(userId: string): string {
-  return jwt.sign({ id: userId }, secret, { expiresIn: '180d' });
+/** Shorter on the website: a browser keeps the token where any script on the page can read it. */
+export function signToken(userId: string, forWebsite: boolean): string {
+  return jwt.sign({ id: userId }, secret, { expiresIn: forWebsite ? '30d' : '180d' });
 }
 
 /** The signed-in user's id and the time of sign-in, or null for a forged or expired token. */

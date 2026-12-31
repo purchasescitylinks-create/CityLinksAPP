@@ -1,0 +1,48 @@
+import { Prisma } from '@prisma/client';
+
+/** "09:00" to "21:00". A day that closes at or before it opens closes on the next day. */
+type Day = { open: string; close: string } | null; // null: closed all day
+/** Sunday first. A shop without hours is always open. */
+export type Hours = Day[];
+
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+const NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const DAY = 24 * 60;
+const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+const spoken = (time: string) => `${Number(time.slice(0, 2)) % 12 || 12}:${time.slice(3)} ${Number(time.slice(0, 2)) < 12 ? 'AM' : 'PM'}`;
+
+/** The hours a shop sent, or undefined when they are not seven days in this form. */
+export function readHours(value: unknown): Hours | null | undefined {
+  if (value === null) return null;
+  if (!Array.isArray(value) || value.length !== 7) return undefined;
+  const days = value.map((d) => (d === null ? null : TIME.test(d?.open) && TIME.test(d?.close) ? { open: d.open as string, close: d.close as string } : undefined));
+  return days.includes(undefined) ? undefined : (days as Hours);
+}
+
+/** Whether a shop takes orders at this moment, and what to tell customers when it does not. */
+export function openState(shop: { isPaused: boolean; openingHours: Prisma.JsonValue }, now = new Date()): { isOpen: boolean; closedNote: string | null } {
+  if (shop.isPaused) return { isOpen: false, closedNote: 'The shop takes no orders right now' };
+  const hours = readHours(shop.openingHours);
+  if (!hours) return { isOpen: true, closedNote: null };
+
+  // All shops are in India, which has one time zone and no summer time.
+  const local = new Date(now.getTime() + 330 * 60_000);
+  const today = local.getUTCDay();
+  const minute = local.getUTCHours() * 60 + local.getUTCMinutes();
+  const within = (day: Day, at: number) => {
+    if (!day) return false;
+    const [open, close] = [minutes(day.open), minutes(day.close)];
+    return at >= open && at < (close > open ? close : close + DAY);
+  };
+  if (within(hours[today], minute) || within(hours[(today + 6) % 7], minute + DAY)) return { isOpen: true, closedNote: null };
+
+  for (let ahead = 0; ahead <= 7; ahead++) {
+    const day = hours[(today + ahead) % 7];
+    if (!day || (ahead === 0 && minutes(day.open) <= minute)) continue;
+    const when = ahead === 0 ? 'today' : ahead === 1 ? 'tomorrow' : `on ${NAMES[(today + ahead) % 7]}`;
+    return { isOpen: false, closedNote: `Closed now, opens ${when} at ${spoken(day.open)}` };
+  }
+  return { isOpen: false, closedNote: 'Closed' };
+}
+
+export const withOpenState = <T extends Parameters<typeof openState>[0]>(shop: T) => ({ ...shop, ...openState(shop) });

@@ -10,7 +10,7 @@ const host = new URL(process.env.DATABASE_URL || 'postgresql://none').hostname;
 if (!['127.0.0.1', 'localhost'].includes(host)) throw new Error('DATABASE_URL must be a local test database');
 // Set even when empty: a .env next to this must not send mails or touch real photos.
 Object.assign(process.env, {
-  JWT_SECRET: secret, PORT: String(port), WORKERS: process.env.WORKERS || '1', MY_EMAIL: '', MY_PASSWORD: '', CLOUDFLARE_ACCOUNT_ID: '', CLOUDFLARE_API_TOKEN: '',
+  JWT_SECRET: secret, IDENTITY_KEY: 'only-for-the-local-test-identity-key', PORT: String(port), WORKERS: process.env.WORKERS || '1', MY_EMAIL: '', MY_PASSWORD: '', CLOUDFLARE_ACCOUNT_ID: '', CLOUDFLARE_API_TOKEN: '',
   GOOGLE_CLIENT_ID: 'test-client', GOOGLE_CLIENT_SECRET: '', APP_RETURN_URLS: 'https://shop.example.test', FIREBASE_SERVICE_ACCOUNT_KEY: '',
   MIDDLEWARE_KEY: 'only-for-the-local-middleware-test',
 });
@@ -70,7 +70,7 @@ const ref = () => ({ transactionRef: `T-${run}-${n++}` });
 /** About 5 km apart */
 const TRIP = { pickupLat: 14.79, pickupLng: 75.4, destinationLat: 14.83, destinationLng: 75.4 };
 
-let admin: Person, customer: Person, stranger: Person;
+let admin: Person, customer: Person, stranger: Person, buyer: Person;
 let shop: Awaited<ReturnType<typeof partner>>, rival: typeof shop, worker: typeof shop, studio: typeof shop, driver: typeof shop, driver2: typeof shop;
 let shopId: string, productId: string;
 
@@ -89,6 +89,7 @@ before(async () => {
   await prisma.user.update({ where: { id: admin.id }, data: { role: 'SUPER_ADMIN' } });
   customer = await person('Customer');
   stranger = await person('Stranger');
+  buyer = await person('Regular'); // one person may place 30 orders an hour, and the tests need more
   shop = await partner('Shop', 'MERCHANT');
   rival = await partner('Rival', 'MERCHANT');
   worker = await partner('Worker', 'MANUAL_SERVICE_PROVIDER', 'Plumbing');
@@ -591,6 +592,183 @@ test('an order the shop does not accept within 5 minutes is cancelled', async ()
   assert.deepEqual([await notices(customer, late, 'Order cancelled'), await notices(customer, inTime, 'Order cancelled')], [1, 0]);
   await want(409, shop.token, 'PATCH', `/orders/${late}/accept`);
   await want(409, shop.token, 'PATCH', `/orders/${late}/dispatch`);
+});
+
+test('opening hours, also over midnight, in Indian time', async () => {
+  const { openState, readHours } = await import('../src/services/hours');
+  const day = { open: '09:00', close: '21:00' };
+  const week = [null, day, day, day, day, { open: '18:00', close: '02:00' }, day]; // closed on Sunday, open late on Friday
+  const at = (utc: string, openingHours: any = week, isPaused = false) => openState({ openingHours, isPaused }, new Date(utc));
+  // 2026-01-05 is a Monday. India is 5:30 ahead.
+  assert.deepEqual(at('2026-01-05T03:29:00Z'), { isOpen: false, closedNote: 'Closed now, opens today at 9:00 AM' });
+  assert.equal(at('2026-01-05T03:30:00Z').isOpen, true);
+  assert.equal(at('2026-01-05T15:29:00Z').isOpen, true);
+  assert.equal(at('2026-01-05T15:30:00Z').closedNote, 'Closed now, opens tomorrow at 9:00 AM');
+  assert.equal(at('2026-01-09T20:29:00Z').isOpen, true); // Saturday 1:59 in the night, still Friday's hours
+  assert.equal(at('2026-01-09T20:31:00Z').closedNote, 'Closed now, opens today at 9:00 AM');
+  assert.equal(at('2026-01-10T16:00:00Z').closedNote, 'Closed now, opens on Monday at 9:00 AM');
+  assert.equal(at('2026-01-05T16:00:00Z', null).isOpen, true);
+  assert.equal(at('2026-01-05T16:00:00Z', Array(7).fill({ open: '00:00', close: '00:00' })).isOpen, true);
+  assert.equal(at('2026-01-05T16:00:00Z', Array(7).fill(null)).closedNote, 'Closed');
+  assert.equal(at('2026-01-05T05:00:00Z', week, true).isOpen, false);
+  for (const bad of [[], [day], 'x', {}, Array(7).fill({ open: '9:00', close: '21:00' }), Array(7).fill({ open: '09:00', close: '24:00' }), Array(7).fill(undefined)]) assert.equal(readHours(bad), undefined);
+});
+
+test('a closed or paused shop takes no orders', async () => {
+  const order = (more = {}) => ({ shopId, items: [{ productId, quantity: 1 }], userLocation: { address: 'A' }, ...ref(), ...more });
+  const set = (body: object, status = 200) => want(status, shop.token, 'PUT', '/shops/my-shop', { id: shopId, ...body });
+  const seen = async () => { const s = await want(200, null, 'GET', `/shops/${shopId}`); return [s.isOpen, s.closedNote]; };
+
+  const before = order();
+  const { order: placed } = await want(201, customer.token, 'POST', '/orders', before);
+  await set({ isPaused: true });
+  assert.deepEqual(await seen(), [false, 'The shop takes no orders right now']);
+  assert.equal((await want(200, null, 'POST', '/orders/quote', { shopId, subtotal: 1 })).closedNote, 'The shop takes no orders right now');
+  assert.deepEqual((await want(200, customer.token, 'GET', `/orders/my-orders?ref=${before.transactionRef}`)).orders.map((o: any) => o.id), [placed.id]);
+  assert.equal((await want(200, null, 'GET', '/shops')).find((s: any) => s.id === shopId).isOpen, false);
+  assert.match((await want(409, customer.token, 'POST', '/orders', order())).error, /takes no orders right now/);
+  assert.equal((await want(201, customer.token, 'POST', '/orders', before)).order.id, placed.id); // the answer to the first one got lost
+  await want(200, shop.token, 'PATCH', `/orders/${placed.id}/accept`); // what was ordered goes on
+  await want(200, shop.token, 'PATCH', `/orders/${placed.id}/reject`);
+
+  await set({ isPaused: false, openingHours: Array(7).fill(null) });
+  assert.deepEqual(await seen(), [false, 'Closed']);
+  await want(409, customer.token, 'POST', '/orders', order({ deliveryMode: 'PICKUP' }));
+  await set({ openingHours: [{ open: 'x' }] }, 400);
+  await want(403, rival.token, 'PUT', '/shops/my-shop', { id: shopId, isPaused: true });
+  await set({ openingHours: null });
+  assert.deepEqual(await seen(), [true, null]);
+  await want(201, customer.token, 'POST', '/orders', order({ deliveryMode: 'PICKUP' }));
+});
+
+test('the delivery fee goes by the distance, and nobody pays another one than they saw', async () => {
+  await prisma.shop.update({ where: { id: shopId }, data: { latitude: 14.79, longitude: 75.4 } });
+  const north = (km: number) => ({ latitude: 14.79 + km / 111.195, longitude: 75.4 });
+  const fee = async (subtotal: number, place: object) => (await want(200, null, 'POST', '/orders/quote', { shopId, subtotal, ...place })).deliveryFee;
+  assert.deepEqual(
+    await Promise.all([fee(100, north(2.9)), fee(100, north(3.5)), fee(100, north(9.5)), fee(200, north(1)), fee(201, north(1)), fee(201, north(9.5)), fee(100, {})]),
+    [25, 31, 67, 25, 0, 42, 25],
+  );
+  assert.match((await want(200, null, 'POST', '/orders/quote', { shopId, subtotal: 100, ...north(30) })).error, /30 km away/);
+  await want(400, null, 'POST', '/orders/quote', { shopId, subtotal: -1 });
+  await want(404, null, 'POST', '/orders/quote', { shopId: 'x', subtotal: 1 });
+
+  const order = (deliveryFee: number | undefined, more = {}) => ({ shopId, items: [{ productId, quantity: 1 }], userLocation: { address: 'A', ...north(9.5) }, deliveryFee, feeByDistance: true, ...ref(), ...more });
+  for (const shown of [25, 0, -5, undefined]) assert.match((await want(409, buyer.token, 'POST', '/orders', order(shown))).error, /now ₹67/);
+  assert.equal((await want(201, buyer.token, 'POST', '/orders', order(67))).order.deliveryFee, 67);
+  assert.equal((await want(201, buyer.token, 'POST', '/orders', order(0, { deliveryMode: 'PICKUP' }))).order.deliveryFee, 0);
+  assert.equal((await want(201, buyer.token, 'POST', '/orders', order(25, { feeByDistance: undefined }))).order.deliveryFee, 25); // the phone app that is out now
+  await want(409, buyer.token, 'POST', '/orders', order(67, { userLocation: { address: 'A', ...north(30) } }));
+  await prisma.shop.update({ where: { id: shopId }, data: { latitude: null, longitude: null } });
+});
+
+test('the shop sees when new orders want more than there is, and can send a part', async () => {
+  const add = async (name: string, stock: number) => (await want(201, shop.token, 'POST', '/shops/my-shop/products', { name: `${name} ${run}`, price: 10, stock })).product.id;
+  const [ghee, milk] = [await add('Ghee', 3), await add('Milk', 10)];
+  const place = async (g: number, m: number) => (await want(201, buyer.token, 'POST', '/orders', {
+    shopId, items: [{ productId: ghee, quantity: g }, ...(m ? [{ productId: milk, quantity: m }] : [])], userLocation: { address: 'A' }, ...ref(),
+  })).order;
+  const read = async (id: string) => (await want(200, shop.token, 'GET', `/orders/${id}?as=shop`)).order;
+  const stock = async (id: string) => { const p = await prisma.product.findUniqueOrThrow({ where: { id } }); return [p.stock, p.heldStock]; };
+  const have = (status: number, id: string, items: object[], who = shop) => want(status, who.token, 'PATCH', `/orders/${id}/items`, { items });
+
+  const first = await place(2, 4);
+  assert.deepEqual((await read(first.id)).stockWarnings, []);
+  const second = await place(2, 0);
+  const text = `2 new orders together want 4 × Ghee ${run}, but only 3 are free.`;
+  for (const { id } of [first, second]) assert.deepEqual((await read(id)).stockWarnings, [text]);
+  const told = await prisma.notification.findFirstOrThrow({ where: { userId: shop.id, message: { startsWith: `Order #${second.id} ` } } });
+  assert.ok(told.message.includes(text));
+
+  for (const bad of [[], [{ productId: ghee, quantity: 2 }], [{ productId: ghee, quantity: 3 }], [{ productId: ghee, quantity: -1 }], [{ productId, quantity: 0 }], [{ productId: ghee, quantity: 0 }, { productId: milk, quantity: 0 }]]) await have(400, first.id, bad);
+  await have(403, first.id, [{ productId: ghee, quantity: 1 }], rival);
+  await have(403, first.id, [{ productId: ghee, quantity: 1 }], buyer);
+
+  // A new order is accepted by it, and the products that were short are not for sale any more
+  await have(200, first.id, [{ productId: ghee, quantity: 1 }]);
+  const now = (await want(200, buyer.token, 'GET', `/orders/${first.id}`)).order;
+  assert.deepEqual([now.orderStatus, now.subtotal, now.deliveryFee, now.totalAmount], ['CONFIRMED', 50, 25, 75]);
+  assert.deepEqual(now.items.map((i: any) => [i.productId, i.quantity, i.itemTotal]), [[ghee, 1, 10], [milk, 4, 40]]);
+  assert.deepEqual(now.missing, [{ productId: ghee, productName: `Ghee ${run}`, quantity: 1 }]);
+  assert.deepEqual([await stock(ghee), await stock(milk)], [[1, 1], [10, 4]]);
+  assert.equal(await prisma.notification.count({ where: { userId: buyer.id, title: { contains: 'smaller' }, message: { contains: first.id } } }), 1);
+
+  // While packing, more is missing
+  await have(200, first.id, [{ productId: ghee, quantity: 0 }]);
+  assert.deepEqual((await read(first.id)).missing.map((m: any) => m.quantity), [2]);
+  assert.deepEqual([await stock(ghee), await stock(milk)], [[0, 0], [10, 4]]);
+  await have(400, first.id, [{ productId: milk, quantity: 0 }]);
+
+  // Even the smaller number is not there: nothing changes
+  assert.match((await have(409, second.id, [{ productId: ghee, quantity: 1 }])).error, /Only 0/);
+  assert.equal((await read(second.id)).orderStatus, 'PLACED');
+  assert.match((await read(second.id)).stockWarnings[0], /This order wants 2 .* only 0 are free/);
+
+  await want(200, buyer.token, 'PATCH', `/orders/${first.id}/cancel`);
+  assert.deepEqual(await stock(milk), [10, 0]);
+  await have(409, first.id, [{ productId: milk, quantity: 1 }]);
+});
+
+test('Aadhaar numbers are encrypted in the database, and only their owner and staff read them', async () => {
+  const number = '234123412346';
+  const saved = async (table: string, where: string, id: string) =>
+    (await prisma.$queryRawUnsafe<{ value: string }[]>(`SELECT "aadhaarNumber" AS value FROM "${table}" WHERE "${where}" = $1`, id))[0].value;
+  const stored = () => Promise.all([saved('User', 'id', driver.id), saved('TransportProvider', 'userId', driver.id), saved('JoinRequest', 'userId', driver.id)]);
+  const all = await stored();
+  for (const value of all) assert.match(value, /^enc:v1:[\w-]{40,}$/);
+  assert.equal(new Set(all).size, 3); // equal numbers do not look equal
+
+  assert.equal((await want(200, driver.token, 'GET', '/auth/profile')).aadhaarNumber, number);
+  assert.equal((await want(200, driver.token, 'GET', '/transport/driver/me')).driver.aadhaarNumber, number);
+  assert.equal((await want(200, driver.token, 'GET', '/join-requests/my-status')).joinRequest.aadhaarNumber, number);
+  assert.equal((await want(200, admin.token, 'GET', '/join-requests')).find((j: any) => j.userId === driver.id).aadhaarNumber, number);
+
+  await want(200, driver.token, 'PUT', '/transport/driver/profile', { aadhaarNumber: '345123412347' });
+  assert.match(await saved('TransportProvider', 'userId', driver.id), /^enc:v1:/);
+  assert.equal((await want(200, driver.token, 'GET', '/transport/driver/me')).driver.aadhaarNumber, '345123412347');
+
+  // From before the encryption: readable, and encrypted at the next start
+  await prisma.$executeRaw`UPDATE "User" SET "aadhaarNumber" = ${number} WHERE "id" = ${driver.id}`;
+  assert.equal((await want(200, driver.token, 'GET', '/auth/profile')).aadhaarNumber, number);
+  await link();
+  assert.match(await saved('User', 'id', driver.id), /^enc:v1:/);
+  assert.equal((await want(200, driver.token, 'GET', '/auth/profile')).aadhaarNumber, number);
+
+  // Encrypted with another key: the server must not start
+  const odd = await prisma.joinRequest.create({ data: { userId: customer.id, shopName: 'x', description: 'x', role: 'TRANSPORT', location: 'x', phone: '1', email: 'x' } });
+  const others = await prisma.$queryRaw<{ id: string; value: string }[]>`SELECT "id", "aadhaarNumber" AS value FROM "JoinRequest" WHERE "aadhaarNumber" IS NOT NULL`;
+  await prisma.$executeRaw`UPDATE "JoinRequest" SET "aadhaarNumber" = NULL WHERE "aadhaarNumber" IS NOT NULL`;
+  await prisma.$executeRaw`UPDATE "JoinRequest" SET "aadhaarNumber" = ${`enc:v1:${Buffer.alloc(40, 1).toString('base64url')}`} WHERE "id" = ${odd.id}`;
+  await assert.rejects(link(), /IDENTITY_KEY is not the one/);
+  await prisma.$executeRaw`DELETE FROM "JoinRequest" WHERE "id" = ${odd.id}`;
+  for (const { id, value } of others) await prisma.$executeRaw`UPDATE "JoinRequest" SET "aadhaarNumber" = ${value} WHERE "id" = ${id}`;
+});
+
+test('long order lists come in parts, with all open orders first, and each side reads one order its own way', async () => {
+  const row = (i: number, orderStatus: string) => ({
+    id: `PAGE-${run}-${i}`, userId: stranger.id, shopId: rivalShop, items: [], subtotal: 1, deliveryFee: 0, totalAmount: 1, paymentMethod: 'x', paymentStatus: 'x',
+    otp: '1234', pickupOtp: '5678', orderStatus, createdAt: new Date(Date.now() - i * 60_000),
+  });
+  const rivalShop: string = (await want(200, rival.token, 'GET', '/shops/my-shop')).shop.id;
+  await prisma.order.createMany({ data: [...Array.from({ length: 25 }, (_, i) => row(i, i % 2 ? 'CANCELLED' : 'DELIVERED')), row(40, 'CONFIRMED')] });
+  const numbers = (orders: any[]) => orders.map((o) => Number(o.id.split('-').pop()));
+
+  for (const [who, path] of [[stranger, '/orders/my-orders'], [rival, '/orders/shop/my-shop'], [stranger, `/orders/shop/${rivalShop}`]] as const) {
+    const part = await want(200, who.token, 'GET', `${path}?limit=20`);
+    assert.deepEqual([numbers(part.orders), part.more], [[40, ...Array(20).keys()], true], path);
+    const rest = await want(200, who.token, 'GET', `${path}?limit=40`);
+    assert.deepEqual([rest.orders.length, rest.more], [26, false]);
+    for (const odd of ['', '?limit=0', '?limit=x', '?limit=-3']) assert.equal((await want(200, who.token, 'GET', path + odd)).orders.length, 26);
+  }
+  const id = `PAGE-${run}-40`;
+  const own = (await want(200, stranger.token, 'GET', `/orders/${id}`)).order;
+  assert.deepEqual([own.otp, own.pickupOtp], ['1234', undefined]);
+  const theirs = (await want(200, rival.token, 'GET', `/orders/${id}?as=shop`)).order;
+  assert.deepEqual([theirs.otp, theirs.pickupOtp], [undefined, '5678']);
+  await want(401, null, 'GET', `/orders/${id}`);
+  for (const as of ['customer', 'shop', 'driver']) await want(404, shop.token, 'GET', `/orders/${id}?as=${as}`);
+  await want(404, driver.token, 'GET', `/orders/${id}?as=driver`);
+  await prisma.order.deleteMany({ where: { id: { startsWith: `PAGE-${run}` } } });
 });
 
 test('approving never takes a shop from its owner', async () => {

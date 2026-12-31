@@ -9,7 +9,7 @@ const secret = 'only-for-the-local-workers-test';
 const port = Number(process.env.TEST_PORT || 5055) + 1;
 if (!['127.0.0.1', 'localhost'].includes(new URL(process.env.DATABASE_URL || 'postgresql://none').hostname)) throw new Error('DATABASE_URL must be a local test database');
 Object.assign(process.env, {
-  JWT_SECRET: secret, PORT: String(port), WORKERS: '3', LOG_FORMAT: 'json', METRICS_PORT: String(port + 40), MY_EMAIL: '', MY_PASSWORD: '', CLOUDFLARE_ACCOUNT_ID: '', CLOUDFLARE_API_TOKEN: '', FIREBASE_SERVICE_ACCOUNT_KEY: '',
+  JWT_SECRET: secret, IDENTITY_KEY: 'only-for-the-local-test-identity-key', PORT: String(port), WORKERS: '3', LOG_FORMAT: 'json', METRICS_PORT: String(port + 40), MY_EMAIL: '', MY_PASSWORD: '', CLOUDFLARE_ACCOUNT_ID: '', CLOUDFLARE_API_TOKEN: '', FIREBASE_SERVICE_ACCOUNT_KEY: '',
 });
 
 /** Always on a new connection: they go to the processes in turn, so three calls reach all three. */

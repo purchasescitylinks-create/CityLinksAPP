@@ -393,6 +393,7 @@ export default function NearbyShopsScreen() {
                             {shop.distance.awayText}
                           </Text>
                         </View>
+                        {!!shop.closedNote && <Text className="text-[11px] font-semibold text-amber-800 mt-1.5">{shop.closedNote}</Text>}
                       </View>
                     </View>
 

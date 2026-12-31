@@ -1,14 +1,16 @@
 import express from 'express';
 import crypto from 'crypto';
-import { Order } from '@prisma/client';
+import { Order, Prisma } from '@prisma/client';
 import { authenticateToken, AuthenticatedRequest } from '../middleware/auth';
 import { allowAttempt, clearAttempts, limitTo, TOO_MANY } from '../middleware/limit';
 import { refreshDriverRating, refreshShopRating, reviewOf } from '../services/ratings';
 import { mayChange, myShop } from '../services/ownership';
-import { forSale, moveOrder, ShortStock } from '../services/stock';
+import { FEE_RULE, flatFee, quote } from '../services/fees';
+import { openState } from '../services/hours';
+import { forSale, moveOrder, reduceOrder, ShortStock, stockWarnings } from '../services/stock';
 import { prisma } from '../lib/prisma';
 import {
-  ACCEPT_MINUTES, assignDriversSoon, cancelOrder, FARTHEST_KM, kmBetween, NEW_ORDER, newCode, newPickupCode, orderNotice, ownerOf, releaseDriver,
+  ACCEPT_MINUTES, assignDriversSoon, cancelOrder, NEW_ORDER, newCode, newPickupCode, OPEN_ORDERS, orderNotice, ownerOf, releaseDriver,
 } from '../services/deliveries';
 
 const router = express.Router();
@@ -48,10 +50,35 @@ const forDriver = <T extends { orderStatus: string }>(order: T) =>
     ? order
     : { ...order, userId: null, userName: null, userPhone: null, userAddress: null, userLatitude: null, userLongitude: null };
 
+const placeOf = (body: any) => ({ latitude: Number(body?.latitude) || null, longitude: Number(body?.longitude) || null });
+
+/** What a customer gets who sends the same order again. */
+const receipt = ({ id, shopId, shopName, deliveryMode, deliveryFee, totalAmount, paymentStatus, transactionRef, orderStatus, otp }: Order) =>
+  ({ success: true, order: { id, shopId, shopName, deliveryMode, deliveryFee, totalAmount, paymentStatus, transactionRef, orderStatus, otp } });
+
+/**
+ * POST /api/orders/quote { shopId, subtotal, latitude, longitude }
+ * What the delivery to a place costs, to show it before the order. `error` says why the shop does not deliver there,
+ * `closedNote` that it takes no orders at all now.
+ */
+router.post('/quote', async (req, res) => {
+  try {
+    const subtotal = Number(req.body?.subtotal);
+    if (typeof req.body?.shopId !== 'string' || !(subtotal >= 0 && subtotal < 1e9)) return res.status(400).json({ error: 'Shop ID and subtotal are required' });
+    const shop = await prisma.shop.findUnique({ where: { id: req.body.shopId } });
+    if (!shop) return res.status(404).json({ error: 'Shop not found' });
+    return res.json({ ...quote(shop, placeOf(req.body), subtotal), rule: FEE_RULE, closedNote: openState(shop).closedNote });
+  } catch (error) {
+    console.error('Error quoting a delivery:', error);
+    return res.status(500).json({ error: 'Could not work out the delivery fee' });
+  }
+});
+
 /**
  * POST /api/orders
  * Create new order from selected cart items, paid on delivery.
  * Names and prices come from the shop's products: what the caller sends for them is ignored.
+ * With feeByDistance the caller also sends the deliveryFee it showed, and is refused when that is not the fee any more.
  */
 // Every order rings a shop's phone.
 router.post('/', authenticateToken, limitTo('order-new', 30, 60), async (req: AuthenticatedRequest, res) => {
@@ -79,6 +106,14 @@ router.post('/', authenticateToken, limitTo('order-new', 30, 60), async (req: Au
     if (shop.ownerId === userId) return res.status(409).json({ error: 'You cannot order from your own shop.' });
     const shopName = shop.name;
 
+    // Sent again, for example after a lost answer. It must not fail because the first one took the last item or the shop has closed.
+    const named = typeof transactionRef === 'string' && transactionRef ? transactionRef.slice(0, 100) : null;
+    const sentBefore = named && (await prisma.order.findFirst({ where: { userId, transactionRef: named }, omit: { otp: false } }));
+    if (sentBefore) return res.status(201).json(receipt(sentBefore as Order));
+
+    const { isOpen, closedNote } = openState(shop);
+    if (!isOpen) return res.status(409).json({ error: `${shopName}: ${closedNote}.` });
+
     // shortcut: the app can put products of several shops into one order, so the shop is not compared here.
     const products = await prisma.product.findMany({ where: { id: { in: [...wanted.keys()] }, isActive: true } });
     if (products.length !== wanted.size) {
@@ -94,7 +129,14 @@ router.post('/', authenticateToken, limitTo('order-new', 30, 60), async (req: Au
       return { productId: p.id, productName: p.name, quantity, price: p.price, unit: p.unit, imageUrl: p.imageUrl, itemTotal: money(p.price * quantity) };
     });
     const subtotal = money(items.reduce((sum, i) => sum + i.itemTotal, 0));
-    const deliveryFee = deliveryMode === 'PICKUP' || subtotal > 200 || subtotal === 0 ? 0 : 25; // the rule the app shows in the cart
+    const place = placeOf(userLocation);
+    const delivery = deliveryMode === 'PICKUP' ? null : quote(shop, place, subtotal);
+    if (delivery?.error) return res.status(409).json({ error: delivery.error });
+    const byDistance = req.body.feeByDistance === true;
+    const deliveryFee = !delivery ? 0 : byDistance ? delivery.deliveryFee : flatFee(subtotal);
+    if (byDistance && Number(req.body.deliveryFee) !== deliveryFee) {
+      return res.status(409).json({ error: `The delivery fee is now ₹${deliveryFee}. Check the total and place the order again.` });
+    }
     const totalAmount = money(subtotal + deliveryFee);
     const paymentMethod = 'PAY_ON_DELIVERY';
     const paymentStatus = 'PENDING';
@@ -114,13 +156,6 @@ router.post('/', authenticateToken, limitTo('order-new', 30, 60), async (req: Au
     if (deliveryMode === 'DELIVERY' && !typed) return res.status(400).json({ error: 'Enter the address for the delivery.' });
     const deliveryAddress = deliveryMode === 'PICKUP' ? 'Self-pickup: the customer collects it at the shop' : typed;
 
-    const [lat, lng] = [Number(userLocation?.latitude) || null, Number(userLocation?.longitude) || null];
-    const km = deliveryMode === 'PICKUP' ? null : kmBetween(shop, { latitude: lat, longitude: lng });
-    if (km !== null && km > FARTHEST_KM) {
-      return res.status(409).json({ error: `${shopName} is ${Math.round(km)} km away. Shops deliver up to ${FARTHEST_KM} km. Choose another shop, or pick it up yourself.` });
-    }
-
-    const named = typeof transactionRef === 'string' && transactionRef ? transactionRef.slice(0, 100) : null;
     const reference = named ?? `ORD-${Date.now()}`;
     // The same order sent twice is made once. The phone app sends no reference, so there it is the same order within a minute.
     const twin = await prisma.$transaction(async (tx) => {
@@ -137,8 +172,8 @@ router.post('/', authenticateToken, limitTo('order-new', 30, 60), async (req: Au
         userName: user?.fullName || user?.firstName || 'Customer',
         userPhone: user!.phone!,
         userAddress: deliveryAddress,
-        userLatitude: lat,
-        userLongitude: lng,
+        userLatitude: place.latitude,
+        userLongitude: place.longitude,
         shopId,
         shopName,
         items,
@@ -156,10 +191,7 @@ router.post('/', authenticateToken, limitTo('order-new', 30, 60), async (req: Au
       });
       return null;
     });
-    if (twin) {
-      const { id, shopId, shopName, deliveryMode, deliveryFee, totalAmount, paymentStatus, transactionRef, orderStatus, otp } = twin;
-      return res.status(201).json({ success: true, order: { id, shopId, shopName, deliveryMode, deliveryFee, totalAmount, paymentStatus, transactionRef, orderStatus, otp } });
-    }
+    if (twin) return res.status(201).json(receipt(twin as Order));
 
     // Remove ordered items from the user's Cart
     try {
@@ -183,9 +215,10 @@ router.post('/', authenticateToken, limitTo('order-new', 30, 60), async (req: Au
       userId, orderId, '🛍️ Order placed',
       `Your order #${orderId} went to ${shopName} (₹${totalAmount}, ${deliveryMode === 'PICKUP' ? 'pay at the shop' : 'pay on delivery'}). We tell you when the shop confirms it.`
     );
+    const shortage = (await stockWarnings(shopId)).get(orderId);
     await orderNotice(
       shop.ownerId, orderId, NEW_ORDER,
-      `Order #${orderId} for ₹${totalAmount} at ${shopName}${deliveryMode === 'PICKUP' ? '. The customer collects it' : ''}. Accept it within ${ACCEPT_MINUTES} minutes and start packing.`, '/received-orders'
+      `Order #${orderId} for ₹${totalAmount} at ${shopName}${deliveryMode === 'PICKUP' ? '. The customer collects it' : ''}. Accept it within ${ACCEPT_MINUTES} minutes and start packing.${shortage ? ` ⚠️ ${shortage.join(' ')}` : ''}`, '/received-orders'
     );
 
     return res.status(201).json({
@@ -210,19 +243,45 @@ router.post('/', authenticateToken, limitTo('order-new', 30, 60), async (req: Au
 });
 
 /**
- * GET /api/orders/my-orders
+ * With ?limit=20: all open orders, then the 20 newest closed ones, and whether there are `more` of those.
+ * Without it everything: the phone app from before the limit asks like that, and so do reports.
+ */
+async function listed<T extends { orderStatus: string }>(
+  req: express.Request, where: Prisma.OrderWhereInput, read: (args: { where: Prisma.OrderWhereInput; orderBy: Prisma.OrderOrderByWithRelationInput; take?: number }) => Promise<T[]>,
+): Promise<{ orders: T[]; more: boolean }> {
+  const orderBy = { createdAt: 'desc' as const };
+  const limit = Math.min(1000, Math.floor(Number(req.query.limit)));
+  if (!(limit > 0)) return { orders: await read({ where, orderBy }), more: false };
+  const [open, closed] = await Promise.all([
+    read({ where: { AND: [where, { orderStatus: { in: OPEN_ORDERS } }] }, orderBy }),
+    read({ where: { AND: [where, { orderStatus: { notIn: OPEN_ORDERS } }] }, orderBy, take: limit + 1 }),
+  ]);
+  return { orders: [...open, ...closed.slice(0, limit)], more: closed.length > limit && limit < 1000 };
+}
+
+const withWarnings = async <T extends { id: string; orderStatus: string }>(shopId: string, orders: T[]) => {
+  const warnings = orders.some((o) => o.orderStatus === 'PLACED') ? await stockWarnings(shopId) : null;
+  return orders.map((o) => ({ ...o, stockWarnings: warnings?.get(o.id) ?? [] }));
+};
+
+/** Each side sees its own codes and ratings only. */
+const FOR_CUSTOMER = { otp: false } as const;
+const FOR_SHOP = { pickupOtp: false, driverRating: true, driverFeedback: true } as const;
+const FOR_DRIVER = { shopRating: true, shopFeedback: true } as const;
+
+/**
+ * GET /api/orders/my-orders?limit=&ref=
+ * `ref` finds the order that was sent with this transactionRef.
  * Fetch current user's past and active orders
  */
 router.get('/my-orders', authenticateToken, async (req: AuthenticatedRequest, res) => {
   try {
     // Automatically hide completed/received (DELIVERED) orders after 30 days
-    const orders = await prisma.order.findMany({
-      where: { userId: req.user!.id, NOT: { orderStatus: 'DELIVERED', updatedAt: { lt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) } } },
-      orderBy: { createdAt: 'desc' },
-      omit: { otp: false },
-    });
+    const ref = typeof req.query.ref === 'string' ? { transactionRef: req.query.ref } : {};
+    const mine = { ...ref, userId: req.user!.id, NOT: { orderStatus: 'DELIVERED', updatedAt: { lt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) } } };
+    const { orders, more } = await listed(req, mine, (args) => prisma.order.findMany({ ...args, omit: FOR_CUSTOMER }));
 
-    return res.json({ orders: await withShops(orders, false) });
+    return res.json({ orders: await withShops(orders, false), more });
   } catch (error: any) {
     console.error('Error fetching user orders:', error);
     return res.status(500).json({ error: 'Failed to fetch orders' });
@@ -230,7 +289,7 @@ router.get('/my-orders', authenticateToken, async (req: AuthenticatedRequest, re
 });
 
 /**
- * GET /api/orders/shop/:shopId
+ * GET /api/orders/shop/:shopId?limit=
  * The shopkeeper gets all orders of the shop with the pickup codes for the drivers, without the delivery codes: the customer reads those out.
  * A customer gets only their own orders with this shop.
  */
@@ -240,11 +299,11 @@ router.get('/shop/:shopId', authenticateToken, async (req: AuthenticatedRequest,
     const shop = shopId ? await prisma.shop.findUnique({ where: { id: shopId }, select: { id: true, ownerId: true } }) : null;
     if (!shop) return res.json({ orders: [] });
 
-    const orders = mayChange(req.user!, shop)
-      ? await prisma.order.findMany({ where: { shopId: shop.id }, orderBy: { createdAt: 'desc' }, omit: { pickupOtp: false, driverRating: true, driverFeedback: true } })
-      : await prisma.order.findMany({ where: { shopId: shop.id, userId: req.user!.id }, orderBy: { createdAt: 'desc' }, omit: { otp: false } });
-
-    return res.json({ orders });
+    if (mayChange(req.user!, shop)) {
+      const { orders, more } = await listed(req, { shopId: shop.id }, (args) => prisma.order.findMany({ ...args, omit: FOR_SHOP }));
+      return res.json({ orders: await withWarnings(shop.id, orders), more });
+    }
+    return res.json(await listed(req, { shopId: shop.id, userId: req.user!.id }, (args) => prisma.order.findMany({ ...args, omit: FOR_CUSTOMER })));
   } catch (error: any) {
     console.error('Error fetching shop orders:', error);
     return res.status(500).json({ error: 'Failed to fetch shop orders' });
@@ -277,6 +336,35 @@ router.patch('/:id/accept', authenticateToken, shopStep('accept', async (order, 
   if (!(await moveOrder(order.id, ['PLACED'], { orderStatus: 'CONFIRMED' }))) return res.status(409).json({ error: MOVED_ON });
   await orderNotice(order.userId, order.id, '✅ Order confirmed', `${order.shopName || 'The shop'} accepted your order #${order.id} and is packing it.`);
   return res.json({ success: true, orderStatus: 'CONFIRMED' });
+}));
+
+/**
+ * PATCH /api/orders/:id/items { items: [{ productId, quantity }] }
+ * The shop does not have everything: it names what it has instead, and 0 leaves the item out. It also accepts a new order.
+ * The customer hears the new total and can cancel, as with any order that no delivery partner comes for yet.
+ */
+router.patch('/:id/items', authenticateToken, shopStep('items', async (order, req, res) => {
+  const sent = Array.isArray(req.body?.items) ? req.body.items : [];
+  const ordered = new Map((order.items as { productId: string; quantity: number }[]).map((i) => [i.productId, i.quantity]));
+  const have = new Map<string, number>();
+  for (const item of sent) {
+    const quantity = Number(item?.quantity);
+    if (!ordered.has(item?.productId) || !Number.isInteger(quantity) || quantity < 0 || quantity > ordered.get(item.productId)!) {
+      return res.status(400).json({ error: 'Name items of this order, each with a number from 0 to what was ordered.' });
+    }
+    have.set(item.productId, quantity);
+  }
+  if ([...ordered].every(([id, quantity]) => (have.get(id) ?? quantity) === quantity)) return res.status(400).json({ error: 'Lower the number of at least one item.' });
+  if ([...ordered].every(([id, quantity]) => (have.get(id) ?? quantity) === 0)) return res.status(400).json({ error: 'Nothing would be left of this order. Reject it instead.' });
+
+  const changed = await reduceOrder(order.id, have);
+  if (!changed) return res.status(409).json({ error: MOVED_ON });
+  const what = changed.without.map((m) => `${m.quantity} × ${m.productName}`).join(', ');
+  await orderNotice(
+    order.userId, order.id, '✂️ Your order is smaller now',
+    `${order.shopName || 'The shop'} does not have ${what} of order #${order.id} and packs the rest. The new total is ₹${changed.order.totalAmount}. You can cancel the order if you do not want it like this.`
+  );
+  return res.json({ success: true, orderStatus: 'CONFIRMED', totalAmount: changed.order.totalAmount });
 }));
 
 /** PATCH /api/orders/:id/ready - The order is packed: the customer collects it, or a delivery partner is assigned */
@@ -316,11 +404,30 @@ router.patch('/:id/release', authenticateToken, step('release', async (id, req, 
   return res.json({ success: true });
 }));
 
-/** GET /api/orders/deliveries - The orders the calling driver delivers or delivered */
+/** GET /api/orders/deliveries?limit= - The orders the calling driver delivers or delivered */
 router.get('/deliveries', authenticateToken, step('deliveries', async (_id, req, res) => {
   const driver = await driverOf(req);
-  const orders = driver ? await prisma.order.findMany({ where: { driverId: driver.id }, orderBy: { createdAt: 'desc' }, take: 200, omit: { shopRating: true, shopFeedback: true } }) : [];
-  return res.json({ orders: (await withShops(orders, true)).map(forDriver) });
+  if (!driver) return res.json({ orders: [], more: false });
+  const { orders, more } = await listed(req, { driverId: driver.id }, (args) => prisma.order.findMany({ take: 200, ...args, omit: FOR_DRIVER }));
+  return res.json({ orders: (await withShops(orders, true)).map(forDriver), more });
+}));
+
+/** GET /api/orders/:id?as=customer|shop|driver - One order, as the lists above show it to that side */
+router.get('/:id', authenticateToken, step('read', async (id, req, res) => {
+  const gone = () => res.status(404).json({ error: 'Order not found' });
+  if (req.query.as === 'shop') {
+    const order = await prisma.order.findUnique({ where: { id }, omit: FOR_SHOP });
+    const shop = order && (await prisma.shop.findUnique({ where: { id: order.shopId }, select: { ownerId: true } }));
+    if (!order || !mayChange(req.user!, { ownerId: shop?.ownerId ?? null })) return gone();
+    return res.json({ order: (await withWarnings(order.shopId, [order]))[0] });
+  }
+  if (req.query.as === 'driver') {
+    const driver = await driverOf(req);
+    const order = driver && (await prisma.order.findFirst({ where: { id, driverId: driver.id }, omit: FOR_DRIVER }));
+    return order ? res.json({ order: forDriver((await withShops([order], true))[0]) }) : gone();
+  }
+  const order = await prisma.order.findFirst({ where: { id, userId: req.user!.id }, omit: FOR_CUSTOMER });
+  return order ? res.json({ order: (await withShops([order], false))[0] }) : gone();
 }));
 
 /** POST /api/orders/:id/verify-pickup - The driver enters the code the shop shows, takes over the order and gets the address */

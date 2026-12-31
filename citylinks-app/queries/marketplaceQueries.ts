@@ -92,6 +92,12 @@ export interface ShopItem {
   isPopular?: boolean;
   isFeatured?: boolean;
   isSponsored?: boolean;
+  /** False: it takes no orders at the moment, and closedNote says until when. */
+  isOpen?: boolean;
+  closedNote?: string | null;
+  /** Only for the owner */
+  isPaused?: boolean;
+  openingHours?: ({ open: string; close: string } | null)[] | null;
   products?: ProductItem[];
 }
 

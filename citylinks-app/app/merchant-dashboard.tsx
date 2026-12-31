@@ -54,6 +54,7 @@ import { queryCache } from '../utils/queryCache';
 import { AppRefreshControl } from '../components/ui/RefreshableScrollView';
 import { compressBanner, compressProductImage } from '../utils/imageCompressor';
 import { LazyImage } from '../components/ui/LazyImage';
+import { ShopOpening } from '../components/orders/ShopOpening';
 import { uploadImageToCloudflare } from '../services/imageUpload';
 
 export default function MerchantDashboardScreen() {
@@ -960,6 +961,18 @@ export default function MerchantDashboardScreen() {
             <AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
           }
         >
+          {shop?.id && shop.id !== 'temp-shop' && (
+            <ShopOpening
+              shopId={shop.id}
+              state={shop}
+              onChange={(state) => {
+                setShop((prev) => prev && { ...prev, ...state });
+                queryCache.invalidate('merchant-my-shop');
+                queryCache.invalidate('/shops');
+              }}
+            />
+          )}
+
           {/* STOREFRONT PREVIEW CARD (Matching Near By Shops Display) */}
           <View
             style={{

@@ -58,6 +58,8 @@ import * as ImagePicker from 'expo-image-picker';
 import { useApp } from '../context/AppContext';
 import { useToast } from '../context/ToastContext';
 import { apiClient } from '../api/apiClient';
+import { useLiveOrders } from '../hooks/useLiveOrders';
+import { comesBack, isClosed } from '../services/orders';
 import { queryCache } from '../utils/queryCache';
 import { AppRefreshControl } from '../components/ui/RefreshableScrollView';
 import { compressDocument } from '../utils/imageCompressor';
@@ -109,6 +111,8 @@ export default function TransportDashboardScreen() {
   });
   const [isOnline, setIsOnline] = useState(true);
   const [updatingOnline, setUpdatingOnline] = useState(false);
+  const { orders: deliveries } = useLiveOrders(driver?.id ? '/orders/deliveries' : null);
+  const openDeliveries = deliveries.filter((order) => !isClosed(order) && !comesBack(order));
 
   // Trips state
   const [activeTab, setActiveTab] = useState<'vehicles' | 'rides' | 'profile'>('vehicles');
@@ -926,6 +930,23 @@ export default function TransportDashboardScreen() {
             </View>
           </View>
         </View>
+
+        {/* DELIVERIES FOR SHOPS */}
+        <TouchableOpacity
+          activeOpacity={0.85}
+          onPress={() => router.push('/deliveries' as any)}
+          className={`flex-row items-center rounded-2xl border p-3.5 mb-4 ${openDeliveries.length ? 'bg-emerald-50 border-emerald-300' : 'bg-white border-slate-200'}`}
+        >
+          <Truck size={20} color="#047857" />
+          <View className="flex-1 mx-3">
+            <Text className="text-sm font-extrabold text-slate-900">{openDeliveries.length ? 'You have a delivery' : 'Deliveries'}</Text>
+            <Text className="text-xs text-slate-600 mt-0.5">
+              {!openDeliveries.length ? 'Orders of shops near you, while you are online'
+                : openDeliveries[0].orderStatus === 'READY' ? `Pick up at ${openDeliveries[0].shopName || 'the shop'}` : 'On the way to the customer'}
+            </Text>
+          </View>
+          <ChevronRight size={18} color="#64748b" />
+        </TouchableOpacity>
 
         {/* 3. 4-GRID KPI METRICS */}
         <View className="flex-row flex-wrap gap-2.5 mb-4">

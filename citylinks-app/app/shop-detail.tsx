@@ -406,12 +406,15 @@ export default function ShopDetailScreen() {
                         {shop.category || 'Retail Store'}
                       </Text>
                     </View>
-                    <View className="bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded-md">
-                      <Text className="text-[11px] font-bold text-emerald-700">
-                        Open Now
+                    <View className={`px-2 py-0.5 rounded-md border ${shop.isOpen === false ? 'bg-amber-50 border-amber-200' : 'bg-emerald-50 border-emerald-200/80'}`}>
+                      <Text className={`text-[11px] font-bold ${shop.isOpen === false ? 'text-amber-800' : 'text-emerald-700'}`}>
+                        {shop.isOpen === false ? 'Closed' : 'Open Now'}
                       </Text>
                     </View>
                   </View>
+                  {!!shop.closedNote && (
+                    <Text className="text-xs text-slate-700 mt-1.5 leading-4">{shop.closedNote}. You can fill your cart now and order when the shop is open.</Text>
+                  )}
                 </View>
               </View>
 

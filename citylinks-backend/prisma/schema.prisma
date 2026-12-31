@@ -15,7 +15,7 @@ model User {
   lastName           String?
   phone              String?
   address            String?
-  aadhaarNumber      String?
+  aadhaarNumber      String? // Encrypted, see src/lib/identity.ts
   panNumber          String?
   googleId           String?
   avatarUrl          String?
@@ -61,26 +61,28 @@ model MarketplaceItem {
 }
 
 model Shop {
-  id          String    @id @default(uuid())
-  ownerId     String? // User who may change this record; empty: staff only
-  name        String
-  category    String    @default("Retail") // Retail, Grocery, Electronics, etc.
-  location    String // e.g. Haveri Region
-  phone       String // e.g. 9449084242
-  email       String?   @default("sachi.hvr@gmail.com")
-  status      String    @default("Approved") // Approved, Pending, etc.
-  latitude    Float?
-  longitude   Float?
-  address     String?
-  rating      Float?
-  reviewCount Int?      @default(0)
-  isPopular   Boolean   @default(false)
-  isFeatured  Boolean   @default(false)
-  isSponsored Boolean   @default(false)
-  imageUrl    String?
-  products    Product[]
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  id           String    @id @default(uuid())
+  ownerId      String? // User who may change this record; empty: staff only
+  name         String
+  category     String    @default("Retail") // Retail, Grocery, Electronics, etc.
+  location     String // e.g. Haveri Region
+  phone        String // e.g. 9449084242
+  email        String?   @default("sachi.hvr@gmail.com")
+  status       String    @default("Approved") // Approved, Pending, etc.
+  latitude     Float?
+  longitude    Float?
+  address      String?
+  rating       Float?
+  reviewCount  Int?      @default(0)
+  isPopular    Boolean   @default(false)
+  isFeatured   Boolean   @default(false)
+  isSponsored  Boolean   @default(false)
+  imageUrl     String?
+  openingHours Json? // Seven days from Sunday, { open, close } or null for closed. Empty: always open
+  isPaused     Boolean   @default(false) // The owner takes no orders for now
+  products     Product[]
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 
   @@index([category])
   @@index([status])
@@ -164,7 +166,7 @@ model TransportProvider {
   speed               Float?          @default(25.0) // km/h
   drivingLicense      String?
   drivingLicensePhoto String?
-  aadhaarNumber       String?
+  aadhaarNumber       String? // Encrypted, see src/lib/identity.ts
   aadhaarPhoto        String?
   emergencyPhone      String?
   experienceYears     Int?            @default(1)
@@ -449,7 +451,7 @@ model JoinRequest {
   imageUrl            String? // Optional photo from camera or gallery
   drivingLicense      String? // For Transport drivers
   drivingLicensePhoto String? // Optional photo of DL
-  aadhaarNumber       String? // Aadhaar card number
+  aadhaarNumber       String? // Encrypted, see src/lib/identity.ts
   aadhaarPhoto        String? // Optional photo of Aadhaar
   vehiclePlate        String? // For Transport drivers (primary)
   vehicleModel        String? // For Transport drivers (primary)
@@ -478,6 +480,7 @@ model Order {
   shopId         String
   shopName       String?
   items          Json
+  missing        Json? // What the shop could not send: [{ productId, productName, quantity }]
   subtotal       Float
   deliveryFee    Float
   totalAmount    Float

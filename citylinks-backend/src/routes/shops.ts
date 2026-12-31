@@ -1,4 +1,5 @@
 import express from 'express';
+import { Prisma } from '@prisma/client';
 import { cacheResponse, invalidateCache } from '../middleware/cache';
 import { prisma } from '../lib/prisma';
 import { getShopPhoneDisplayEnabled } from './admin';
@@ -7,6 +8,7 @@ import { authenticateToken, requireAdmin, AuthenticatedRequest } from '../middle
 import { limitTo } from '../middleware/limit';
 import { mayChange, myShop, nameIsTaken } from '../services/ownership';
 import { shopOpenOrders } from '../services/openWork';
+import { readHours, withOpenState } from '../services/hours';
 import { forSale } from '../services/stock';
 
 const router = express.Router();
@@ -166,7 +168,7 @@ router.get('/', cacheResponse(60), async (req, res) => {
       }
 
       return {
-        ...shop,
+        ...withOpenState(shop),
         phone: isPhoneDisplayAllowed ? shop.phone : null,
         showPhone: isPhoneDisplayAllowed,
         latitude: shop.latitude != null ? shop.latitude : Number(baseLat.toFixed(5)),
@@ -190,7 +192,7 @@ router.get('/my-shop', authenticateToken, async (req: AuthenticatedRequest, res)
       prisma.joinRequest.findFirst({ where: { userId: req.user!.id, role: 'MERCHANT' }, orderBy: { createdAt: 'desc' } }),
     ]);
 
-    res.json({ shop, joinRequest });
+    res.json({ shop: shop && withOpenState(shop), joinRequest });
   } catch (err: any) {
     console.error('Error fetching my shop:', err);
     res.status(500).json({ error: 'Failed to fetch shop details' });
@@ -216,7 +218,11 @@ async function changeableShop(req: AuthenticatedRequest, res: express.Response, 
 // PUT /api/shops/my-shop - Update the logged-in Shop Keeper's storefront details
 router.put('/my-shop', authenticateToken, async (req: AuthenticatedRequest, res) => {
   try {
-    const { id, name, category, location, address, phone, email, imageUrl, latitude, longitude } = req.body;
+    const { id, name, category, location, address, phone, email, imageUrl, latitude, longitude, isPaused } = req.body;
+    const openingHours = req.body.openingHours === undefined ? undefined : readHours(req.body.openingHours);
+    if (req.body.openingHours !== undefined && openingHours === undefined) {
+      return res.status(400).json({ error: 'Opening hours need seven days from Sunday, each with an opening and a closing time like 09:00, or closed.' });
+    }
 
     if (!id) return res.status(400).json({ error: 'Shop ID is required' });
     const existingShop = await changeableShop(req, res, String(id));
@@ -259,12 +265,14 @@ router.put('/my-shop', authenticateToken, async (req: AuthenticatedRequest, res)
         ...(imageUrl !== undefined ? { imageUrl: imageUrl && imageUrl.trim().length > 0 ? imageUrl.trim() : null } : {}),
         ...(latitude !== undefined && latitude !== null ? { latitude: Number(latitude) } : {}),
         ...(longitude !== undefined && longitude !== null ? { longitude: Number(longitude) } : {}),
+        ...(openingHours !== undefined ? { openingHours: openingHours ?? Prisma.DbNull } : {}),
+        ...(typeof isPaused === 'boolean' ? { isPaused } : {}),
       },
     });
     if (imageUrl !== undefined) await handleImageReplacement(existingShop.imageUrl, imageUrl);
 
     invalidateCache();
-    res.json({ success: true, shop: updated });
+    res.json({ success: true, shop: withOpenState(updated) });
   } catch (err: any) {
     console.error('Error updating my shop:', err);
     res.status(500).json({ error: 'Failed to update shop details' });
@@ -400,6 +408,8 @@ router.get('/products/:productId', async (req, res) => {
             status: true,
             latitude: true,
             longitude: true,
+            openingHours: true,
+            isPaused: true,
           },
         },
       },
@@ -409,7 +419,7 @@ router.get('/products/:productId', async (req, res) => {
       return res.status(404).json({ error: 'Product not found' });
     }
 
-    const shop = getShopPhoneDisplayEnabled() ? product.shop : { ...product.shop, phone: null };
+    const shop = { ...withOpenState(product.shop), ...(getShopPhoneDisplayEnabled() ? {} : { phone: null }) };
     res.json({ ...forSale(product), shop });
   } catch (err: any) {
     res.status(500).json({ error: err.message || 'Failed to fetch product details' });
@@ -448,7 +458,7 @@ router.get('/:id', async (req, res) => {
     const isPhoneDisplayAllowed = getShopPhoneDisplayEnabled();
 
     res.json({
-      ...shop,
+      ...withOpenState(shop),
       products: uniqueProducts.map(forSale),
       phone: isPhoneDisplayAllowed ? shop.phone : null,
       showPhone: isPhoneDisplayAllowed,

@@ -81,6 +81,7 @@ function RootContent() {
         <Stack.Screen name="digital-service-dashboard" options={{ title: 'Digital Specialist Console' }} />
         <Stack.Screen name="transport-dashboard" options={{ title: 'Transport Fleet Console' }} />
         <Stack.Screen name="received-orders" options={{ title: 'Received Orders' }} />
+        <Stack.Screen name="deliveries" options={{ title: 'Deliveries' }} />
         <Stack.Screen name="oauthredirect" options={{ headerShown: false }} />
         <Stack.Screen name="+not-found" options={{ headerShown: false }} />
       </Stack>

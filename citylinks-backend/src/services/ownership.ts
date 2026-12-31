@@ -1,4 +1,5 @@
 import { Role } from '@prisma/client';
+import { SEALED, seal, unseal } from '../lib/identity';
 import { prisma } from '../lib/prisma';
 import { isAdmin, SignedInUser } from '../middleware/auth';
 
@@ -99,11 +100,30 @@ export async function prepareDatabase() {
   await prisma.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS "SystemSetting" ("key" TEXT PRIMARY KEY, "value" TEXT NOT NULL, "updatedAt" TIMESTAMP NOT NULL DEFAULT NOW())`);
   // Unlogged: fast to write, and after a crash of the database it only starts counting again.
   await prisma.$executeRawUnsafe(`CREATE UNLOGGED TABLE IF NOT EXISTS "Attempt" ("key" TEXT PRIMARY KEY, "count" INTEGER NOT NULL, "resetAt" TIMESTAMPTZ NOT NULL)`);
+  await prisma.$executeRawUnsafe(`ALTER TABLE "Shop" ADD COLUMN IF NOT EXISTS "openingHours" JSONB, ADD COLUMN IF NOT EXISTS "isPaused" BOOLEAN NOT NULL DEFAULT false`);
+  await prisma.$executeRawUnsafe(`ALTER TABLE "Order" ADD COLUMN IF NOT EXISTS "missing" JSONB`);
+  await sealAadhaarNumbers();
   await dropInventedRatings();
   const done: any[] = await prisma.$queryRawUnsafe(`SELECT 1 FROM "SystemSetting" WHERE "key" = 'OWNERS_LINKED'`);
   if (done.length === 0) {
     await linkOwners();
     await prisma.$executeRawUnsafe(`INSERT INTO "SystemSetting" ("key", "value") VALUES ('OWNERS_LINKED', 'true') ON CONFLICT DO NOTHING`);
+  }
+}
+
+/** Encrypts the numbers from before the encryption. With another key than before it stops the start, before anything is saved with it. */
+async function sealAadhaarNumbers() {
+  for (const table of ['User', 'TransportProvider', 'JoinRequest']) {
+    const [sealed] = await prisma.$queryRawUnsafe<{ value: string }[]>(`SELECT "aadhaarNumber" AS value FROM "${table}" WHERE "aadhaarNumber" LIKE '${SEALED}%' LIMIT 1`);
+    try {
+      if (sealed) unseal(sealed.value);
+    } catch {
+      throw new Error('IDENTITY_KEY is not the one the saved Aadhaar numbers were encrypted with. Put the old one back.');
+    }
+    const plain = await prisma.$queryRawUnsafe<{ id: string; value: string }[]>(
+      `SELECT "id", "aadhaarNumber" AS value FROM "${table}" WHERE "aadhaarNumber" <> '' AND "aadhaarNumber" NOT LIKE '${SEALED}%'`);
+    for (const { id, value } of plain) await prisma.$executeRawUnsafe(`UPDATE "${table}" SET "aadhaarNumber" = $1 WHERE "id" = $2 AND "aadhaarNumber" = $3`, seal(value), id, value);
+    if (plain.length) console.log(`[Identity] Encrypted ${plain.length} Aadhaar numbers in ${table}.`);
   }
 }
 

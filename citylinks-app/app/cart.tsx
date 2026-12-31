@@ -47,7 +47,10 @@ import { useToast } from '../context/ToastContext';
 import { useUserLocation } from '../hooks/useUserLocation';
 import { AppRefreshControl } from '../components/ui/RefreshableScrollView';
 import { ImageEnlargerModal } from '../components/ImageEnlargerModal';
+import { errorOf } from '../services/orders';
 
+/** What useUserLocation says while it does not know the name of the place. No driver finds these. */
+const PLACEHOLDERS = ['Detecting location...', 'GPS Disabled', 'Your Location', 'Nearby'];
 const ADDRESS_HISTORY_KEY = '@citylinks_saved_delivery_addresses';
 
 export interface CartItemProduct {
@@ -76,9 +79,9 @@ export interface CartItemRecord {
 }
 
 export default function CartScreen() {
-  const { userToken, userData, refreshCartCount } = useApp();
+  const { userToken, isAppReady, userData, refreshCartCount } = useApp();
   const { showSuccess, showError } = useToast();
-  const { coords: mobileCoords, locality, refreshLocation } = useUserLocation();
+  const { coords: mobileCoords, isLiveGPS, locality, refreshLocation } = useUserLocation();
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -97,6 +100,12 @@ export default function CartScreen() {
   // Checkout & OTP Order Booking States
   const [checkoutModalVisible, setCheckoutModalVisible] = useState(false);
   const [isProcessingOrder, setIsProcessingOrder] = useState(false);
+
+  // How the customer gets the order, and whether the phone is at the delivery address right now
+  const [pickup, setPickup] = useState(false);
+  const [atAddress, setAtAddress] = useState(true);
+  const [quote, setQuote] = useState<{ key: string; fee: number | null; distanceKm: number | null; rule: string; problem: string } | null>(null);
+  const [quoteRound, setQuoteRound] = useState(0);
 
   // Order Success Modal State
   const [successModalVisible, setSuccessModalVisible] = useState(false);
@@ -130,13 +139,15 @@ export default function CartScreen() {
   };
 
   useEffect(() => {
+    // The saved login is read a moment after a cold start.
+    if (!isAppReady) return;
     if (!userToken) {
       showError('Please sign in to view your cart', 'Sign In Required');
       router.replace('/auth' as any);
       return;
     }
     fetchCart();
-  }, [userToken]);
+  }, [isAppReady, userToken]);
 
   const onRefresh = () => {
     setRefreshing(true);
@@ -186,8 +197,33 @@ export default function CartScreen() {
     );
   }, [selectedItems]);
 
-  const deliveryFee = selectedSubtotal > 200 || selectedSubtotal === 0 ? 0 : 25;
-  const grandTotal = selectedSubtotal + deliveryFee;
+  // About 100 m, so that a phone that moves a little does not ask for the fee again and again.
+  const near = (degrees: number) => Math.round(degrees * 1000) / 1000;
+  const place = atAddress && isLiveGPS && !pickup ? { latitude: near(mobileCoords.latitude), longitude: near(mobileCoords.longitude) } : null;
+  const [latitude, longitude] = [place?.latitude ?? null, place?.longitude ?? null];
+  const quoteShopId = selectedItems[0]?.product.shop?.id;
+  const quoteKey = [quoteShopId, selectedSubtotal, latitude, longitude, quoteRound].join('|');
+
+  useEffect(() => {
+    if (!quoteShopId) return;
+    let current = true;
+    apiClient.post('/orders/quote', { shopId: quoteShopId, subtotal: selectedSubtotal, latitude, longitude }).then(
+      ({ data }) => {
+        if (current) setQuote({ key: quoteKey, fee: data.error ? null : data.deliveryFee, distanceKm: data.distanceKm, rule: data.rule, problem: data.closedNote || data.error || '' });
+      },
+      (err) => {
+        if (current) setQuote({ key: quoteKey, fee: null, distanceKm: null, rule: '', problem: errorOf(err, 'Could not work out the delivery fee') });
+      }
+    );
+    return () => { current = false; };
+  }, [quoteKey, quoteShopId, selectedSubtotal, latitude, longitude]);
+
+  // Null until the fee for exactly this cart and place has arrived
+  const fee = quote?.key === quoteKey ? quote : null;
+  const deliveryFee = pickup || !selectedItems.length ? 0 : fee?.fee ?? null;
+  const grandTotal = Math.round((selectedSubtotal + (deliveryFee ?? 0)) * 100) / 100;
+  const canOrder = selectedItems.length > 0 && deliveryFee !== null && !(fee?.fee != null && fee.problem);
+  const feeText = deliveryFee === null ? (fee ? 'Not known' : '…') : deliveryFee === 0 ? 'FREE' : `₹${deliveryFee}`;
 
   const handleUpdateQuantity = async (itemId: string, newQty: number) => {
     try {
@@ -274,16 +310,18 @@ export default function CartScreen() {
     loadAddressHistory();
   }, []);
 
+  const placeName = isLiveGPS && !PLACEHOLDERS.includes(locality) ? `${locality}, Haveri, Karnataka` : '';
+
   // Set default address from user profile or current auto locality if not yet set
   useEffect(() => {
-    if (!selectedAddress) {
+    if (isAppReady && !selectedAddress) {
       if (userData?.address && userData.address.trim()) {
         setSelectedAddress(userData.address.trim());
-      } else if (locality) {
-        setSelectedAddress(`${locality}, Haveri, Karnataka`);
+      } else if (placeName) {
+        setSelectedAddress(placeName);
       }
     }
-  }, [userData?.address, locality]);
+  }, [isAppReady, userData?.address, placeName]);
 
   // Save new address into persistent history
   const handleSaveAndUseAddress = async (newAddr: string) => {
@@ -310,8 +348,8 @@ export default function CartScreen() {
     try {
       setIsFetchingAutoLoc(true);
       await refreshLocation();
-      const detected = locality ? `${locality}, Haveri, Karnataka` : 'Haveri, Karnataka';
-      await handleSaveAndUseAddress(detected);
+      if (placeName) await handleSaveAndUseAddress(placeName);
+      else showError('Could not find the name of this place. Please type the address.', 'Address Missing');
     } catch (err: any) {
       showError('Could not auto-detect location. Please enter manually.', 'GPS Error');
     } finally {
@@ -330,26 +368,29 @@ export default function CartScreen() {
       showError('Please select at least one item from your cart to proceed with checkout', 'No Items Selected');
       return;
     }
+    if (!pickup && !selectedAddress) {
+      showError('Enter where the order should go', 'Address Missing');
+      setAddressModalVisible(true);
+      return;
+    }
     setCheckoutModalVisible(true);
   };
 
   // Place Order directly with 4-digit Delivery OTP (no payment gateway)
   const handleConfirmOrderBooking = async () => {
+    if (deliveryFee === null || isProcessingOrder) return;
     try {
       setIsProcessingOrder(true);
       const primaryShop = selectedItems[0]?.product.shop;
       const shopId = primaryShop?.id || 'shop-general';
       const shopName = primaryShop?.name || 'Local Store';
 
-      const finalAddress =
-        selectedAddress ||
-        userData?.address ||
-        (locality ? `${locality}, Haveri, Karnataka` : 'Haveri, Karnataka');
+      const finalAddress = selectedAddress;
 
       const userLoc = {
         address: finalAddress,
-        latitude: mobileCoords?.latitude || null,
-        longitude: mobileCoords?.longitude || null,
+        latitude,
+        longitude,
       };
 
       const payload = {
@@ -365,7 +406,9 @@ export default function CartScreen() {
           itemTotal: (i.product.price || 0) * i.quantity,
         })),
         subtotal: selectedSubtotal,
+        deliveryMode: pickup ? 'PICKUP' : 'DELIVERY',
         deliveryFee,
+        feeByDistance: true,
         totalAmount: grandTotal,
         paymentMethod: 'PAY_ON_DELIVERY',
         paymentStatus: 'PENDING',
@@ -380,8 +423,8 @@ export default function CartScreen() {
           ...res.data.order,
           shopName,
           itemsCount: selectedCount,
-          deliveryAddress: finalAddress,
-          paymentMethod: 'Pay on Delivery (OTP Verified)',
+          deliveryAddress: pickup ? `Pickup at ${shopName}` : finalAddress,
+          paymentMethod: pickup ? 'Cash at the shop' : 'Cash on delivery',
         });
         setSuccessModalVisible(true);
         await refreshCartCount();
@@ -391,7 +434,8 @@ export default function CartScreen() {
       }
     } catch (err: any) {
       console.error('Order booking error:', err);
-      showError(err.response?.data?.error || 'Could not place order. Please try again.', 'Order Error');
+      showError(errorOf(err, 'Could not place order. Please try again.'), 'Order Error');
+      setQuoteRound((round) => round + 1); // the fee or the opening hours may have changed
     } finally {
       setIsProcessingOrder(false);
     }
@@ -498,9 +542,7 @@ export default function CartScreen() {
               <View className="flex-row items-center flex-1 mr-2">
                 <Tag size={15} color="#2563eb" />
                 <Text className="text-xs font-semibold text-blue-800 ml-2">
-                  {deliveryFee === 0 && selectedSubtotal > 0
-                    ? '🎉 Free delivery applied on selected items!'
-                    : `Add ₹${Math.max(0, 201 - selectedSubtotal)} more for FREE delivery`}
+                  {pickup ? 'You pick the order up, so there is no delivery fee.' : fee?.rule || 'The delivery fee depends on the distance.'}
                 </Text>
               </View>
               <CheckCircle2 size={16} color="#2563eb" />
@@ -632,8 +674,27 @@ export default function CartScreen() {
               })}
             </View>
 
+            {/* Delivery or pickup */}
+            <View className="flex-row gap-2 mb-3">
+              {[{ value: false, label: 'Deliver to me' }, { value: true, label: 'I will pick it up' }].map((option) => (
+                <TouchableOpacity
+                  key={option.label} activeOpacity={0.8} accessibilityRole="radio" accessibilityState={{ checked: pickup === option.value }} onPress={() => setPickup(option.value)}
+                  className={`flex-1 min-h-[44px] rounded-xl border items-center justify-center px-2 ${pickup === option.value ? 'border-blue-600 bg-blue-50' : 'border-slate-300 bg-white'}`}
+                >
+                  <Text className={`text-xs font-bold ${pickup === option.value ? 'text-blue-800' : 'text-slate-700'}`}>{option.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            {!!fee?.problem && (!pickup || fee.fee !== null) && (
+              <View className="bg-amber-50 border border-amber-200 rounded-2xl p-3 mb-3">
+                <Text className="text-xs text-slate-800 leading-4">{fee.problem}</Text>
+                <TouchableOpacity onPress={() => setQuoteRound((round) => round + 1)} className="py-2 self-start"><Text className="text-xs font-bold text-blue-700">Check Again</Text></TouchableOpacity>
+              </View>
+            )}
+
             {/* Delivery Address & Location Selection Card */}
-            <View className="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-2xs mb-3">
+            {!pickup && <View className="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-2xs mb-3">
               <View className="flex-row items-center justify-between mb-2">
                 <View className="flex-row items-center">
                   <MapPin size={16} color="#ea580c" />
@@ -654,16 +715,22 @@ export default function CartScreen() {
               </View>
 
               <Text className="text-xs text-slate-700 font-medium leading-4" numberOfLines={2}>
-                {selectedAddress || 'Haveri, Karnataka'}
+                {selectedAddress || 'No address yet'}
               </Text>
 
-              <View className="flex-row items-center mt-2 pt-2 border-t border-slate-100">
-                <Navigation size={12} color="#059669" />
-                <Text className="text-[10px] text-emerald-700 font-bold ml-1">
-                  Active location for UPI store billing & delivery
-                </Text>
-              </View>
-            </View>
+              <TouchableOpacity
+                activeOpacity={0.8} accessibilityRole="checkbox" accessibilityState={{ checked: atAddress }} onPress={() => setAtAddress(!atAddress)}
+                className="flex-row items-center mt-2 pt-2 border-t border-slate-100 min-h-[44px]"
+              >
+                {atAddress ? <CheckSquare size={18} color="#2563eb" /> : <Square size={18} color="#64748b" />}
+                <View className="flex-1 ml-2">
+                  <Text className="text-xs text-slate-800 font-bold">I am at this address now</Text>
+                  <Text className="text-[11px] text-slate-600 leading-4">
+                    {atAddress && !isLiveGPS ? 'Turn on the location of your phone for the exact fee.' : 'Uses the location of your phone for the fee and for the driver.'}
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            </View>}
 
             {/* Bill Details Breakdown (Only for selected items) */}
             <View className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs mb-3">
@@ -680,10 +747,8 @@ export default function CartScreen() {
               </View>
 
               <View className="flex-row justify-between items-center mb-2">
-                <Text className="text-xs text-slate-500">Delivery Fee</Text>
-                <Text className={`text-xs font-bold ${deliveryFee === 0 ? 'text-emerald-600' : 'text-slate-800'}`}>
-                  {deliveryFee === 0 ? 'FREE' : `₹${deliveryFee}`}
-                </Text>
+                <Text className="text-xs text-slate-500">{pickup ? 'Pickup at the shop' : `Delivery Fee${fee?.distanceKm != null ? ` (${fee.distanceKm} km)` : ''}`}</Text>
+                <Text className={`text-xs font-bold ${deliveryFee === 0 ? 'text-emerald-600' : 'text-slate-800'}`}>{feeText}</Text>
               </View>
 
               <View className="flex-row justify-between items-center mb-2.5">
@@ -727,10 +792,10 @@ export default function CartScreen() {
 
           <TouchableOpacity
             activeOpacity={0.85}
-            disabled={selectedItems.length === 0}
+            disabled={!canOrder}
             onPress={handleProceedToCheckout}
             className={`px-5 py-3 rounded-2xl flex-row items-center shadow-md ${
-              selectedItems.length > 0 ? 'bg-primary' : 'bg-slate-300 opacity-60'
+              canOrder ? 'bg-primary' : 'bg-slate-300 opacity-60'
             }`}
           >
             <Text className="text-white font-bold text-sm mr-2">Proceed to Checkout</Text>
@@ -782,7 +847,7 @@ export default function CartScreen() {
                       Auto-Detect Current GPS Location
                     </Text>
                     <Text className="text-[11px] text-emerald-700 mt-0.5" numberOfLines={1}>
-                      {locality ? `Near ${locality}, Haveri` : 'Fetch device GPS coordinates'}
+                      {placeName ? `Near ${placeName}` : 'Uses the location of your phone'}
                     </Text>
                   </View>
                 </View>
@@ -888,7 +953,7 @@ export default function CartScreen() {
               <View className="flex-row items-center">
                 <ShieldCheck size={22} color="#16a34a" />
                 <Text className="text-base font-extrabold text-slate-900 ml-2">
-                  Order Review & Payment
+                  Order Review
                 </Text>
               </View>
               <TouchableOpacity onPress={() => setCheckoutModalVisible(false)} className="p-1">
@@ -899,7 +964,7 @@ export default function CartScreen() {
             {/* Bill Summary in Sheet */}
             <View className="bg-slate-50 border border-slate-200/90 rounded-2xl p-3.5 my-3">
               <View className="flex-row items-center justify-between mb-1.5">
-                <Text className="text-xs text-slate-600 font-medium">Paying To Store:</Text>
+                <Text className="text-xs text-slate-600 font-medium">Shop:</Text>
                 <Text className="text-xs font-bold text-slate-900">
                   {selectedItems[0]?.product.shop?.name || 'Local Storefront'}
                 </Text>
@@ -921,6 +986,7 @@ export default function CartScreen() {
             {/* Delivery Destination in Sheet */}
             <TouchableOpacity
               activeOpacity={0.8}
+              disabled={pickup}
               onPress={() => {
                 setCheckoutModalVisible(false);
                 setAddressModalVisible(true);
@@ -930,19 +996,19 @@ export default function CartScreen() {
               <View className="flex-row items-center flex-1 mr-2">
                 <MapPin size={16} color="#ea580c" />
                 <View className="ml-2 flex-1">
-                  <Text className="text-[10px] font-bold text-slate-500 uppercase">Deliver To:</Text>
+                  <Text className="text-[10px] font-bold text-slate-500 uppercase">{pickup ? 'Pick up at:' : 'Deliver To:'}</Text>
                   <Text className="text-xs text-slate-800 font-bold" numberOfLines={1}>
-                    {selectedAddress || 'Haveri, Karnataka'}
+                    {pickup ? selectedItems[0]?.product.shop?.name || 'the shop' : selectedAddress}
                   </Text>
                 </View>
               </View>
-              <Text className="text-[10px] font-bold text-orange-600">Change</Text>
+              {!pickup && <Text className="text-[10px] font-bold text-orange-600">Change</Text>}
             </TouchableOpacity>
 
             {/* Cashfree Payment Gateway Button */}
             <TouchableOpacity
               activeOpacity={0.85}
-              disabled={isProcessingOrder}
+              disabled={isProcessingOrder || !canOrder}
               onPress={handleConfirmOrderBooking}
               className="w-full bg-[#2563eb] py-3.5 rounded-2xl flex-row items-center justify-center shadow-lg shadow-blue-600/30 mb-2"
             >
@@ -952,7 +1018,7 @@ export default function CartScreen() {
                 <>
                   <ShieldCheck size={18} color="#ffffff" />
                   <Text className="text-white font-black text-sm ml-2">
-                    Confirm Order • ₹{grandTotal} (OTP Verified)
+                    Confirm Order • ₹{grandTotal}
                   </Text>
                 </>
               )}
@@ -961,7 +1027,7 @@ export default function CartScreen() {
             <View className="flex-row items-center justify-center pt-2">
               <ShieldCheck size={14} color="#64748b" />
               <Text className="text-[11px] text-slate-500 font-medium ml-1">
-                Pay on Delivery • Share 4-digit OTP with merchant on delivery
+                {pickup ? 'Pay in cash at the shop and tell it your 4-digit code' : 'Pay in cash and give your 4-digit code when you have your items'}
               </Text>
             </View>
           </View>
@@ -986,13 +1052,13 @@ export default function CartScreen() {
             </Text>
 
             <Text className="text-xs text-slate-500 text-center mb-4 leading-relaxed">
-              Your order has been sent to the store! Share the 4-digit OTP below with the merchant upon delivery.
+              Your order went to the shop. Give this code to whoever hands you the order, after you have checked your items.
             </Text>
 
             {placedOrderDetails?.otp && (
               <View className="w-full bg-blue-50 border border-blue-200 rounded-2xl p-3 mb-4 items-center">
                 <Text className="text-[10px] font-bold text-blue-600 uppercase tracking-wider mb-1">
-                  Your 4-Digit Delivery OTP
+                  Your 4-Digit Code
                 </Text>
                 <Text className="text-3xl font-black text-blue-700 tracking-[8px]">
                   {placedOrderDetails.otp}
@@ -1011,7 +1077,7 @@ export default function CartScreen() {
                   <Text className="text-[11px] font-bold text-slate-800">{placedOrderDetails.shopName}</Text>
                 </View>
                 <View className="flex-row justify-between items-center mb-1.5">
-                  <Text className="text-[11px] text-slate-500">Amount Paid:</Text>
+                  <Text className="text-[11px] text-slate-500">To Pay:</Text>
                   <Text className="text-[11px] font-extrabold text-emerald-700">₹{placedOrderDetails.totalAmount}</Text>
                 </View>
                 <View className="flex-row justify-between items-center mb-1.5">
@@ -1023,7 +1089,7 @@ export default function CartScreen() {
                 <View className="flex-row justify-between items-center">
                   <Text className="text-[11px] text-slate-500">Payment Mode:</Text>
                   <Text className="text-[11px] font-bold text-emerald-700">
-                    {placedOrderDetails.paymentMethod || 'Cashfree Gateway'} (Verified)
+                    {placedOrderDetails.paymentMethod}
                   </Text>
                 </View>
               </View>

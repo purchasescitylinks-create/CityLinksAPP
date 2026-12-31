@@ -1121,11 +1121,14 @@ export async function seedAll() {
 }
 
 // Execute directly
-seedAll()
-  .catch((e) => {
-    console.error('[Seed Error]:', e);
-    process.exit(1);
-  })
-  .then(async () => {
-    await prisma.$disconnect();
-  });
+// Only for npm run seed. The server imports this file, in every one of its processes.
+if (require.main === module) {
+  seedAll()
+    .catch((e) => {
+      console.error('[Seed Error]:', e);
+      process.exit(1);
+    })
+    .then(async () => {
+      await prisma.$disconnect();
+    });
+}

@@ -5,8 +5,9 @@ import { authenticateToken, AuthenticatedRequest } from '../middleware/auth';
 import { allowAttempt, clearAttempts, TOO_MANY } from '../middleware/limit';
 import { refreshDriverRating, refreshShopRating, reviewOf } from '../services/ratings';
 import { mayChange, myShop } from '../services/ownership';
+import { forSale, moveOrder, ShortStock } from '../services/stock';
 import { prisma } from '../lib/prisma';
-import { assignDriversSoon, newCode, newPickupCode, orderNotice } from '../services/deliveries';
+import { ACCEPT_MINUTES, assignDriversSoon, NEW_ORDER, newCode, newPickupCode, orderNotice } from '../services/deliveries';
 
 const router = express.Router();
 
@@ -19,12 +20,6 @@ async function orderForShop(id: string, req: AuthenticatedRequest) {
   const shop = await prisma.shop.findUnique({ where: { id: order.shopId }, select: { ownerId: true } });
   return { order, allowed: mayChange(req.user!, { ownerId: shop?.ownerId ?? null }) };
 }
-
-type Step = Partial<Pick<Order, 'orderStatus' | 'paymentStatus' | 'pickupOtp' | 'driverId' | 'driverName' | 'driverPhone'>>;
-
-/** Changes an order only while it is still in the state the caller saw. Two taps at once cannot both succeed. */
-const moveOrder = async (id: string, from: string[], data: Step, driverId?: string | null) =>
-  (await prisma.order.updateMany({ where: { id, orderStatus: { in: from }, ...(driverId === undefined ? {} : { driverId }) }, data })).count > 0;
 
 const MOVED_ON = 'This order has moved on. Refresh to see where it stands.';
 
@@ -79,6 +74,11 @@ router.post('/', authenticateToken, async (req: AuthenticatedRequest, res) => {
     const products = await prisma.product.findMany({ where: { id: { in: [...wanted.keys()] }, isActive: true } });
     if (products.length !== wanted.size) {
       return res.status(409).json({ error: 'A product in your cart is not sold any more. Please remove it' });
+    }
+    const short = products.find((p) => forSale(p).stock < wanted.get(p.id)!);
+    if (short) {
+      const left = forSale(short).stock;
+      return res.status(409).json({ error: left ? `Only ${left} left of ${short.name}` : `${short.name} is out of stock` });
     }
     const items = products.map((p) => {
       const quantity = wanted.get(p.id)!;
@@ -155,8 +155,8 @@ router.post('/', authenticateToken, async (req: AuthenticatedRequest, res) => {
       `Your order #${orderId} went to ${shopName} (₹${totalAmount}, ${deliveryMode === 'PICKUP' ? 'pay at the shop' : 'pay on delivery'}). We tell you when the shop confirms it.`
     );
     await orderNotice(
-      shop.ownerId, orderId, '🔔 New order: accept and pack',
-      `Order #${orderId} for ₹${totalAmount} at ${shopName}${deliveryMode === 'PICKUP' ? '. The customer collects it' : ''}. Accept it and start packing.`, '/received-orders'
+      shop.ownerId, orderId, NEW_ORDER,
+      `Order #${orderId} for ₹${totalAmount} at ${shopName}${deliveryMode === 'PICKUP' ? '. The customer collects it' : ''}. Accept it within ${ACCEPT_MINUTES} minutes and start packing.`, '/received-orders'
     );
 
     return res.status(201).json({
@@ -228,6 +228,7 @@ const step = (name: string, run: (id: string, req: AuthenticatedRequest, res: ex
     try {
       await run(String(req.params.id), req, res);
     } catch (error: any) {
+      if (error instanceof ShortStock) return void res.status(409).json({ error: error.message });
       console.error(`Order step "${name}" failed:`, error);
       res.status(500).json({ error: 'This did not work. Please try again.' });
     }
@@ -303,12 +304,12 @@ router.post('/:id/verify-pickup', authenticateToken, step('verify-pickup', async
   const order = driver ? await prisma.order.findFirst({ where: { id, driverId: driver.id }, omit: { pickupOtp: false } }) : null;
   if (!driver || !order) return res.status(404).json({ error: 'Order not found' });
   if (order.orderStatus !== 'READY') return res.status(409).json({ error: MOVED_ON });
-  if (!allowAttempt(`pickup:${id}`, 8, 60)) return res.status(429).json({ error: TOO_MANY });
+  if (!(await allowAttempt(`pickup:${id}`, 8, 60))) return res.status(429).json({ error: TOO_MANY });
   if (!order.pickupOtp || order.pickupOtp !== String(req.body?.otp ?? '').trim()) {
     return res.status(400).json({ error: 'Wrong OTP. Ask the shop for the 4-digit pickup OTP of this order.' });
   }
   if (!(await moveOrder(id, ['READY'], { orderStatus: 'DISPATCHED' }, driver.id))) return res.status(409).json({ error: MOVED_ON });
-  clearAttempts(`pickup:${id}`);
+  await clearAttempts(`pickup:${id}`);
   await orderNotice(
     order.userId, id, '🛵 Order picked up',
     `${driver.name} (${driver.phone}) picked up your order #${id} from ${order.shopName || 'the shop'} and is on the way. Give them your delivery code when you have your items.`
@@ -366,14 +367,14 @@ router.post('/:id/verify-otp', authenticateToken, step('verify-otp', async (id, 
   }
   if (byDriver && order.orderStatus !== 'DISPATCHED') return res.status(409).json({ error: 'Pick up the order with the OTP of the shop first.' });
   // Without a limit all 9,000 codes can be tried in a minute.
-  if (!allowAttempt(`order:${id}`, 8, 60)) return res.status(429).json({ error: TOO_MANY });
+  if (!(await allowAttempt(`order:${id}`, 8, 60))) return res.status(429).json({ error: TOO_MANY });
   if (!order.otp || order.otp.trim() !== otp) {
     return res.status(400).json({ error: 'Invalid OTP. Please ask the customer for the correct 4-digit OTP.' });
   }
 
   const from = byDriver ? ['DISPATCHED'] : ['PLACED', 'CONFIRMED', 'READY', 'DISPATCHED'];
   if (!(await moveOrder(id, from, { orderStatus: 'DELIVERED', paymentStatus: 'PAID' }, order.driverId))) return res.status(409).json({ error: MOVED_ON });
-  clearAttempts(`order:${id}`);
+  await clearAttempts(`order:${id}`);
 
   const pickup = order.deliveryMode === 'PICKUP';
   await orderNotice(

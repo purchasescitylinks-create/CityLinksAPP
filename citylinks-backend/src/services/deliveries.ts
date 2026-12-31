@@ -96,5 +96,31 @@ export async function assignDrivers() {
   }
 }
 
+/** How long a shop has to accept an order. The website shows the same time (ACCEPT_MINUTES in its back-end/src/services/shape.ts). */
+export const ACCEPT_MINUTES = 5;
+export const NEW_ORDER = '🔔 New order: accept and pack';
+
+/** Cancels the orders that their shop did not accept in time, takes the notification away from the shop and tells the customer. */
+export async function cancelUnaccepted() {
+  const ago = (minutes: number) => new Date(Date.now() - minutes * 60 * 1000);
+  // shortcut: orders older than a day stay as they are, so that the first run does not cancel old orders the shop handed over without the app.
+  const late = await prisma.order.findMany({
+    where: { orderStatus: 'PLACED', createdAt: { lte: ago(ACCEPT_MINUTES), gte: ago(24 * 60) } }, select: { id: true, userId: true, shopId: true, shopName: true },
+  });
+  for (const order of late) {
+    // The shop may accept at this very moment, or another server may have cancelled it: only one of them can win.
+    const { count } = await prisma.order.updateMany({ where: { id: order.id, orderStatus: 'PLACED' }, data: { orderStatus: 'CANCELLED' } });
+    if (!count) continue;
+    const shop = await prisma.shop.findUnique({ where: { id: order.shopId }, select: { ownerId: true } });
+    if (shop?.ownerId) {
+      await prisma.notification.deleteMany({ where: { userId: shop.ownerId, type: 'order', title: NEW_ORDER, message: { startsWith: `Order #${order.id} ` } } });
+    }
+    await orderNotice(
+      order.userId, order.id, '❌ Order cancelled',
+      `${order.shopName || 'The shop'} did not accept your order #${order.id} within ${ACCEPT_MINUTES} minutes, so it is cancelled. You pay nothing.`
+    );
+  }
+}
+
 /** For callers whose own work is already done: a failure here is tried again by the timer. */
 export const assignDriversSoon = () => assignDrivers().catch((err) => console.error('[Deliveries] Could not assign drivers:', err));

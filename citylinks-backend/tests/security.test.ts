@@ -9,7 +9,7 @@ const host = new URL(process.env.DATABASE_URL || 'postgresql://none').hostname;
 if (!['127.0.0.1', 'localhost'].includes(host)) throw new Error('DATABASE_URL must be a local test database');
 // Set even when empty: a .env next to this must not send mails or touch real photos.
 Object.assign(process.env, {
-  JWT_SECRET: secret, PORT: String(port), MY_EMAIL: '', MY_PASSWORD: '', CLOUDFLARE_ACCOUNT_ID: '', CLOUDFLARE_API_TOKEN: '',
+  JWT_SECRET: secret, PORT: String(port), WORKERS: process.env.WORKERS || '1', MY_EMAIL: '', MY_PASSWORD: '', CLOUDFLARE_ACCOUNT_ID: '', CLOUDFLARE_API_TOKEN: '',
   GOOGLE_CLIENT_ID: 'test-client', GOOGLE_CLIENT_SECRET: '', APP_RETURN_URLS: 'https://shop.example.test', FIREBASE_SERVICE_ACCOUNT_KEY: '',
 });
 
@@ -87,7 +87,7 @@ before(async () => {
   driver = await partner('Driver', 'TRANSPORT');
   driver2 = await partner('Seconddriver', 'TRANSPORT');
   shopId = (await want(200, shop.token, 'GET', '/shops/my-shop')).shop.id;
-  productId = (await want(201, shop.token, 'POST', '/shops/my-shop/products', { name: 'Rice', price: 60, stock: 10 })).product.id;
+  productId = (await want(201, shop.token, 'POST', '/shops/my-shop/products', { name: 'Rice', price: 60, stock: 1000 })).product.id;
 });
 
 test('nobody can give themselves a role', async () => {
@@ -279,6 +279,8 @@ test('a packed order goes to a delivery partner, who gets the address only with 
   // Only the shop, only in this order
   const order = await place();
   assert.match((await lastNotice(shop)).title, /accept and pack/);
+  const targetOf = async (who: Person) => (await want(200, who.token, 'GET', '/notifications')).notifications[0].target;
+  assert.deepEqual([await targetOf(shop), await targetOf(customer)], ['/received-orders', '/orders']);
   for (const move of ['accept', 'ready', 'dispatch']) {
     await want(403, rival.token, 'PATCH', `/orders/${order.id}/${move}`);
     await want(403, customer.token, 'PATCH', `/orders/${order.id}/${move}`);
@@ -453,6 +455,29 @@ test('a ride belongs to its passenger and its driver', async () => {
   await want(200, customer.token, 'POST', `/transport/bookings/${next.id}/cancel`);
 });
 
+test('the unread number matches the list', async () => {
+  const who = await person('Bell');
+  const add = (type: string, more: object = {}) => prisma.notification.create({ data: { title: 'Bell', message: 'x', type, userId: who.id, ...more } });
+  const numbers = async () => {
+    const list = (await want(200, who.token, 'GET', '/notifications')).notifications.filter((x: any) => !x.isRead);
+    const [all, web] = [await want(200, who.token, 'GET', '/notifications/unread-count'), await want(200, who.token, 'GET', '/notifications/unread-count?without=app_update')];
+    assert.deepEqual([all.unreadCount, web.unreadCount], [list.length, list.filter((x: any) => x.type !== 'app_update').length]);
+    return web.unreadCount;
+  };
+  const start = await numbers();
+  await add('order', { expiresAt: new Date(Date.now() - 1000) });
+  // Asked before the list, which deletes what has expired
+  assert.equal((await want(200, who.token, 'GET', '/notifications/unread-count?without=app_update')).unreadCount, start);
+  const mine = await add('order');
+  const [release, forAll, forShops] = [await add('app_update', { userId: null }), await add('dept:ALL', { userId: null }), await add('dept:MERCHANT', { userId: null })];
+  assert.equal(await numbers(), start + 2);
+  await want(200, who.token, 'PATCH', `/notifications/${mine.id}/read`);
+  assert.equal(await numbers(), start + 1);
+  await want(200, who.token, 'DELETE', `/notifications/${forAll.id}`);
+  assert.equal(await numbers(), start);
+  await prisma.notification.deleteMany({ where: { id: { in: [release.id, forAll.id, forShops.id] } } });
+});
+
 test('notifications and photos', async () => {
   const theirs = await prisma.notification.findFirstOrThrow({ where: { userId: customer.id } });
   await want(404, stranger.token, 'PATCH', `/notifications/${theirs.id}/read`);
@@ -485,6 +510,78 @@ test('records from before the owner column get their owner, others get none', as
   const owner = async (id: string) => (await prisma.shop.findUniqueOrThrow({ where: { id }, select: { ownerId: true } })).ownerId;
   assert.deepEqual([await owner(shopId), await owner(loose.id)], [shop.id, null]);
   assert.equal((await prisma.deal.findUniqueOrThrow({ where: { id: offer.id }, select: { ownerId: true } })).ownerId, shop.id);
+});
+
+test('an accepted order holds the stock, and it goes down when the parcel leaves the shop', async () => {
+  const tea = (await want(201, shop.token, 'POST', '/shops/my-shop/products', { name: `Tea ${run}`, price: 10, stock: 5 })).product.id;
+  const order = async (quantity: number, more = {}) =>
+    (await want(201, customer.token, 'POST', '/orders', { shopId, items: [{ productId: tea, quantity }], userLocation: { address: 'A' }, ...more })).order;
+  const act = (status: number, id: string, move: string) => want(status, shop.token, 'PATCH', `/orders/${id}/${move}`);
+  const stock = async () => {
+    const own = (await want(200, shop.token, 'GET', '/shops/my-shop')).shop.products.find((p: any) => p.id === tea);
+    const seen = await want(200, null, 'GET', `/shops/products/${tea}`);
+    assert.ok(!('heldStock' in seen));
+    return [own.stock, own.heldStock, seen.stock];
+  };
+
+  const [first, second, third] = [await order(3), await order(3), await order(2, { deliveryMode: 'PICKUP' })];
+  assert.deepEqual(await stock(), [5, 0, 5]); // only placed
+  // Two orders for more than there is, accepted at once: one gets it
+  const both = await Promise.all([first, second].map((o) => call(shop.token, 'PATCH', `/orders/${o.id}/accept`)));
+  assert.deepEqual(both.map((r) => r.status).sort(), [200, 409]);
+  const [won, lost] = both[0].status === 200 ? [first, second] : [second, first];
+  assert.match(both.find((r) => r.status === 409)!.data.error, /only 2 are free/);
+  assert.equal((await prisma.order.findUniqueOrThrow({ where: { id: lost.id } })).orderStatus, 'PLACED');
+  assert.deepEqual(await stock(), [5, 3, 2]);
+  await want(409, customer.token, 'POST', '/orders', { shopId, items: [{ productId: tea, quantity: 3 }] });
+
+  // Leaves with the delivery partner: that is what lowers the stock, and the delivery does not lower it again
+  await prisma.transportProvider.updateMany({ data: { isAvailable: false } });
+  await want(200, driver.token, 'POST', '/transport/driver/toggle-online', { isAvailable: true });
+  await act(200, won.id, 'ready');
+  assert.deepEqual(await stock(), [5, 3, 2]);
+  const { pickupOtp, driverId } = await prisma.order.findUniqueOrThrow({ where: { id: won.id }, omit: { pickupOtp: false } });
+  assert.ok(driverId);
+  await want(200, driver.token, 'POST', `/orders/${won.id}/verify-pickup`, { otp: pickupOtp });
+  assert.deepEqual(await stock(), [2, 0, 2]);
+  await want(200, driver.token, 'POST', `/orders/${won.id}/verify-otp`, { otp: won.otp });
+  assert.deepEqual(await stock(), [2, 0, 2]);
+
+  // Leaves with the customer
+  await act(200, third.id, 'accept');
+  assert.deepEqual(await stock(), [2, 2, 0]);
+  await act(200, third.id, 'ready');
+  await want(200, shop.token, 'POST', `/orders/${third.id}/verify-otp`, { otp: third.otp });
+  assert.deepEqual(await stock(), [0, 0, 0]);
+
+  // Sent out by the shop without accepting it first, as the phone app does
+  await want(200, shop.token, 'PUT', `/shops/my-shop/products/${tea}`, { stock: 4 });
+  await act(200, lost.id, 'dispatch');
+  assert.deepEqual(await stock(), [1, 0, 1]);
+});
+
+test('an order the shop does not accept within 5 minutes is cancelled', async () => {
+  const { cancelUnaccepted } = await import('../src/services/deliveries');
+  const place = async (minutesAgo: number) => {
+    const { id } = (await want(201, customer.token, 'POST', '/orders', { shopId, items: [{ productId, quantity: 1 }], userLocation: { address: 'A' } })).order;
+    await prisma.order.update({ where: { id }, data: { createdAt: new Date(Date.now() - minutesAgo * 60_000) } });
+    return id as string;
+  };
+  const stateOf = async (id: string) => (await prisma.order.findUniqueOrThrow({ where: { id } })).orderStatus;
+  const notices = (who: Person, id: string, title: string) => prisma.notification.count({ where: { userId: who.id, message: { contains: id }, title: { contains: title } } });
+
+  const [late, inTime, accepted, ancient] = [await place(4), await place(4), await place(4), await place(25 * 60)];
+  await want(200, shop.token, 'PATCH', `/orders/${accepted}/accept`);
+  const older = { createdAt: new Date(Date.now() - 6 * 60_000) };
+  await prisma.order.updateMany({ where: { id: { in: [late, accepted] } }, data: older });
+  assert.equal(await notices(shop, late, 'New order'), 1);
+  await Promise.all([cancelUnaccepted(), cancelUnaccepted()]);
+
+  assert.deepEqual([await stateOf(late), await stateOf(inTime), await stateOf(accepted), await stateOf(ancient)], ['CANCELLED', 'PLACED', 'CONFIRMED', 'PLACED']);
+  assert.deepEqual([await notices(shop, late, 'New order'), await notices(shop, inTime, 'New order')], [0, 1]);
+  assert.deepEqual([await notices(customer, late, 'Order cancelled'), await notices(customer, inTime, 'Order cancelled')], [1, 0]);
+  await want(409, shop.token, 'PATCH', `/orders/${late}/accept`);
+  await want(409, shop.token, 'PATCH', `/orders/${late}/dispatch`);
 });
 
 test('approving never takes a shop from its owner', async () => {

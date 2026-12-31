@@ -2,6 +2,7 @@ import express from 'express';
 import { authenticateToken, optionalAuthToken, AuthenticatedRequest } from '../middleware/auth';
 import { prisma } from '../lib/prisma';
 import { getShopPhoneDisplayEnabled } from './admin';
+import { forSale } from '../services/stock';
 
 const router = express.Router();
 
@@ -124,7 +125,7 @@ router.get('/', optionalAuthToken, async (req: AuthenticatedRequest, res) => {
           description: item.product.description,
           price: item.product.price,
           unit: item.product.unit,
-          stock: item.product.stock,
+          stock: forSale(item.product).stock,
           imageUrl: item.product.imageUrl,
           shop: showPhone ? item.product.shop : { ...item.product.shop, phone: null },
         },

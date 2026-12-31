@@ -21,7 +21,7 @@ export const prisma = new PrismaClient({
     service: { ownerId: true },
     digitalServiceProvider: { ownerId: true },
     deal: { ownerId: true },
-    order: { otp: true, pickupOtp: true, declinedBy: true },
+    order: { otp: true, pickupOtp: true, declinedBy: true, stockHeld: true },
   },
 });
 export default prisma;

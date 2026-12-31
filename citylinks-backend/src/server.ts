@@ -1,3 +1,5 @@
+import cluster from 'node:cluster';
+import { availableParallelism } from 'node:os';
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
@@ -25,7 +27,10 @@ import uploadRoutes from './routes/upload';
 import { seedAll } from '../prisma/seed';
 import { deduplicateDatabase } from './services/deduplicationService';
 import { prepareDatabase } from './services/ownership';
-import { assignDriversSoon } from './services/deliveries';
+import { assignDriversSoon, cancelUnaccepted } from './services/deliveries';
+import { listenForNews } from './lib/shared';
+import { invalidateCache } from './middleware/cache';
+import { forgetOldAttempts } from './middleware/limit';
 
 app.use(cors());
 app.use(express.json({ limit: '15mb' }));
@@ -74,77 +79,123 @@ app.get('/api/app-release/latest', async (req, res) => {
   }
 });
 
-// Background job: Delete unverified users older than 1 hour and notifications older than 24 hours
-// Runs every hour
-setInterval(async () => {
-  try {
-    const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
-    const result = await prisma.user.deleteMany({
-      where: {
-        isVerified: false,
-        createdAt: {
-          lt: oneHourAgo,
+/** With several processes, only the first one runs these. */
+function startJobs() {
+  // Background job: Delete unverified users older than 1 hour and notifications older than 24 hours
+  // Runs every hour
+  setInterval(async () => {
+    try {
+      await forgetOldAttempts();
+      const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
+      const result = await prisma.user.deleteMany({
+        where: {
+          isVerified: false,
+          createdAt: {
+            lt: oneHourAgo,
+          },
         },
-      },
-    });
-    if (result.count > 0) {
-      console.log(`[Cleanup] Deleted ${result.count} unverified users older than 1 hour.`);
+      });
+      if (result.count > 0) {
+        console.log(`[Cleanup] Deleted ${result.count} unverified users older than 1 hour.`);
+      }
+
+      const now = new Date();
+      const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+      const notifResult = await prisma.notification.deleteMany({
+        where: {
+          OR: [
+            { expiresAt: { lte: now } },
+            { expiresAt: null, createdAt: { lt: twentyFourHoursAgo } },
+          ],
+        },
+      });
+      if (notifResult.count > 0) {
+        console.log(`[Cleanup] Purged ${notifResult.count} expired notifications.`);
+      }
+    } catch (error) {
+      console.error("[Cleanup Error]:", error);
     }
+  }, 60 * 60 * 1000);
 
-    const now = new Date();
-    const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
-    const notifResult = await prisma.notification.deleteMany({
-      where: {
-        OR: [
-          { expiresAt: { lte: now } },
-          { expiresAt: null, createdAt: { lt: twentyFourHoursAgo } },
-        ],
-      },
-    });
-    if (notifResult.count > 0) {
-      console.log(`[Cleanup] Purged ${notifResult.count} expired notifications.`);
+  // Background job: Purge ride messages older than 2 hours every 5 minutes (guarantees DB deletion)
+  setInterval(async () => {
+    try {
+      const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
+      const now = new Date();
+      const msgResult = await prisma.rideMessage.deleteMany({
+        where: {
+          OR: [
+            { expiresAt: { lte: now } },
+            { createdAt: { lt: twoHoursAgo } },
+          ],
+        },
+      });
+      if (msgResult.count > 0) {
+        console.log(`[Cleanup] Permanently deleted ${msgResult.count} expired ride messages (> 2hrs) from database.`);
+      }
+    } catch (err) {
+      console.error("[RideMessage Cleanup Error]:", err);
     }
-  } catch (error) {
-    console.error("[Cleanup Error]:", error);
-  }
-}, 60 * 60 * 1000);
+  }, 5 * 60 * 1000);
 
-// Background job: Purge ride messages older than 2 hours every 5 minutes (guarantees DB deletion)
-setInterval(async () => {
-  try {
-    const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
-    const now = new Date();
-    const msgResult = await prisma.rideMessage.deleteMany({
-      where: {
-        OR: [
-          { expiresAt: { lte: now } },
-          { createdAt: { lt: twoHoursAgo } },
-        ],
-      },
-    });
-    if (msgResult.count > 0) {
-      console.log(`[Cleanup] Permanently deleted ${msgResult.count} expired ride messages (> 2hrs) from database.`);
+  // Background job: orders that found no free delivery partner try again
+  setInterval(assignDriversSoon, 30 * 1000);
+
+  // Background job: orders that the shop did not accept in time
+  setInterval(() => cancelUnaccepted().catch((err) => console.error('[Orders] Could not cancel late orders:', err)), 30 * 1000);
+}
+
+async function serve() {
+  await listenForNews();
+  app.listen(PORT, (err) => {
+    if (err) {
+      console.error(`[Startup] Could not listen on port ${PORT}:`, err);
+      process.exit(1);
     }
-  } catch (err) {
-    console.error("[RideMessage Cleanup Error]:", err);
-  }
-}, 5 * 60 * 1000);
-
-// Background job: orders that found no free delivery partner try again
-setInterval(assignDriversSoon, 30 * 1000);
-
-// The owner checks need their columns before the first request.
-prepareDatabase()
-  .then(() => {
-    app.listen(PORT, () => {
-      console.log(`Server running on port ${PORT}`);
-    });
-    // Ensure database is completely seeded and deduplicated on startup
-    return seedAll()
-      .then(() => deduplicateDatabase())
-      .catch((err) => console.error('[Server Seed/Deduplication Error]:', err));
-  })
-  .catch((err) => {
-    console.error('[Startup] Could not prepare the database:', err);
-    process.exit(1);
+    console.log(`Server running on port ${PORT} (process ${process.pid})`);
   });
+}
+
+/** The first process answers no requests itself. It hands new connections to the others in turn and replaces one that stops. */
+function startWorkers(count: number) {
+  let answering = false;
+  cluster.schedulingPolicy = cluster.SCHED_RR; // not the default on Windows
+  cluster.setupPrimary({ exec: __filename });
+  const fork = () => cluster.fork({ CITYLINKS_WORKER: '1' });
+  cluster.on('listening', () => { answering = true; });
+  cluster.on('exit', (worker, code, signal) => {
+    console.error(`[Cluster] Process ${worker.process.pid} stopped (${signal || code})`);
+    if (!answering) process.exit(1); // it cannot even start, so PM2 has to know
+    setTimeout(fork, 1000);
+  });
+  for (let i = 0; i < count; i++) fork();
+}
+
+// Each process uses one CPU core and up to 11 database connections. The database needs cores too, so not more than 4 unless WORKERS says so.
+const WORKERS = Number(process.env.WORKERS) || Math.min(4, availableParallelism());
+
+if (process.env.CITYLINKS_WORKER) {
+  serve();
+} else {
+  // The owner checks need their columns before the first request.
+  prepareDatabase()
+    .then(async () => {
+      startJobs();
+      // PM2's own cluster mode already starts several.
+      if (WORKERS > 1 && cluster.isPrimary) {
+        startWorkers(WORKERS);
+        await listenForNews();
+      } else {
+        await serve();
+      }
+      // Ensure database is completely seeded and deduplicated on startup
+      return seedAll()
+        .then(() => deduplicateDatabase())
+        .then(() => invalidateCache())
+        .catch((err) => console.error('[Server Seed/Deduplication Error]:', err));
+    })
+    .catch((err) => {
+      console.error('[Startup] Could not prepare the database:', err);
+      process.exit(1);
+    });
+}

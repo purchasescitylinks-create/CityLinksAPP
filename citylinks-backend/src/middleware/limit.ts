@@ -1,23 +1,22 @@
-// shortcut: counted in this process. With several PM2 instances each one counts for itself.
-const attempts = new Map<string, { count: number; resetAt: number }>();
+import { prisma } from '../lib/prisma';
+
+// Counted in the database, so that all processes count together. The table is made in services/ownership.ts.
 
 /** Counts one attempt and says whether it is still allowed. Counting first also stops guesses sent in parallel. */
-export function allowAttempt(key: string, max: number, minutes: number): boolean {
-  const now = Date.now();
-  if (attempts.size > 10000) {
-    for (const [k, v] of attempts) if (v.resetAt <= now) attempts.delete(k);
-  }
-  const current = attempts.get(key);
-  if (!current || current.resetAt <= now) {
-    attempts.set(key, { count: 1, resetAt: now + minutes * 60_000 });
-    return true;
-  }
-  current.count++;
-  return current.count <= max;
+export async function allowAttempt(key: string, max: number, minutes: number): Promise<boolean> {
+  const [{ count }] = await prisma.$queryRaw<{ count: number }[]>`
+    INSERT INTO "Attempt" AS a ("key", "count", "resetAt") VALUES (${key}, 1, NOW() + ${minutes}::int * INTERVAL '1 minute')
+    ON CONFLICT ("key") DO UPDATE SET
+      "count" = CASE WHEN a."resetAt" <= NOW() THEN 1 ELSE a."count" + 1 END,
+      "resetAt" = CASE WHEN a."resetAt" <= NOW() THEN EXCLUDED."resetAt" ELSE a."resetAt" END
+    RETURNING "count"`;
+  return count <= max;
 }
 
-export function clearAttempts(key: string) {
-  attempts.delete(key);
-}
+/** Never fails: the caller's own work is already done. */
+export const clearAttempts = (key: string) =>
+  prisma.$executeRaw`DELETE FROM "Attempt" WHERE "key" = ${key}`.catch((err) => console.error('[Limit] Could not clear attempts:', err));
+
+export const forgetOldAttempts = () => prisma.$executeRaw`DELETE FROM "Attempt" WHERE "resetAt" <= NOW()`;
 
 export const TOO_MANY = 'Too many attempts. Please try again later.';

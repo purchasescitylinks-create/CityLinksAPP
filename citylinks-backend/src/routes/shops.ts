@@ -5,6 +5,7 @@ import { getShopPhoneDisplayEnabled } from './admin';
 import { deleteMultipleCloudflareImages, handleImageReplacement } from '../utils/cloudflareImages';
 import { authenticateToken, requireAdmin, AuthenticatedRequest } from '../middleware/auth';
 import { mayChange, myShop, nameIsTaken } from '../services/ownership';
+import { forSale } from '../services/stock';
 
 const router = express.Router();
 
@@ -406,7 +407,7 @@ router.get('/products/:productId', async (req, res) => {
     }
 
     const shop = getShopPhoneDisplayEnabled() ? product.shop : { ...product.shop, phone: null };
-    res.json({ ...product, shop });
+    res.json({ ...forSale(product), shop });
   } catch (err: any) {
     res.status(500).json({ error: err.message || 'Failed to fetch product details' });
   }
@@ -445,7 +446,7 @@ router.get('/:id', async (req, res) => {
 
     res.json({
       ...shop,
-      products: uniqueProducts,
+      products: uniqueProducts.map(forSale),
       phone: isPhoneDisplayAllowed ? shop.phone : null,
       showPhone: isPhoneDisplayAllowed,
     });
@@ -479,7 +480,7 @@ router.get('/:id/products', cacheResponse(60), async (req, res) => {
       orderBy: { price: 'asc' },
     });
 
-    res.json(products);
+    res.json(products.map(forSale));
   } catch (err: any) {
     res.status(500).json({ error: err.message || 'Failed to fetch products' });
   }

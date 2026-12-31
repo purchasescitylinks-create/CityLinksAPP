@@ -7,7 +7,7 @@
     "start": "node dist/src/server.js",
     "dev": "nodemon src/server.ts",
     "build": "prisma generate && tsc",
-    "test": "node --test --test-force-exit --require ts-node/register tests/security.test.ts",
+    "test": "node --test --test-force-exit --test-concurrency=1 --require ts-node/register tests/security.test.ts tests/workers.test.ts",
     "seed": "ts-node prisma/seed.ts",
     "db:export": "ts-node scripts/exportData.ts",
     "db:import": "ts-node scripts/importData.ts",

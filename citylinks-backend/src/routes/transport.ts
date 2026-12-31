@@ -613,7 +613,7 @@ router.post('/book', authenticateToken, async (req: AuthenticatedRequest, res) =
       userPhone,
     } = req.body;
     // Every request rings a driver's phone.
-    if (!allowAttempt(`book:${user.id}`, 30, 60)) return res.status(429).json({ error: TOO_MANY });
+    if (!(await allowAttempt(`book:${user.id}`, 30, 60))) return res.status(429).json({ error: TOO_MANY });
 
     const dist = Math.max(0.5, parseFloat(String(distanceKm)) || 1.0);
     const passengerName = userName ? String(userName).trim() : (user.fullName || user.email.split('@')[0]);
@@ -845,14 +845,14 @@ router.post('/bookings/:id/verify-otp', authenticateToken, async (req: Authentic
     }
 
     // Without a limit all 9,000 codes can be tried in a minute.
-    if (!allowAttempt(`ride:${booking.id}`, 8, 60)) return res.status(429).json({ error: TOO_MANY });
+    if (!(await allowAttempt(`ride:${booking.id}`, 8, 60))) return res.status(429).json({ error: TOO_MANY });
     if (!booking.otp || booking.otp.trim() !== otp) {
       return res.status(400).json({
         success: false,
         error: 'Incorrect OTP! Please enter the exact 4-digit OTP shown on passenger device.',
       });
     }
-    clearAttempts(`ride:${booking.id}`);
+    await clearAttempts(`ride:${booking.id}`);
 
     const updated = await moveRide(booking.id, ['ACCEPTED'], { status: 'ONGOING' });
     if (!updated) return res.status(400).json({ error: 'This ride was changed just now. Please reload it.' });
@@ -966,7 +966,7 @@ router.post('/bookings/:id/messages', authenticateToken, async (req: Authenticat
     }
     const ride = await ownRide(req, res);
     if (!ride) return;
-    if (!allowAttempt(`chat:${req.user!.id}`, 60, 10)) return res.status(429).json({ error: TOO_MANY });
+    if (!(await allowAttempt(`chat:${req.user!.id}`, 60, 10))) return res.status(429).json({ error: TOO_MANY });
     const { booking, passenger, driver } = ride;
     await purgeOldMessages();
 

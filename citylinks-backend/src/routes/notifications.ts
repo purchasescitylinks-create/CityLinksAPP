@@ -270,52 +270,25 @@ router.get('/unread-count', optionalAuthToken, async (req: AuthenticatedRequest,
       );
     }
 
-    // 1. Direct unread count for this user
-    const directUnreadCount = await prisma.notification.count({
-      where: {
-        userId,
-        isRead: false,
-        createdAt: { gte: oneWeekAgo },
-        userStates: {
-          none: {
-            userId,
-            OR: [{ isRead: true }, { isDismissed: true }],
-          },
-        },
-      },
-    });
+    targetConditions.push({ userId, isRead: false, createdAt: { gte: oneWeekAgo } });
 
-    // 2. Broadcast unread count for this user (only broadcasts created on or after user registration)
-    const broadcastUnreadCount = await prisma.notification.count({
+    const unreadCount = await prisma.notification.count({
       where: {
-        userId: null,
-        createdAt: { gte: broadcastCutoff },
+        // The website leaves out news about new versions of the app
+        ...(req.query.without === 'app_update' ? { type: { not: 'app_update' } } : {}),
         AND: [
-          {
-            OR: [
-              { expiresAt: { gt: now } },
-              { expiresAt: null },
-            ],
-          },
-          {
-            OR: targetConditions,
-          },
-          {
-            userStates: {
-              none: {
-                userId,
-                OR: [{ isRead: true }, { isDismissed: true }],
-              },
-            },
-          },
+          { OR: [{ expiresAt: { gt: now } }, { expiresAt: null }] },
+          { OR: targetConditions },
         ],
+        userStates: { none: { userId, OR: [{ isRead: true }, { isDismissed: true }] } },
       },
     });
 
-    return res.json({ unreadCount: directUnreadCount + broadcastUnreadCount });
+    return res.json({ unreadCount });
   } catch (error) {
     console.error('Error fetching unread count:', error);
-    return res.json({ unreadCount: 0 });
+    // Not 0: the app and the website keep the number they have
+    return res.status(500).json({ error: 'Failed to count notifications' });
   }
 });
 

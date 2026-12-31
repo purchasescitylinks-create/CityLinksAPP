@@ -1,0 +1,82 @@
+/** Several processes have to answer like one. Needs a local database. */
+import assert from 'node:assert/strict';
+import cluster from 'node:cluster';
+import http from 'node:http';
+import { before, test } from 'node:test';
+import jwt from 'jsonwebtoken';
+
+const secret = 'only-for-the-local-workers-test';
+const port = Number(process.env.TEST_PORT || 5055) + 1;
+if (!['127.0.0.1', 'localhost'].includes(new URL(process.env.DATABASE_URL || 'postgresql://none').hostname)) throw new Error('DATABASE_URL must be a local test database');
+Object.assign(process.env, {
+  JWT_SECRET: secret, PORT: String(port), WORKERS: '3', MY_EMAIL: '', MY_PASSWORD: '', CLOUDFLARE_ACCOUNT_ID: '', CLOUDFLARE_API_TOKEN: '', FIREBASE_SERVICE_ACCOUNT_KEY: '',
+});
+
+/** Always on a new connection: they go to the processes in turn, so three calls reach all three. */
+const call = (method: string, path: string, body?: object, token?: string) => new Promise<{ status: number; cache: unknown; data: any }>((done, fail) => {
+  const req = http.request({
+    host: '127.0.0.1', port, path: `/api${path}`, method, agent: false,
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+  }, (res) => {
+    let text = '';
+    res.on('data', (part) => { text += part; });
+    res.on('end', () => done({ status: res.statusCode!, cache: res.headers['x-cache'], data: JSON.parse(text) }));
+  });
+  req.on('error', fail);
+  req.end(body && JSON.stringify(body));
+});
+const six = async (path: string) => { const all = []; for (let i = 0; i < 6; i++) all.push(await call('GET', path)); return all; };
+async function until(what: string, check: () => Promise<boolean>, seconds = 5) {
+  for (const end = Date.now() + seconds * 1000; Date.now() < end; await new Promise((r) => setTimeout(r, 50))) if (await check().catch(() => false)) return;
+  assert.fail(`Never happened: ${what}`);
+}
+
+const run = Date.now().toString(36);
+let shopId: string, productId: string, owner: string, admin: string;
+
+before(async () => {
+  const { prisma } = await import('../src/lib/prisma');
+  await import('../src/server');
+  await until('the server answers', async () => (await call('GET', '/health')).status === 200, 60);
+  const person = async (name: string, role: 'MERCHANT' | 'SUPER_ADMIN') => {
+    const { id } = await prisma.user.create({ data: { email: `${name}.${run}@example.test`, password: 'no-login', role, isVerified: true } });
+    return { id, token: jwt.sign({ id }, secret) };
+  };
+  const [merchant, staff] = [await person('workers-shop', 'MERCHANT'), await person('workers-staff', 'SUPER_ADMIN')];
+  [owner, admin] = [merchant.token, staff.token];
+  shopId = (await prisma.shop.create({ data: { name: `Workers ${run}`, location: 'x', phone: '9000000000', ownerId: merchant.id } })).id;
+  productId = (await prisma.product.create({ data: { shopId, name: 'Rice', price: 10 } })).id;
+});
+
+test('a change clears the cached answers of every process', async () => {
+  assert.equal(Object.keys(cluster.workers!).length, 3);
+  const path = `/shops/${shopId}/products`;
+  for (const price of [11, 12, 13]) {
+    await until('all processes have it cached', async () => (await six(path)).every((r) => r.cache === 'HIT'));
+    assert.equal((await call('PUT', `/shops/${shopId}/products/${productId}`, { price }, owner)).status, 200);
+    await until(`all processes say ${price}`, async () => (await six(path)).every((r) => r.data[0].price === price), 1);
+  }
+});
+
+test('a setting changed in one process counts in all', async () => {
+  for (const showShopPhone of [true, false]) {
+    assert.equal((await call('PUT', '/admin/phone-settings', { showShopPhone }, admin)).status, 200);
+    await until(`all processes say ${showShopPhone}`, async () => (await six(`/shops/${shopId}`)).every((r) => r.data.showPhone === showShopPhone), 1);
+  }
+});
+
+test('attempts are counted over all processes, also when they come at once', async () => {
+  const guess = () => call('POST', '/auth/login', { email: `nobody.${run}@example.test`, password: 'wrong-pass' });
+  const statuses = (await Promise.all(Array.from({ length: 30 }, guess))).map((r) => r.status);
+  assert.equal(statuses.filter((s) => s === 429).length, 20, statuses.join());
+});
+
+test('a process that stops is replaced', async () => {
+  const first = Object.values(cluster.workers!)[0]!;
+  first.process.kill();
+  await until('three processes again', async () => {
+    const now = Object.values(cluster.workers!);
+    return now.length === 3 && !now.includes(first) && now.every((w) => (w as any).state === 'listening');
+  }, 30);
+  assert.ok((await six('/health')).every((r) => r.status === 200));
+});

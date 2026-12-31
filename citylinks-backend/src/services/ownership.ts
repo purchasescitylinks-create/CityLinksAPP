@@ -85,8 +85,13 @@ export async function prepareDatabase() {
     ADD COLUMN IF NOT EXISTS "driverRating" INTEGER,
     ADD COLUMN IF NOT EXISTS "driverFeedback" TEXT,
     ADD COLUMN IF NOT EXISTS "declinedBy" TEXT[] DEFAULT ARRAY[]::TEXT[]`);
+  await prisma.$executeRawUnsafe(`ALTER TABLE "Order" ADD COLUMN IF NOT EXISTS "stockHeld" BOOLEAN NOT NULL DEFAULT false`);
+  await prisma.$executeRawUnsafe(`ALTER TABLE "Notification" ADD COLUMN IF NOT EXISTS "target" TEXT`);
+  await prisma.$executeRawUnsafe(`ALTER TABLE "Product" ADD COLUMN IF NOT EXISTS "heldStock" INTEGER NOT NULL DEFAULT 0`);
   await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "Order_driverId_idx" ON "Order" ("driverId")`);
   await prisma.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS "SystemSetting" ("key" TEXT PRIMARY KEY, "value" TEXT NOT NULL, "updatedAt" TIMESTAMP NOT NULL DEFAULT NOW())`);
+  // Unlogged: fast to write, and after a crash of the database it only starts counting again.
+  await prisma.$executeRawUnsafe(`CREATE UNLOGGED TABLE IF NOT EXISTS "Attempt" ("key" TEXT PRIMARY KEY, "count" INTEGER NOT NULL, "resetAt" TIMESTAMPTZ NOT NULL)`);
   const done: any[] = await prisma.$queryRawUnsafe(`SELECT 1 FROM "SystemSetting" WHERE "key" = 'OWNERS_LINKED'`);
   if (done.length === 0) {
     await linkOwners();

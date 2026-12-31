@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import { onNews, tellAll } from '../lib/shared';
 
 interface CacheEntry {
   data: any;
@@ -39,9 +40,10 @@ export function cacheResponse(durationSeconds: number = 60) {
 
     // Intercept res.json to capture response before sending
     const originalJson = res.json.bind(res);
+    const startedAt = clearings;
     res.json = (body: any) => {
-      // Only cache successful status codes
-      if (res.statusCode >= 200 && res.statusCode < 300) {
+      // Only cache successful status codes, and nothing that was read before a change
+      if (res.statusCode >= 200 && res.statusCode < 300 && startedAt === clearings) {
         memoryStore.set(cacheKey, {
           data: body,
           expiresAt: now + durationSeconds * 1000,
@@ -55,9 +57,15 @@ export function cacheResponse(durationSeconds: number = 60) {
 }
 
 /**
- * Invalidate all cached entries matching a prefix or pattern (e.g. on mutation)
+ * Invalidate all cached entries matching a prefix or pattern (e.g. on mutation), in every process
  */
-export function invalidateCache(pattern?: string) {
+export const invalidateCache = (pattern?: string) => tellAll('cache', pattern ?? null);
+
+let clearings = 0;
+onNews('cache', clearHere, () => clearHere(null));
+
+function clearHere(pattern: string | null) {
+  clearings++;
   if (!pattern) {
     memoryStore.clear();
     return;

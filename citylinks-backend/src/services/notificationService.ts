@@ -39,6 +39,7 @@ export async function createAndSendNotification(params: CreateNotificationParams
         title: title.trim(),
         message: message.trim(),
         type: finalType,
+        target: route || null,
         isRead: false,
         expiresAt: expiresAt || null,
       },

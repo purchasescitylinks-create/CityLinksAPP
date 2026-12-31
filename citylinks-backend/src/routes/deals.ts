@@ -147,7 +147,7 @@ router.post('/', authenticateToken, async (req: AuthenticatedRequest, res) => {
       return res.status(409).json({ error: 'Another business already uses this name.' });
     }
     // Every new offer is pushed to all phones.
-    if (!isAdmin(user) && !allowAttempt(`publish:${user.id}`, 20, 60)) return res.status(429).json({ error: TOO_MANY });
+    if (!isAdmin(user) && !(await allowAttempt(`publish:${user.id}`, 20, 60))) return res.status(429).json({ error: TOO_MANY });
 
     // 1. Create Deal in database
     const newDeal = await prisma.deal.create({

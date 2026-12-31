@@ -101,7 +101,8 @@ model Product {
   description String?   // e.g. "Nut"
   price       Float     @default(0)
   unit        String    @default("piece") // piece, kg, pack, box, etc.
-  stock       Int       @default(100)
+  stock       Int       @default(100) // What the shop has, with what is held
+  heldStock   Int       @default(0) // Held for accepted orders that have not left the shop
   imageUrl    String?
   isActive    Boolean    @default(true)
   cartItems   CartItem[]
@@ -391,6 +392,7 @@ model Notification {
   title     String
   message   String
   type      String    @default("info") // info, promo, order, alert
+  target    String?   // The app screen a tap opens, like /orders
   isRead    Boolean   @default(false)
   expiresAt DateTime? // Custom deletion/expiry time configured by Super Admin (defaults to 24h)
   createdAt DateTime  @default(now())
@@ -488,6 +490,7 @@ model Order {
   driverId       String?   // TransportProvider who delivers it
   driverName     String?
   driverPhone    String?
+  stockHeld      Boolean   @default(false) // Its products are held in the stock of the shop
   declinedBy     String[]  @default([]) // Drivers who gave the order back
   shopRating     Int?      // 1 to 5 stars from the customer, after the delivery
   shopFeedback   String?

@@ -1,5 +1,6 @@
 import { Router, Response } from 'express';
 import { prisma } from '../lib/prisma';
+import { onNews, tellAll } from '../lib/shared';
 import { authenticateToken, requireAdmin, AuthenticatedRequest } from '../middleware/auth';
 import { createAndSendNotification } from '../services/notificationService';
 
@@ -156,8 +157,8 @@ router.get('/gui-analytics', authenticateToken, requireAdmin, async (req: Authen
 // Global system setting for merchant phone display with database persistence
 let isShopPhoneDisplayEnabled = false;
 
-// Initialize from DB on startup
-(async () => {
+// Read from the DB on startup, then told by the process that changes it
+onNews('showShopPhone', (value) => { isShopPhoneDisplayEnabled = value; }, async () => {
   try {
     const row: any = await prisma.$queryRawUnsafe(
       `SELECT "value" FROM "SystemSetting" WHERE "key" = 'SHOW_SHOP_PHONE' LIMIT 1;`
@@ -168,7 +169,7 @@ let isShopPhoneDisplayEnabled = false;
   } catch (e) {
     // If table doesn't exist yet, fallback to in-memory false
   }
-})();
+});
 
 export function getShopPhoneDisplayEnabled(): boolean {
   return isShopPhoneDisplayEnabled;
@@ -204,8 +205,6 @@ router.put('/phone-settings', authenticateToken, requireAdmin, async (req: Authe
       return res.status(400).json({ error: 'showShopPhone boolean is required' });
     }
 
-    isShopPhoneDisplayEnabled = showShopPhone;
-
     // Persist to Postgres database
     try {
       await prisma.$executeRawUnsafe(
@@ -218,6 +217,7 @@ router.put('/phone-settings', authenticateToken, requireAdmin, async (req: Authe
       console.warn('Could not persist phone setting to DB:', dbErr);
     }
 
+    tellAll('showShopPhone', showShopPhone);
     // Invalidate all cached shop & marketplace responses immediately
     const { invalidateCache } = require('../middleware/cache');
     invalidateCache();

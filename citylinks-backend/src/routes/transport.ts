@@ -2,12 +2,14 @@ import express from 'express';
 import crypto from 'crypto';
 import { cacheResponse } from '../middleware/cache';
 import { prisma } from '../lib/prisma';
+import { SAMPLE_DATA } from '../lib/sampleData';
 import { Prisma, RideBooking } from '@prisma/client';
 import { authenticateToken, isAdmin, AuthenticatedRequest, SignedInUser } from '../middleware/auth';
-import { allowAttempt, clearAttempts, TOO_MANY } from '../middleware/limit';
+import { allowAttempt, clearAttempts, limitTo, TOO_MANY } from '../middleware/limit';
 import { holdsRole } from '../services/ownership';
 import { createAndSendNotification } from '../services/notificationService';
-import { assignDriversSoon, deliveringDriverIds } from '../services/deliveries';
+import { assignDriversSoon, busyDriverIds, kmBetween, lockDrivers, RUNNING_RIDES } from '../services/deliveries';
+import { COME_MINUTES, mayCancel, moveRide, notifyDriver, notifyPassenger } from '../services/rides';
 import { refreshDriverRating, reviewOf } from '../services/ratings';
 import { handleImageReplacement } from '../utils/cloudflareImages';
 
@@ -266,7 +268,7 @@ export const seedTransportIfEmpty = async () => {
   }
 };
 
-seedTransportIfEmpty();
+if (SAMPLE_DATA) seedTransportIfEmpty();
 
 // GET /api/transport/categories - Fetch vehicle categories
 router.get('/categories', cacheResponse(300), async (req, res) => {
@@ -335,7 +337,7 @@ router.get('/', cacheResponse(120), async (req, res) => {
     const providers = await prisma.transportProvider.findMany({
       where: whereCondition,
       select: PUBLIC_DRIVER,
-      orderBy: { rating: 'desc' },
+      orderBy: { rating: { sort: 'desc', nulls: 'last' } },
     });
 
     res.json(providers);
@@ -351,26 +353,9 @@ router.get('/live-vehicles', async (req, res) => {
     const userLng = req.query.userLng || req.query.lng;
     const type = req.query.type || 'passenger';
 
-    // Find driverIds with active ride bookings (REQUESTED, ACCEPTED, ONGOING)
-    const activeBookings = await prisma.rideBooking.findMany({
-      where: {
-        status: { in: ['REQUESTED', 'ACCEPTED', 'ONGOING'] },
-        driverId: { not: null },
-      },
-      select: { driverId: true },
-    });
-    const busyDriverIds = activeBookings
-      .map((b) => b.driverId)
-      .filter((id): id is string => Boolean(id))
-      .concat(await deliveringDriverIds());
-
-    // Fetch only available drivers who are free (not currently on active bookings)
+    // Only drivers who can take a ride: online, free and with an account that can answer
     const providers = await prisma.transportProvider.findMany({
-      where: {
-        type: String(type),
-        isAvailable: true,
-        ...(busyDriverIds.length > 0 ? { id: { notIn: busyDriverIds } } : {}),
-      },
+      where: { type: String(type), isAvailable: true, userId: { not: null }, id: { notIn: await busyDriverIds() } },
       select: PUBLIC_DRIVER,
     });
 
@@ -407,7 +392,7 @@ router.get('/live-vehicles', async (req, res) => {
         phone: p.phone,
         driverPlate: p.driverPlate || 'KA 27 M 4589',
         driverCar: p.driverCar || 'Toyota Corolla',
-        rating: p.rating || 4.8,
+        rating: p.rating,
         ratePerKm: p.ratePerKm,
         baseFare: p.baseFare,
         latitude: lat,
@@ -427,7 +412,7 @@ router.get('/live-vehicles', async (req, res) => {
 
 // POST /api/transport/calculate-fare
 // Given a distance in KM, calculates dynamic prices using: price = distanceKm * ratePerKm + baseFare
-router.post('/calculate-fare', async (req, res) => {
+router.post('/calculate-fare', limitTo('fare', 300, 10), async (req, res) => {
   try {
     const { distanceKm = 1.0, pickupAddress, destinationAddress } = req.body;
     const dist = Math.max(0.5, parseFloat(String(distanceKm)) || 1.0);
@@ -545,6 +530,13 @@ const amount = (value: any, fallback: number): number => {
   return Number.isFinite(number) && number >= 0 ? number : fallback;
 };
 
+const MAX_KM = 500;
+/** One number of a place on the map, or null when it is none. */
+const place = (value: unknown, max: number): number | null => {
+  const number = parseFloat(String(value));
+  return Number.isFinite(number) && Math.abs(number) <= max ? number : null;
+};
+
 const WITH_CODE = ['ACCEPTED', 'ONGOING', 'DESTINATION_REACHED'];
 
 /** The start code goes to the passenger only: the driver proves the pickup by asking for it. */
@@ -570,29 +562,6 @@ async function ownRide(req: AuthenticatedRequest, res: express.Response, needed?
   return { booking, passenger, driver };
 }
 
-/** Moves a ride on, but only from one of the given states. Two taps at once cannot both succeed. */
-async function moveRide(id: string, from: string[], data: Prisma.RideBookingUpdateManyMutationInput) {
-  const { count } = await prisma.rideBooking.updateMany({ where: { id, status: { in: from } }, data });
-  return count > 0 ? prisma.rideBooking.findUniqueOrThrow({ where: { id } }) : null;
-}
-
-const notifyPassenger = (booking: RideBooking, type: string, title: string, message: string) =>
-  booking.userId
-    ? createAndSendNotification({
-        userId: booking.userId, title, message, type: 'transport', route: '/book-transport',
-        data: { type, bookingId: booking.id, route: '/book-transport' },
-      })
-    : null;
-
-async function notifyDriver(booking: RideBooking, type: string, title: string, message: string) {
-  const driver = booking.driverId ? await prisma.transportProvider.findUnique({ where: { id: booking.driverId } }) : null;
-  if (!driver?.userId) return;
-  await createAndSendNotification({
-    userId: driver.userId, title, message, type: 'transport', route: '/transport-dashboard',
-    data: { type, bookingId: booking.id, route: '/transport-dashboard' },
-  });
-}
-
 // POST /api/transport/book
 // Passenger requests a ride with a driver (sets status to REQUESTED, notifies driver, OTP kept hidden until approved)
 router.post('/book', authenticateToken, async (req: AuthenticatedRequest, res) => {
@@ -615,80 +584,60 @@ router.post('/book', authenticateToken, async (req: AuthenticatedRequest, res) =
     // Every request rings a driver's phone.
     if (!(await allowAttempt(`book:${user.id}`, 30, 60))) return res.status(429).json({ error: TOO_MANY });
 
-    const dist = Math.max(0.5, parseFloat(String(distanceKm)) || 1.0);
     const passengerName = userName ? String(userName).trim() : (user.fullName || user.email.split('@')[0]);
     const passengerPhone = userPhone ? String(userPhone).trim() : user.phone;
 
-    // Find driver by driverId if provided, or matching slug/categoryCode
-    let driver = driverId
-      ? await prisma.transportProvider.findUnique({ where: { id: String(driverId) } }).catch(() => null)
-      : null;
+    // The fare follows from the distance. What the caller says counts only when it is at least the straight line.
+    const [from, to] = [{ latitude: place(pickupLat, 90), longitude: place(pickupLng, 180) }, { latitude: place(destinationLat, 90), longitude: place(destinationLng, 180) }];
+    const line = kmBetween(from, to);
+    if (line === null) return res.status(400).json({ error: 'Search the pickup and the destination first, so that the distance and the fare are right.' });
+    const dist = Math.max(0.5, line, Math.min(parseFloat(String(distanceKm)) || 0, MAX_KM));
+    if (dist > MAX_KM) return res.status(400).json({ error: `Rides go up to ${MAX_KM} km.` });
 
-    if (!driver && driverId) {
-      const slugName = String(driverId).replace('driver-', '').toLowerCase();
-      driver = await prisma.transportProvider.findFirst({
-        where: {
-          OR: [
-            { name: { contains: slugName, mode: 'insensitive' } },
-            ...(req.body.driverPlate ? [{ driverPlate: String(req.body.driverPlate) }] : []),
-            ...(req.body.driverPhone ? [{ phone: String(req.body.driverPhone) }] : []),
-          ],
+    // Under a lock, so that two passengers never get the same driver.
+    const booking = await prisma.$transaction(async (tx) => {
+      await lockDrivers(tx);
+      const running = await tx.rideBooking.count({ where: { userId: user.id, status: { in: RUNNING_RIDES }, createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) } } });
+      if (running) return 'You already have a ride. Finish or cancel it first.';
+
+      const free = { isAvailable: true, userId: { not: null }, NOT: { userId: user.id }, id: { notIn: await busyDriverIds(tx) } };
+      const driver = driverId
+        ? await tx.transportProvider.findFirst({ where: { AND: [{ id: String(driverId) }, free] } })
+        : (await tx.transportProvider.findFirst({ where: { ...free, categoryCode: String(rideType) } })) || (await tx.transportProvider.findFirst({ where: { ...free, type: 'passenger' } }));
+      if (!driver) return driverId ? 'This driver is not available any more. Please choose another one.' : 'No driver is free right now. Please try again in a few minutes.';
+
+      const { ratePerKm, baseFare } = driver;
+      // Waits for the driver's approval
+      return tx.rideBooking.create({
+        data: {
+          userId: user.id,
+          userName: passengerName,
+          userPhone: passengerPhone,
+          driverId: driver.id,
+          driverName: driver.name,
+          driverPhone: driver.phone,
+          driverCar: driver.driverCar,
+          driverPlate: driver.driverPlate,
+          driverRating: driver.rating,
+          pickupAddress,
+          pickupLat: from.latitude,
+          pickupLng: from.longitude,
+          destinationAddress,
+          destinationLat: to.latitude,
+          destinationLng: to.longitude,
+          distanceKm: parseFloat(dist.toFixed(1)),
+          ratePerKm,
+          baseFare,
+          totalFare: Math.round(dist * ratePerKm + baseFare),
+          rideType,
+          status: 'REQUESTED',
+          otp: crypto.randomInt(1000, 10000).toString(),
+          paymentMethod,
+          paymentStatus: 'PENDING',
         },
       });
-    }
-
-    if (!driver) {
-      driver = await prisma.transportProvider.findFirst({
-        where: { categoryCode: rideType, isAvailable: true },
-      });
-    }
-
-    if (!driver) {
-      driver = await prisma.transportProvider.findFirst({
-        where: { type: 'passenger', isAvailable: true },
-      });
-    }
-
-    if (!driver) {
-      driver = await prisma.transportProvider.findFirst();
-    }
-
-    const ratePerKm = driver?.ratePerKm ?? 22.0;
-    const baseFare = driver?.baseFare ?? 40.0;
-    const totalFare = Math.round(dist * ratePerKm + baseFare);
-
-    // Generate cryptographically secure random 4-digit ride OTP
-    const randomOtp = crypto.randomInt(1000, 10000).toString();
-
-    // Create booking with REQUESTED status (waiting for driver approval)
-    const booking = await prisma.rideBooking.create({
-      data: {
-        userId: user.id,
-        userName: passengerName,
-        userPhone: passengerPhone,
-        driverId: driver?.id,
-        driverName: driver?.name || 'Karthik R.',
-        driverPhone: driver?.phone || '9876543210',
-        driverCar: driver?.driverCar || (rideType === 'auto' ? 'Bajaj RE Auto Rickshaw' : 'White Toyota Corolla'),
-        driverPlate: driver?.driverPlate || 'KA 03 AB 1234',
-        driverRating: driver?.rating || 4.8,
-        pickupAddress,
-        pickupLat: pickupLat ? parseFloat(pickupLat) : null,
-        pickupLng: pickupLng ? parseFloat(pickupLng) : null,
-        destinationAddress,
-        destinationLat: destinationLat ? parseFloat(destinationLat) : null,
-        destinationLng: destinationLng ? parseFloat(destinationLng) : null,
-        distanceKm: parseFloat(dist.toFixed(1)),
-        ratePerKm,
-        baseFare,
-        totalFare,
-        rideType,
-        status: 'REQUESTED',
-        otp: randomOtp,
-        paymentMethod,
-        paymentStatus: 'PENDING',
-      },
     });
+    if (typeof booking === 'string') return res.status(409).json({ error: booking });
 
     await notifyDriver(
       booking, 'ride_request', '🚖 New Ride Request!',
@@ -713,7 +662,6 @@ router.post('/book', authenticateToken, async (req: AuthenticatedRequest, res) =
         baseFare: booking.baseFare,
         formula: `${booking.distanceKm} km × ₹${booking.ratePerKm}/km + ₹${booking.baseFare} = ₹${booking.totalFare}`,
         otp: null, // Hidden until driver approves
-        eta: driver?.eta || '2 min',
         pickupAddress: booking.pickupAddress,
         destinationAddress: booking.destinationAddress,
         status: booking.status,
@@ -741,10 +689,17 @@ router.post('/bookings/:id/accept', authenticateToken, async (req: Authenticated
   try {
     const ride = await ownRide(req, res, 'DRIVER');
     if (!ride) return;
-    const updated = await moveRide(ride.booking.id, ['REQUESTED'], { status: 'ACCEPTED' });
+    const { id, driverId } = ride.booking;
+    const updated = await prisma.$transaction(async (tx) => {
+      await lockDrivers(tx);
+      if ((await busyDriverIds(tx, RUNNING_RIDES.filter((s) => s !== 'REQUESTED'))).includes(driverId!)) return 'busy';
+      const { count } = await tx.rideBooking.updateMany({ where: { id, status: 'REQUESTED' }, data: { status: 'ACCEPTED', acceptedAt: new Date() } });
+      return count ? tx.rideBooking.findUniqueOrThrow({ where: { id } }) : null;
+    });
+    if (updated === 'busy') return res.status(409).json({ error: 'Finish your current ride or delivery first' });
     if (!updated) {
       return res.status(400).json({
-        error: ride.booking.status === 'CANCELLED' ? 'This ride was cancelled by the passenger' : 'This ride is not waiting for approval any more',
+        error: ride.booking.status === 'CANCELLED' ? 'This ride is cancelled' : 'This ride is not waiting for approval any more',
       });
     }
 
@@ -786,7 +741,7 @@ router.post('/bookings/:id/decline', authenticateToken, async (req: Authenticate
   }
 });
 
-// POST /api/transport/bookings/:id/cancel - Passenger cancels ride (allowed only within 1 min if accepted)
+// POST /api/transport/bookings/:id/cancel - Passenger cancels ride. See mayCancel for when.
 router.post('/bookings/:id/cancel', authenticateToken, async (req: AuthenticatedRequest, res) => {
   try {
     const ride = await ownRide(req, res, 'PASSENGER');
@@ -797,12 +752,10 @@ router.post('/bookings/:id/cancel', authenticateToken, async (req: Authenticated
       return res.status(400).json({ error: 'Ride is already completed' });
     }
 
-    // Check 1-minute cancellation window rule
-    const elapsedSeconds = (Date.now() - new Date(booking.createdAt).getTime()) / 1000;
-    if (booking.status === 'ACCEPTED' && elapsedSeconds > 60) {
+    if (booking.status === 'ACCEPTED' && !mayCancel(booking)) {
       return res.status(400).json({
         success: false,
-        error: 'Rides can only be cancelled within 1 minute of requesting. The driver is already en route to pick you up.',
+        error: `The driver is already on the way. You can cancel again if the driver has not come after ${COME_MINUTES} minutes.`,
       });
     }
 
@@ -1202,7 +1155,7 @@ router.get('/driver/me', authenticateToken, async (req: AuthenticatedRequest, re
       stats: {
         totalTrips,
         totalEarnings: Math.round(totalEarnings),
-        rating: driver.rating || 4.8,
+        rating: driver.rating,
         isOnline: driver.isAvailable,
       },
       pendingRequests: pendingRequests.map((t) => rideFor(t, false)),
@@ -1214,7 +1167,7 @@ router.get('/driver/me', authenticateToken, async (req: AuthenticatedRequest, re
 });
 
 // POST /api/transport/driver/register - Complete Transport Driver Registration
-router.post('/driver/register', authenticateToken, async (req: AuthenticatedRequest, res) => {
+router.post('/driver/register', authenticateToken, limitTo('driver', 20, 60), async (req: AuthenticatedRequest, res) => {
   try {
     const userId = req.user!.id;
     if (!(await holdsRole(req.user!, 'TRANSPORT'))) {
@@ -1417,7 +1370,7 @@ router.get('/driver/vehicles', authenticateToken, async (req: AuthenticatedReque
 });
 
 // POST /api/transport/driver/vehicles - Add a Vehicle (ENFORCE MAXIMUM 3 VEHICLES LIMIT)
-router.post('/driver/vehicles', authenticateToken, async (req: AuthenticatedRequest, res) => {
+router.post('/driver/vehicles', authenticateToken, limitTo('vehicle', 20, 60), async (req: AuthenticatedRequest, res) => {
   try {
     const {
       vehicleType = 'Car',

@@ -9,7 +9,7 @@ const secret = 'only-for-the-local-workers-test';
 const port = Number(process.env.TEST_PORT || 5055) + 1;
 if (!['127.0.0.1', 'localhost'].includes(new URL(process.env.DATABASE_URL || 'postgresql://none').hostname)) throw new Error('DATABASE_URL must be a local test database');
 Object.assign(process.env, {
-  JWT_SECRET: secret, PORT: String(port), WORKERS: '3', MY_EMAIL: '', MY_PASSWORD: '', CLOUDFLARE_ACCOUNT_ID: '', CLOUDFLARE_API_TOKEN: '', FIREBASE_SERVICE_ACCOUNT_KEY: '',
+  JWT_SECRET: secret, PORT: String(port), WORKERS: '3', LOG_FORMAT: 'json', METRICS_PORT: String(port + 40), MY_EMAIL: '', MY_PASSWORD: '', CLOUDFLARE_ACCOUNT_ID: '', CLOUDFLARE_API_TOKEN: '', FIREBASE_SERVICE_ACCOUNT_KEY: '',
 });
 
 /** Always on a new connection: they go to the processes in turn, so three calls reach all three. */
@@ -63,6 +63,19 @@ test('a setting changed in one process counts in all', async () => {
     assert.equal((await call('PUT', '/admin/phone-settings', { showShopPhone }, admin)).status, 200);
     await until(`all processes say ${showShopPhone}`, async () => (await six(`/shops/${shopId}`)).every((r) => r.data.showPhone === showShopPhone), 1);
   }
+});
+
+test('the numbers for Grafana are those of all processes together, and say how the jobs do', async () => {
+  const numbers = async () => (await fetch(`http://127.0.0.1:${port + 40}`)).text();
+  const count = async () => Number(/http_request_seconds_count\{method="GET",route="\/api\/shops\/:id",status="200"\} (\d+)/.exec(await numbers())?.[1] ?? 0);
+  const before = await count();
+  await six(`/shops/${shopId}`);
+  await until('six more are counted', async () => (await count()) === before + 6);
+  const { prisma } = await import('../src/lib/prisma');
+  const orders = await prisma.order.count({ where: { createdAt: { gte: new Date(Date.now() - 86_400_000) } } });
+  const shown = [...(await numbers()).matchAll(/citylinks_orders_last_day\{status="\w+"\} (\d+)/g)].map((m) => Number(m[1]));
+  assert.equal(shown.length, 6);
+  assert.equal(shown.reduce((a, b) => a + b), orders);
 });
 
 test('attempts are counted over all processes, also when they come at once', async () => {

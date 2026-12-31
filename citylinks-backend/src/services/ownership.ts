@@ -86,17 +86,45 @@ export async function prepareDatabase() {
     ADD COLUMN IF NOT EXISTS "driverFeedback" TEXT,
     ADD COLUMN IF NOT EXISTS "declinedBy" TEXT[] DEFAULT ARRAY[]::TEXT[]`);
   await prisma.$executeRawUnsafe(`ALTER TABLE "Order" ADD COLUMN IF NOT EXISTS "stockHeld" BOOLEAN NOT NULL DEFAULT false`);
+  await prisma.$executeRawUnsafe(`ALTER TABLE "Order"
+    ADD COLUMN IF NOT EXISTS "statusAt" TIMESTAMP(3),
+    ADD COLUMN IF NOT EXISTS "driverAt" TIMESTAMP(3),
+    ADD COLUMN IF NOT EXISTS "remindedAt" TIMESTAMP(3),
+    ADD COLUMN IF NOT EXISTS "cancelReason" TEXT,
+    ADD COLUMN IF NOT EXISTS "returnReason" TEXT`);
+  await prisma.$executeRawUnsafe(`ALTER TABLE "RideBooking" ADD COLUMN IF NOT EXISTS "acceptedAt" TIMESTAMP(3), ADD COLUMN IF NOT EXISTS "cancelReason" TEXT`);
   await prisma.$executeRawUnsafe(`ALTER TABLE "Notification" ADD COLUMN IF NOT EXISTS "target" TEXT`);
   await prisma.$executeRawUnsafe(`ALTER TABLE "Product" ADD COLUMN IF NOT EXISTS "heldStock" INTEGER NOT NULL DEFAULT 0`);
   await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "Order_driverId_idx" ON "Order" ("driverId")`);
   await prisma.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS "SystemSetting" ("key" TEXT PRIMARY KEY, "value" TEXT NOT NULL, "updatedAt" TIMESTAMP NOT NULL DEFAULT NOW())`);
   // Unlogged: fast to write, and after a crash of the database it only starts counting again.
   await prisma.$executeRawUnsafe(`CREATE UNLOGGED TABLE IF NOT EXISTS "Attempt" ("key" TEXT PRIMARY KEY, "count" INTEGER NOT NULL, "resetAt" TIMESTAMPTZ NOT NULL)`);
+  await dropInventedRatings();
   const done: any[] = await prisma.$queryRawUnsafe(`SELECT 1 FROM "SystemSetting" WHERE "key" = 'OWNERS_LINKED'`);
   if (done.length === 0) {
     await linkOwners();
     await prisma.$executeRawUnsafe(`INSERT INTO "SystemSetting" ("key", "value") VALUES ('OWNERS_LINKED', 'true') ON CONFLICT DO NOTHING`);
   }
+}
+
+/** Nobody has stars before the first rating. Once, takes away the ones that earlier versions gave to every new business. */
+async function dropInventedRatings() {
+  for (const table of ['Shop', 'Service', 'TransportProvider', 'DigitalServiceProvider']) {
+    await prisma.$executeRawUnsafe(`ALTER TABLE "${table}" ALTER COLUMN "rating" DROP DEFAULT`);
+  }
+  await prisma.$executeRawUnsafe(`ALTER TABLE "RideBooking" ALTER COLUMN "driverRating" DROP DEFAULT`);
+  for (const table of ['Shop', 'Service']) await prisma.$executeRawUnsafe(`ALTER TABLE "${table}" ALTER COLUMN "reviewCount" SET DEFAULT 0`);
+  const claimed = await prisma.$executeRawUnsafe(`INSERT INTO "SystemSetting" ("key", "value") VALUES ('REAL_RATINGS', 'true') ON CONFLICT DO NOTHING`);
+  if (!claimed) return;
+  // Only the start values of real businesses. Stars that staff or customers gave stay.
+  await prisma.$transaction([
+    prisma.$executeRaw`UPDATE "Shop" SET "rating" = NULL, "reviewCount" = 0 WHERE "ownerId" IS NOT NULL AND "rating" = 4.5 AND "reviewCount" = 120`,
+    prisma.$executeRaw`UPDATE "Service" SET "rating" = NULL, "reviewCount" = 0 WHERE "ownerId" IS NOT NULL AND (("rating" = 4.9 AND "reviewCount" = 1) OR ("rating" = 4.8 AND "reviewCount" = 150))`,
+    prisma.$executeRaw`UPDATE "DigitalServiceProvider" SET "rating" = NULL WHERE "ownerId" IS NOT NULL AND "rating" = 4.9`,
+    prisma.$executeRaw`UPDATE "TransportProvider" t SET "rating" = NULL WHERE "userId" IS NOT NULL AND "rating" = 4.7
+      AND NOT EXISTS (SELECT 1 FROM "RideBooking" WHERE "driverId" = t."id" AND "rating" IS NOT NULL)
+      AND NOT EXISTS (SELECT 1 FROM "Order" WHERE "driverId" = t."id" AND "driverRating" IS NOT NULL)`,
+  ]);
 }
 
 async function linkOwners() {

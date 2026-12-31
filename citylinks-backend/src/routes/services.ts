@@ -1,6 +1,7 @@
 import express from 'express';
 import { cacheResponse, invalidateCache } from '../middleware/cache';
 import { prisma } from '../lib/prisma';
+import { SAMPLE_DATA } from '../lib/sampleData';
 import { createAndSendNotification } from '../services/notificationService';
 import { deleteCloudflareImage, handleImageReplacement } from '../utils/cloudflareImages';
 import { authenticateToken, isAdmin, requireAdmin, AuthenticatedRequest } from '../middleware/auth';
@@ -125,7 +126,7 @@ const seedServicesIfEmpty = async () => {
   }
 };
 
-seedServicesIfEmpty();
+if (SAMPLE_DATA) seedServicesIfEmpty();
 
 // GET /api/services/categories - Fetch distinct service categories dynamically from DB
 router.get('/categories', cacheResponse(300), async (req, res) => {
@@ -252,8 +253,6 @@ router.post('/', authenticateToken, async (req: AuthenticatedRequest, res) => {
         location: location ? location.trim() : 'Haveri Region',
         description: description ? description.trim() : null,
         imageUrl: imageUrl && typeof imageUrl === 'string' && imageUrl.trim().length > 0 ? imageUrl.trim() : null,
-        rating: 4.9,
-        reviewCount: 1,
         isAvailable: Boolean(isAvailable),
       },
     });

@@ -1,6 +1,7 @@
 import express, { Request, Response } from 'express';
 import multer from 'multer';
 import { authenticateToken } from '../middleware/auth';
+import { limitTo } from '../middleware/limit';
 import { deleteCloudflareImage, extractCloudflareImageId } from '../utils/cloudflareImages';
 
 const router = express.Router();
@@ -29,7 +30,8 @@ const upload = multer({
  * - application/json with { image: 'data:image/...;base64,...' }
  * Returns: { success: true, url: 'https://imagedelivery.net/.../public', id: '...' }
  */
-router.post('/', upload.single('image'), async (req: Request, res: Response): Promise<void> => {
+// Before the file is read: every photo takes memory here and costs money at Cloudflare.
+router.post('/', limitTo('photo', 60, 60), upload.single('image'), async (req: Request, res: Response): Promise<void> => {
   try {
     const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
     const apiToken = process.env.CLOUDFLARE_API_TOKEN;

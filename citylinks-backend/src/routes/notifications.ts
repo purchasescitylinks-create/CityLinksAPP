@@ -1,5 +1,6 @@
 import express from 'express';
 import { authenticateToken, isAdmin, optionalAuthToken, requireAdmin, AuthenticatedRequest } from '../middleware/auth';
+import { limitTo } from '../middleware/limit';
 import { prisma } from '../lib/prisma';
 import { sendPushToAll } from '../services/firebase';
 import { createAndSendNotification } from '../services/notificationService';
@@ -573,7 +574,7 @@ router.post('/admin/send', authenticateToken, requireAdmin, async (req: Authenti
 });
 
 // POST /api/notifications/register-token - Register or update user device push token
-router.post('/register-token', optionalAuthToken, async (req: AuthenticatedRequest, res) => {
+router.post('/register-token', optionalAuthToken, limitTo('device', 300, 60), async (req: AuthenticatedRequest, res) => {
   try {
     const { token, platform = 'android' } = req.body;
     if (!token || typeof token !== 'string' || !token.trim()) {
@@ -598,7 +599,7 @@ router.post('/register-token', optionalAuthToken, async (req: AuthenticatedReque
       },
     });
 
-    console.log(`📱 [Device Token Registered] Token: ${cleanToken.slice(0, 20)}... User: ${userId || 'guest'} Platform: ${platform}`);
+    console.log(`📱 [Device Token Registered] User: ${userId || 'guest'} Platform: ${platform}`);
     return res.json({ success: true, message: 'Device token registered successfully', deviceId: deviceRecord.id });
   } catch (error: any) {
     console.error('Error registering device token:', error);
@@ -607,7 +608,7 @@ router.post('/register-token', optionalAuthToken, async (req: AuthenticatedReque
 });
 
 // POST /api/notifications/unregister-token - Remove token on logout
-router.post('/unregister-token', async (req, res) => {
+router.post('/unregister-token', limitTo('device-off', 300, 60), async (req, res) => {
   try {
     const { token } = req.body;
     if (token && typeof token === 'string') {
@@ -622,7 +623,7 @@ router.post('/unregister-token', async (req, res) => {
 });
 
 // POST /api/notifications/test-push - Send a test push notification to verify mobile delivery
-router.post('/test-push', authenticateToken, async (req: AuthenticatedRequest, res) => {
+router.post('/test-push', authenticateToken, limitTo('test-push', 5, 60), async (req: AuthenticatedRequest, res) => {
   try {
     const userId = req.user!.id;
     const title = req.body.title || '🔔 Linkbek Test Notification';

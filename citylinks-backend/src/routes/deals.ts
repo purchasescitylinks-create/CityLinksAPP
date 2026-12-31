@@ -1,6 +1,7 @@
 import express from 'express';
 import { cacheResponse, invalidateCache } from '../middleware/cache';
 import { prisma } from '../lib/prisma';
+import { SAMPLE_DATA } from '../lib/sampleData';
 import { createAndSendNotification } from '../services/notificationService';
 import { deleteCloudflareImage, handleImageReplacement } from '../utils/cloudflareImages';
 import { authenticateToken, isAdmin, AuthenticatedRequest } from '../middleware/auth';
@@ -72,7 +73,7 @@ const seedDealsIfEmpty = async () => {
   }
 };
 
-seedDealsIfEmpty();
+if (SAMPLE_DATA) seedDealsIfEmpty();
 
 // GET /api/deals - Fetch active deals
 router.get('/', cacheResponse(60), async (req, res) => {

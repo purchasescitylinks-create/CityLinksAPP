@@ -2,14 +2,21 @@ import express from 'express';
 import crypto from 'crypto';
 import { Order } from '@prisma/client';
 import { authenticateToken, AuthenticatedRequest } from '../middleware/auth';
-import { allowAttempt, clearAttempts, TOO_MANY } from '../middleware/limit';
+import { allowAttempt, clearAttempts, limitTo, TOO_MANY } from '../middleware/limit';
 import { refreshDriverRating, refreshShopRating, reviewOf } from '../services/ratings';
 import { mayChange, myShop } from '../services/ownership';
 import { forSale, moveOrder, ShortStock } from '../services/stock';
 import { prisma } from '../lib/prisma';
-import { ACCEPT_MINUTES, assignDriversSoon, NEW_ORDER, newCode, newPickupCode, orderNotice } from '../services/deliveries';
+import {
+  ACCEPT_MINUTES, assignDriversSoon, cancelOrder, FARTHEST_KM, kmBetween, NEW_ORDER, newCode, newPickupCode, orderNotice, ownerOf, releaseDriver,
+} from '../services/deliveries';
 
 const router = express.Router();
+
+const sameItems = (a: unknown, b: unknown) => {
+  const key = (items: any) => (items as { productId: string; quantity: number }[]).map((i) => `${i.productId}:${i.quantity}`).sort().join();
+  return key(a) === key(b);
+};
 
 const money = (value: number) => Math.round(value * 100) / 100;
 
@@ -46,7 +53,8 @@ const forDriver = <T extends { orderStatus: string }>(order: T) =>
  * Create new order from selected cart items, paid on delivery.
  * Names and prices come from the shop's products: what the caller sends for them is ignored.
  */
-router.post('/', authenticateToken, async (req: AuthenticatedRequest, res) => {
+// Every order rings a shop's phone.
+router.post('/', authenticateToken, limitTo('order-new', 30, 60), async (req: AuthenticatedRequest, res) => {
   try {
     const userId = req.user!.id;
     const { shopId, transactionRef, userLocation } = req.body;
@@ -68,6 +76,7 @@ router.post('/', authenticateToken, async (req: AuthenticatedRequest, res) => {
 
     const shop = await prisma.shop.findUnique({ where: { id: shopId }, omit: { ownerId: false } });
     if (!shop) return res.status(404).json({ error: 'Shop not found' });
+    if (shop.ownerId === userId) return res.status(409).json({ error: 'You cannot order from your own shop.' });
     const shopName = shop.name;
 
     // shortcut: the app can put products of several shops into one order, so the shop is not compared here.
@@ -98,25 +107,38 @@ router.post('/', authenticateToken, async (req: AuthenticatedRequest, res) => {
     const orderId = `ORD-${Date.now().toString(36).toUpperCase()}-${crypto.randomInt(100, 1000)}`;
     const orderOtp = newCode();
 
-    const deliveryAddress =
-      (deliveryMode === 'PICKUP' && 'Self-pickup: the customer collects it at the shop') ||
-      userLocation?.address ||
-      user?.address ||
-      'Customer Location, Haveri, Karnataka';
+    if ((user?.phone || '').replace(/\D/g, '').length < 10) {
+      return res.status(400).json({ error: 'Add your phone number to your profile first, so that the shop can reach you.' });
+    }
+    const typed = String(userLocation?.address || user?.address || '').trim().slice(0, 300);
+    if (deliveryMode === 'DELIVERY' && !typed) return res.status(400).json({ error: 'Enter the address for the delivery.' });
+    const deliveryAddress = deliveryMode === 'PICKUP' ? 'Self-pickup: the customer collects it at the shop' : typed;
 
-    const lat = userLocation?.latitude || null;
-    const lng = userLocation?.longitude || null;
+    const [lat, lng] = [Number(userLocation?.latitude) || null, Number(userLocation?.longitude) || null];
+    const km = deliveryMode === 'PICKUP' ? null : kmBetween(shop, { latitude: lat, longitude: lng });
+    if (km !== null && km > FARTHEST_KM) {
+      return res.status(409).json({ error: `${shopName} is ${Math.round(km)} km away. Shops deliver up to ${FARTHEST_KM} km. Choose another shop, or pick it up yourself.` });
+    }
 
-    const reference = typeof transactionRef === 'string' && transactionRef ? transactionRef.slice(0, 100) : `ORD-${Date.now()}`;
-    await prisma.order.create({
+    const named = typeof transactionRef === 'string' && transactionRef ? transactionRef.slice(0, 100) : null;
+    const reference = named ?? `ORD-${Date.now()}`;
+    // The same order sent twice is made once. The phone app sends no reference, so there it is the same order within a minute.
+    const twin = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`order:${userId}`}))`;
+      const same = named
+        ? await tx.order.findFirst({ where: { userId, transactionRef: named }, omit: { otp: false } })
+        : (await tx.order.findMany({ where: { userId, shopId, deliveryMode, totalAmount, userAddress: deliveryAddress, orderStatus: 'PLACED', createdAt: { gte: new Date(Date.now() - 60_000) } }, omit: { otp: false } }))
+            .find((o) => sameItems(o.items, items));
+      if (same) return same;
+      await tx.order.create({
       data: {
         id: orderId,
         userId,
         userName: user?.fullName || user?.firstName || 'Customer',
-        userPhone: user?.phone || '',
-        userAddress: String(deliveryAddress),
-        userLatitude: lat === null ? null : Number(lat),
-        userLongitude: lng === null ? null : Number(lng),
+        userPhone: user!.phone!,
+        userAddress: deliveryAddress,
+        userLatitude: lat,
+        userLongitude: lng,
         shopId,
         shopName,
         items,
@@ -129,8 +151,15 @@ router.post('/', authenticateToken, async (req: AuthenticatedRequest, res) => {
         orderStatus: 'PLACED',
         otp: orderOtp,
         deliveryMode,
+        statusAt: new Date(),
       },
+      });
+      return null;
     });
+    if (twin) {
+      const { id, shopId, shopName, deliveryMode, deliveryFee, totalAmount, paymentStatus, transactionRef, orderStatus, otp } = twin;
+      return res.status(201).json({ success: true, order: { id, shopId, shopName, deliveryMode, deliveryFee, totalAmount, paymentStatus, transactionRef, orderStatus, otp } });
+    }
 
     // Remove ordered items from the user's Cart
     try {
@@ -278,11 +307,7 @@ router.patch('/:id/release', authenticateToken, step('release', async (id, req, 
   const byDriver = !!driver && order?.driverId === driver.id;
   if (!order || (!byDriver && !found.allowed)) return res.status(404).json({ error: 'Order not found' });
   if (!order.driverId) return res.status(409).json({ error: MOVED_ON });
-  const { count } = await prisma.order.updateMany({
-    where: { id, orderStatus: 'READY', driverId: order.driverId },
-    data: { driverId: null, driverName: null, driverPhone: null, declinedBy: { push: order.driverId } },
-  });
-  if (!count) return res.status(409).json({ error: MOVED_ON });
+  if (!(await releaseDriver(id, order.driverId))) return res.status(409).json({ error: MOVED_ON });
   if (!byDriver) {
     const old = await prisma.transportProvider.findUnique({ where: { id: order.driverId } });
     await orderNotice(old?.userId, id, 'Delivery taken back', `The shop gave order #${id} to someone else. You do not have to pick it up.`, '/transport-dashboard');
@@ -332,16 +357,58 @@ router.patch('/:id/dispatch', authenticateToken, shopStep('dispatch', async (ord
   return res.json({ success: true, orderStatus: 'DISPATCHED' });
 }));
 
+const reasonOf = (req: AuthenticatedRequest) => String(req.body?.reason ?? '').replace(/\s+/g, ' ').trim().slice(0, 200);
+
+/** PATCH /api/orders/:id/cancel - The customer cancels, as long as no delivery partner comes for the order */
+router.patch('/:id/cancel', authenticateToken, step('cancel', async (id, req, res) => {
+  const order = await prisma.order.findFirst({ where: { id, userId: req.user!.id } });
+  if (!order) return res.status(404).json({ error: 'Order not found' });
+  const reason = reasonOf(req);
+  if (!(await cancelOrder(order, ['PLACED', 'CONFIRMED', 'READY'], `the customer cancelled it${reason ? ` (${reason})` : ''}`, 'customer', null))) {
+    return res.status(409).json({ error: 'This order is already on its way or closed. It cannot be cancelled any more.' });
+  }
+  return res.json({ success: true, orderStatus: 'CANCELLED' });
+}));
+
+/** PATCH /api/orders/:id/reject - The shop turns an order down, or cancels it before it leaves the shop */
+router.patch('/:id/reject', authenticateToken, shopStep('reject', async (order, req, res) => {
+  const reason = reasonOf(req) || 'the shop cannot fulfil it';
+  if (!(await cancelOrder(order, ['PLACED', 'CONFIRMED', 'READY'], reason, 'shop'))) return res.status(409).json({ error: MOVED_ON });
+  return res.json({ success: true, orderStatus: 'CANCELLED' });
+}));
+
+/** PATCH /api/orders/:id/return - The driver could not deliver and brings the order back. The driver is free for other work. */
+router.patch('/:id/return', authenticateToken, step('return', async (id, req, res) => {
+  const driver = await driverOf(req);
+  const returnReason = reasonOf(req);
+  if (!returnReason) return res.status(400).json({ error: 'Say why the order could not be delivered.' });
+  const order = driver ? await prisma.order.findFirst({ where: { id, driverId: driver.id } }) : null;
+  if (!driver || !order) return res.status(404).json({ error: 'Order not found' });
+  const { count } = await prisma.order.updateMany({ where: { id, driverId: driver.id, orderStatus: 'DISPATCHED', returnReason: null }, data: { returnReason } });
+  if (!count) return res.status(409).json({ error: MOVED_ON });
+  await orderNotice(order.userId, id, '↩️ Delivery did not work', `Order #${id} could not be delivered: ${returnReason}. It goes back to ${order.shopName || 'the shop'}. You pay nothing.`);
+  await orderNotice(await ownerOf(order.shopId), id, '↩️ Order comes back', `${driver.name} (${driver.phone}) could not deliver order #${id}: ${returnReason}. Confirm when you have it back.`, '/received-orders');
+  void assignDriversSoon();
+  return res.json({ success: true });
+}));
+
+/** PATCH /api/orders/:id/returned - The shop has the parcel back: the order ends and its items are in the stock again */
+router.patch('/:id/returned', authenticateToken, shopStep('returned', async (order, req, res) => {
+  if (order.driverId && !order.returnReason) return res.status(409).json({ error: 'The delivery partner still has this order.' });
+  const reason = order.returnReason || reasonOf(req) || 'it could not be delivered';
+  if (!(await moveOrder(order.id, ['DISPATCHED'], { orderStatus: 'CANCELLED', cancelReason: reason }))) return res.status(409).json({ error: MOVED_ON });
+  if (!order.driverId) await orderNotice(order.userId, order.id, '❌ Order cancelled', `Order #${order.id} is cancelled: ${reason}. You pay nothing.`);
+  return res.json({ success: true, orderStatus: 'CANCELLED' });
+}));
+
 /**
  * PATCH /api/orders/:id/receive
  * Customer marks order as received (delivered)
  */
 router.patch('/:id/receive', authenticateToken, step('receive', async (id, req, res) => {
-  const { count } = await prisma.order.updateMany({
-    where: { id, userId: req.user!.id, orderStatus: 'DISPATCHED' },
-    data: { orderStatus: 'DELIVERED' },
-  });
-  if (count === 0) return res.status(404).json({ error: 'You have no such order on its way.' });
+  const mine = await prisma.order.findFirst({ where: { id, userId: req.user!.id, returnReason: null } });
+  // Whoever says that the order is here also paid for it.
+  if (!mine || !(await moveOrder(id, ['DISPATCHED'], { orderStatus: 'DELIVERED', paymentStatus: 'PAID' }))) return res.status(404).json({ error: 'You have no such order on its way.' });
   void assignDriversSoon(); // its driver is free again
   return res.json({ success: true, orderStatus: 'DELIVERED' });
 }));
@@ -373,7 +440,7 @@ router.post('/:id/verify-otp', authenticateToken, step('verify-otp', async (id, 
   }
 
   const from = byDriver ? ['DISPATCHED'] : ['PLACED', 'CONFIRMED', 'READY', 'DISPATCHED'];
-  if (!(await moveOrder(id, from, { orderStatus: 'DELIVERED', paymentStatus: 'PAID' }, order.driverId))) return res.status(409).json({ error: MOVED_ON });
+  if (!(await moveOrder(id, from, { orderStatus: 'DELIVERED', paymentStatus: 'PAID', returnReason: null }, order.driverId))) return res.status(409).json({ error: MOVED_ON });
   await clearAttempts(`order:${id}`);
 
   const pickup = order.deliveryMode === 'PICKUP';

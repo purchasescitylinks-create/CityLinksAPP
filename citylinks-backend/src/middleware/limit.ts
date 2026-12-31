@@ -1,6 +1,7 @@
-import type { Request } from 'express';
+import type { NextFunction, Request, Response } from 'express';
 import { prisma } from '../lib/prisma';
 import { visitorOf } from '../lib/visitor';
+import type { AuthenticatedRequest } from './auth';
 
 // Counted in the database, so that all processes count together. The table is made in services/ownership.ts.
 
@@ -41,3 +42,11 @@ export const clearAttempts = (key: string) =>
 export const forgetOldAttempts = () => prisma.$executeRaw`DELETE FROM "Attempt" WHERE "resetAt" <= NOW()`;
 
 export const TOO_MANY = 'Too many attempts. Please try again later.';
+
+/** For a route: at most `max` requests of one person, or of one address when nobody is signed in. Goes after the sign-in check. */
+export const limitTo = (name: string, max: number, minutes: number) => async (req: Request, res: Response, next: NextFunction) => {
+  const user = (req as AuthenticatedRequest).user;
+  const who = user?.id ?? visitorOf(req);
+  if (who && !(await allowAttempt(`${name}:${user ? '' : 'from:'}${who}`, max, minutes))) return res.status(429).json({ error: TOO_MANY });
+  next();
+};

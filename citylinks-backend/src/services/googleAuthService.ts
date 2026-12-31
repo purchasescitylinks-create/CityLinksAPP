@@ -79,7 +79,7 @@ export async function upsertGoogleUser(profile: VerifiedGoogleProfile, forWebsit
         fullName: user.fullName || cleanName,
       },
     });
-    console.log(`👤 [GoogleAuth] Existing user authenticated: ${cleanEmail} (${user.role})`);
+    console.log(`👤 [GoogleAuth] Existing user authenticated (${user.role})`);
   } else {
     const nameParts = cleanName.split(' ');
     const firstName = nameParts[0] || cleanName;
@@ -98,7 +98,7 @@ export async function upsertGoogleUser(profile: VerifiedGoogleProfile, forWebsit
         role: 'CUSTOMER',
       },
     });
-    console.log(`✨ [GoogleAuth] New user registered via Google: ${cleanEmail}`);
+    console.log('✨ [GoogleAuth] New user registered via Google');
   }
 
   const isProfileComplete = Boolean(user.firstName || user.phone);

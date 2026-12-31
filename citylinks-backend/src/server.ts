@@ -4,10 +4,11 @@ import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
 
-dotenv.config();
+dotenv.config({ quiet: true });
 
 const app = express();
 import { prisma } from './lib/prisma';
+import { serveMetrics, watchRequests } from './lib/monitor';
 import { PROXIES } from './lib/visitor';
 import { answerErrors, hideServerErrors, limitFlood, securityHeaders } from './middleware/protect';
 const PORT = process.env.PORT || 5000;
@@ -25,17 +26,20 @@ import adminRoutes from './routes/admin';
 import orderRoutes from './routes/orders';
 import uploadRoutes from './routes/upload';
 import limitRoutes from './routes/limits';
-import { seedAll } from '../prisma/seed';
+import { seedAll, seedLists } from '../prisma/seed';
+import { SAMPLE_DATA } from './lib/sampleData';
 import { deduplicateDatabase } from './services/deduplicationService';
 import { prepareDatabase } from './services/ownership';
-import { assignDriversSoon, cancelUnaccepted } from './services/deliveries';
+import { assignDriversSoon, cancelUnaccepted, endWaiting } from './services/deliveries';
+import { businessNumbers, jobWorked } from './services/numbers';
+import { endUnansweredRides } from './services/rides';
 import { listenForNews } from './lib/shared';
 import { invalidateCache } from './middleware/cache';
 import { forgetOldAttempts } from './middleware/limit';
 
 app.set('trust proxy', PROXIES);
 app.disable('x-powered-by');
-app.use(securityHeaders, hideServerErrors, limitFlood);
+app.use(watchRequests, securityHeaders, hideServerErrors, limitFlood);
 app.use(cors());
 app.use(express.json({ limit: '15mb' }));
 app.use(express.urlencoded({ extended: true, limit: '15mb' }));
@@ -148,8 +152,10 @@ function startJobs() {
   // Background job: orders that found no free delivery partner try again
   setInterval(assignDriversSoon, 30 * 1000);
 
-  // Background job: orders that the shop did not accept in time
-  setInterval(() => cancelUnaccepted().catch((err) => console.error('[Orders] Could not cancel late orders:', err)), 30 * 1000);
+  // Background jobs: orders and rides that would wait for ever
+  for (const [name, job] of Object.entries({ cancelUnaccepted, endWaiting, endUnansweredRides })) {
+    setInterval(() => job().then(() => jobWorked(name)).catch((err) => console.error(`[Jobs] ${name} failed:`, err)), 30 * 1000);
+  }
 }
 
 async function serve() {
@@ -188,6 +194,7 @@ if (process.env.CITYLINKS_WORKER) {
   prepareDatabase()
     .then(async () => {
       startJobs();
+      serveMetrics(businessNumbers);
       // PM2's own cluster mode already starts several.
       if (WORKERS > 1 && cluster.isPrimary) {
         startWorkers(WORKERS);
@@ -195,8 +202,7 @@ if (process.env.CITYLINKS_WORKER) {
       } else {
         await serve();
       }
-      // Ensure database is completely seeded and deduplicated on startup
-      return seedAll()
+      return (SAMPLE_DATA ? seedAll() : seedLists())
         .then(() => deduplicateDatabase())
         .then(() => invalidateCache())
         .catch((err) => console.error('[Server Seed/Deduplication Error]:', err));

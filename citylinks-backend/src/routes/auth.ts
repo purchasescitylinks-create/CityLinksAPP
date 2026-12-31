@@ -7,10 +7,12 @@ import { z } from 'zod';
 import { invalidateCache } from '../middleware/cache';
 import { authenticateToken, isAdmin, SignedInUser } from '../middleware/auth';
 import { allowAddress, allowAttempt, clearAttempts, takeBackAddress, TOO_MANY } from '../middleware/limit';
+import { mails } from '../services/numbers';
 import { prisma } from '../lib/prisma';
 import { signToken } from '../lib/token';
 import { fromWebsite, visitorOf } from '../lib/visitor';
 import { holdsRole, PartnerRole, PARTNER_ROLES } from '../services/ownership';
+import { openPartnerWork, openWork } from '../services/openWork';
 import { verifyGoogleToken, upsertGoogleUser } from '../services/googleAuthService';
 import { deleteMultipleCloudflareImages, handleImageReplacement } from '../utils/cloudflareImages';
 
@@ -168,10 +170,12 @@ router.post('/register', async (req, res) => {
       subject: 'Your Linkbek Verification Code',
       text: `Your verification code is: ${otp}. It will expire in 120 seconds.`,
       html: emailHtml,
-    }).then((info) => {
-      console.log(`Email successfully sent to ${email} (Message ID: ${info.messageId})`);
+    }).then(() => {
+      mails.inc({ result: 'sent' });
+      console.log('Email successfully sent');
     }).catch((mailErr: any) => {
-      console.log("Mail error:", mailErr);
+      mails.inc({ result: 'failed' });
+      console.error("Mail error:", mailErr);
     });
 
     // Automatically expire the OTP in the database after 120 seconds
@@ -184,7 +188,7 @@ router.post('/register', async (req, res) => {
             where: { email },
             data: { otp: null, otpExpiresAt: null },
           });
-          console.log(`OTP automatically expired and removed for ${email}`);
+          console.log('OTP automatically expired and removed');
         }
       } catch (e) {
         console.error("Failed to auto-expire OTP", e);
@@ -242,10 +246,12 @@ router.post('/resend-otp', async (req, res) => {
       subject: 'Your New Linkbek Verification Code',
       text: `Your new verification code is: ${otp}. It will expire in 120 seconds.`,
       html: emailHtml,
-    }).then((info) => {
-      console.log(`Resend email successfully sent to ${email} (Message ID: ${info.messageId})`);
+    }).then(() => {
+      mails.inc({ result: 'sent' });
+      console.log('Resend email successfully sent');
     }).catch((mailErr: any) => {
-      console.log("Resend Mail error:", mailErr);
+      mails.inc({ result: 'failed' });
+      console.error("Resend Mail error:", mailErr);
     });
 
     setTimeout(async () => {
@@ -256,7 +262,7 @@ router.post('/resend-otp', async (req, res) => {
             where: { email },
             data: { otp: null, otpExpiresAt: null },
           });
-          console.log(`Resend OTP expired and removed for ${email}`);
+          console.log('Resend OTP expired and removed');
         }
       } catch (e) {
         console.error("Failed to auto-expire resend OTP", e);
@@ -560,10 +566,13 @@ router.post('/google', async (req, res) => {
       });
     }
 
+    // Every try asks Google.
+    if (!(await allowAddress(req, 'login'))) return res.status(429).json({ error: TOO_MANY });
     const verified = await verifyGoogleToken(idToken, accessToken);
     if (!verified) {
       return res.status(401).json({ error: 'Invalid, expired, or unverified Google token.' });
     }
+    await takeBackAddress(req, 'login');
 
     const { user, token, isProfileComplete } = await upsertGoogleUser(verified, fromWebsite(req));
 
@@ -632,10 +641,12 @@ router.post('/forgot-password', async (req, res) => {
       subject: 'Your Linkbek Password Reset Code',
       text: `Your password reset code is: ${otp}. It will expire in 120 seconds.`,
       html: emailHtml,
-    }).then((info) => {
-      console.log(`Password reset email sent to ${email} (Message ID: ${info.messageId})`);
+    }).then(() => {
+      mails.inc({ result: 'sent' });
+      console.log('Password reset email sent');
     }).catch((mailErr: any) => {
-      console.log("Password reset mail error:", mailErr);
+      mails.inc({ result: 'failed' });
+      console.error("Password reset mail error:", mailErr);
     });
 
     setTimeout(async () => {
@@ -646,7 +657,7 @@ router.post('/forgot-password', async (req, res) => {
             where: { email },
             data: { otp: null, otpExpiresAt: null },
           });
-          console.log(`Password reset OTP auto-expired for ${email}`);
+          console.log('Password reset OTP auto-expired');
         }
       } catch (e) {
         console.error("Failed to auto-expire reset OTP", e);
@@ -819,6 +830,9 @@ router.delete('/role-account', authenticateToken, async (req: any, res) => {
       return res.status(400).json({ error: 'Customer accounts do not have a specialized role to delete.' });
     }
 
+    const open = await openPartnerWork(ownerId, { shop: targetRole === 'MERCHANT', driver: targetRole === 'TRANSPORT' });
+    if (open) return res.status(409).json({ error: open });
+
     // Only records that belong to this account. A matching name, phone or e-mail is no proof.
     const requests = await prisma.joinRequest.findMany({ where: { userId: ownerId, role: targetRole } });
     const shops = targetRole === 'MERCHANT' ? await prisma.shop.findMany({ where: { ownerId }, include: { products: true } }) : [];
@@ -836,15 +850,14 @@ router.delete('/role-account', authenticateToken, async (req: any, res) => {
     const products = shops.flatMap((s) => s.products);
     const ids = (rows: { id: string }[]) => ({ in: rows.map((r) => r.id) });
 
+    // Orders and rides stay: they are the history of the customers too.
     const [updatedUser] = await prisma.$transaction([
       prisma.user.update({ where: { id: ownerId }, data: { role: 'CUSTOMER' } }),
       prisma.marketplaceItem.deleteMany({ where: { entity_id: ids([...shops, ...products, ...services, ...digital, ...drivers]) } }),
       prisma.deal.deleteMany({ where: { id: ids(deals) } }),
-      prisma.order.deleteMany({ where: { shopId: ids(shops) } }),
       prisma.shop.deleteMany({ where: { id: ids(shops) } }), // takes its products and their cart lines along
       prisma.service.deleteMany({ where: { id: ids(services) } }),
       prisma.digitalServiceProvider.deleteMany({ where: { id: ids(digital) } }),
-      prisma.rideBooking.deleteMany({ where: { driverId: ids(drivers) } }),
       prisma.transportProvider.deleteMany({ where: { id: ids(drivers) } }), // takes its vehicles along
       prisma.joinRequest.deleteMany({ where: { userId: ownerId, role: targetRole } }),
     ]);
@@ -874,9 +887,18 @@ router.delete('/role-account', authenticateToken, async (req: any, res) => {
 router.delete('/account', authenticateToken, async (req: any, res) => {
   try {
     const userId = req.user.id;
+    const open = await openWork(userId);
+    if (open) return res.status(409).json({ error: open });
     const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
     const requests = await prisma.joinRequest.findMany({ where: { userId } });
     const drivers = await prisma.transportProvider.findMany({ where: { userId } });
+    // Nobody could answer for these any more.
+    const owned = { where: { ownerId: userId } };
+    const [shops, services, digital, deals] = await Promise.all([
+      prisma.shop.findMany({ ...owned, include: { products: true } }), prisma.service.findMany(owned),
+      prisma.digitalServiceProvider.findMany(owned), prisma.deal.findMany(owned),
+    ]);
+    const listed = [...shops, ...shops.flatMap((s) => s.products), ...services, ...digital];
 
     await prisma.$transaction([
       // The driver stays for the passengers' ride history, without papers and out of the search.
@@ -884,6 +906,11 @@ router.delete('/account', authenticateToken, async (req: any, res) => {
         where: { userId },
         data: { userId: null, isAvailable: false, drivingLicense: null, drivingLicensePhoto: null, aadhaarNumber: null, aadhaarPhoto: null },
       }),
+      prisma.marketplaceItem.deleteMany({ where: { entity_id: { in: listed.map((r) => r.id) } } }),
+      prisma.deal.deleteMany(owned),
+      prisma.shop.deleteMany(owned), // takes its products and their cart lines along
+      prisma.service.deleteMany(owned),
+      prisma.digitalServiceProvider.deleteMany(owned),
       prisma.user.delete({ where: { id: userId } }),
     ]);
 
@@ -891,9 +918,10 @@ router.delete('/account', authenticateToken, async (req: any, res) => {
       user.avatarUrl,
       ...requests.flatMap((r) => [r.imageUrl, r.drivingLicensePhoto, r.aadhaarPhoto]),
       ...drivers.flatMap((d) => [d.drivingLicensePhoto, d.aadhaarPhoto]),
+      ...[...listed, ...deals].map((r) => r.imageUrl),
     ]);
 
-    invalidateCache(`user:${userId}`);
+    invalidateCache();
     console.log(`[Account Deleted] User ${userId} permanently removed.`);
 
     res.json({ message: 'Account permanently deleted successfully' });

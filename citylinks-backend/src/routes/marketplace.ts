@@ -1,6 +1,7 @@
 import express from 'express';
 import { cacheResponse, invalidateCache } from '../middleware/cache';
 import { prisma } from '../lib/prisma';
+import { SAMPLE_DATA } from '../lib/sampleData';
 import { createAndSendNotification } from '../services/notificationService';
 import { deleteCloudflareImage, handleImageReplacement } from '../utils/cloudflareImages';
 import { authenticateToken, isAdmin, requireAdmin, AuthenticatedRequest } from '../middleware/auth';
@@ -301,7 +302,7 @@ const seedMarketplaceIfEmpty = async () => {
 };
 
 // Seed on startup
-seedMarketplaceIfEmpty();
+if (SAMPLE_DATA) seedMarketplaceIfEmpty();
 
 // Helper for service category emojis
 const getCategoryEmoji = (category: string): string => {
@@ -364,7 +365,7 @@ router.get('/popular', async (req, res) => {
       longitude: shop.longitude,
       address: shop.address,
       rating: shop.rating,
-      reviewCount: shop.reviewCount || 150,
+      reviewCount: shop.reviewCount ?? 0,
       isPopular: shop.isPopular,
       isFeatured: shop.isFeatured,
       isSponsored: Boolean(shop.isSponsored),
@@ -484,9 +485,9 @@ router.get('/featured-services', async (req, res) => {
       providerName: s.providerName,
       provider: s.providerName,
       phone: s.phone,
-      rating: s.rating ?? 4.8,
-      reviewCount: s.reviewCount || 180,
-      reviews: s.reviewCount || 180,
+      rating: s.rating,
+      reviewCount: s.reviewCount ?? 0,
+      reviews: s.reviewCount ?? 0,
       isFeatured: Boolean(s.isFeatured),
       isPopular: Boolean(s.isPopular),
       isSponsored: Boolean(s.isSponsored),
@@ -607,7 +608,6 @@ router.post('/digital-providers', authenticateToken, async (req: AuthenticatedRe
         description: description ? description.trim() : null,
         imageUrl: imageUrl && typeof imageUrl === 'string' && imageUrl.trim().length > 0 ? imageUrl.trim() : null,
         badge: badge ? badge.trim() : 'Verified',
-        rating: 4.9,
         isAvailable: Boolean(isAvailable),
       },
     });

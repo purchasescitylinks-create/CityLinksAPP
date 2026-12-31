@@ -65,6 +65,11 @@ async function partner(name: string, role: string, serviceType = 'Grocery'): Pro
   return { ...p, business };
 }
 
+/** Makes two equal orders two orders */
+const ref = () => ({ transactionRef: `T-${run}-${n++}` });
+/** About 5 km apart */
+const TRIP = { pickupLat: 14.79, pickupLng: 75.4, destinationLat: 14.83, destinationLng: 75.4 };
+
 let admin: Person, customer: Person, stranger: Person;
 let shop: Awaited<ReturnType<typeof partner>>, rival: typeof shop, worker: typeof shop, studio: typeof shop, driver: typeof shop, driver2: typeof shop;
 let shopId: string, productId: string;
@@ -215,7 +220,7 @@ test('services and offers can only be changed by their owner', async () => {
     }
   }
   const changed = await want(200, worker.token, 'PUT', `/services/${own.id}`, { title: 'Fix pipes', isFeatured: true, rating: 1 });
-  assert.deepEqual([changed.title, changed.isFeatured, changed.rating], ['Fix pipes', false, 4.9]);
+  assert.deepEqual([changed.title, changed.isFeatured, changed.rating], ['Fix pipes', false, null]);
   await want(200, studio.token, 'PATCH', `/marketplace/digital-providers/${site.id}/availability`, { isAvailable: false });
   await want(200, shop.token, 'DELETE', `/deals/${offer.id}`);
   await want(200, admin.token, 'DELETE', `/services/${own.id}`);
@@ -223,7 +228,7 @@ test('services and offers can only be changed by their owner', async () => {
 
 test('orders cost what the shop says and only the shop and the customer handle them', async () => {
   const cheap = {
-    shopId, items: [{ productId, quantity: 2, price: 0.01, itemTotal: 0.02 }], subtotal: 0.02, deliveryFee: -5, totalAmount: 1,
+    userLocation: { address: 'A' }, shopId, items: [{ productId, quantity: 2, price: 0.01, itemTotal: 0.02 }], subtotal: 0.02, deliveryFee: -5, totalAmount: 1,
     paymentMethod: 'UPI', paymentStatus: 'PAID', transactionRef: 'WEB-1',
   };
   await want(401, null, 'POST', '/orders', cheap);
@@ -252,7 +257,7 @@ test('orders cost what the shop says and only the shop and the customer handle t
   await want(200, shop.token, 'POST', `/orders/${order.id}/verify-otp`, { otp: order.otp });
   await want(409, shop.token, 'PATCH', `/orders/${order.id}/dispatch`);
 
-  const second = (await want(201, customer.token, 'POST', '/orders', { shopId, items: [{ productId, quantity: 4 }] })).order;
+  const second = (await want(201, customer.token, 'POST', '/orders', { shopId, items: [{ productId, quantity: 4 }], userLocation: { address: 'A' } })).order;
   assert.equal(second.totalAmount, 244); // free delivery above 200
   for (let i = 0; i < 8; i++) await want(400, shop.token, 'POST', `/orders/${second.id}/verify-otp`, { otp: second.otp === '1000' ? '1001' : '1000' });
   await want(429, shop.token, 'POST', `/orders/${second.id}/verify-otp`, { otp: second.otp });
@@ -263,7 +268,7 @@ test('orders cost what the shop says and only the shop and the customer handle t
 test('a packed order goes to a delivery partner, who gets the address only with the code of the shop', async () => {
   const wrong = (code: string) => (code === '1000' ? '1001' : '1000');
   const place = async (more: object = {}) =>
-    (await want(201, customer.token, 'POST', '/orders', { shopId, items: [{ productId, quantity: 1 }], userLocation: { address: 'Secret Street 7' }, ...more })).order;
+    (await want(201, customer.token, 'POST', '/orders', { shopId, items: [{ productId, quantity: 1 }], userLocation: { address: 'Secret Street 7' }, ...ref(), ...more })).order;
   const seenBy = async (who: Person, path: string, id: string) => (await want(200, who.token, 'GET', path)).orders.find((o: any) => o.id === id);
   const inShop = (id: string) => seenBy(shop, '/orders/shop/my-shop', id);
   const carriedBy = (who: Person, id: string) => seenBy(who, '/orders/deliveries', id);
@@ -413,7 +418,7 @@ test('driver papers stay private and only the driver changes the profile', async
 
 test('a ride belongs to its passenger and its driver', async () => {
   const driverId = (await want(200, driver.token, 'GET', '/transport/driver/me')).driver.id;
-  const request = { driverId, distanceKm: 5, pickupAddress: 'A', destinationAddress: 'B', userPhone: customer.phone, userId: stranger.id };
+  const request = { driverId, distanceKm: 5, ...TRIP, pickupAddress: 'A', destinationAddress: 'B', userPhone: customer.phone, userId: stranger.id };
   await want(401, null, 'POST', '/transport/book', request);
   const { booking } = await want(200, customer.token, 'POST', '/transport/book', request);
   assert.equal(booking.otp, null);
@@ -519,7 +524,7 @@ test('records from before the owner column get their owner, others get none', as
 test('an accepted order holds the stock, and it goes down when the parcel leaves the shop', async () => {
   const tea = (await want(201, shop.token, 'POST', '/shops/my-shop/products', { name: `Tea ${run}`, price: 10, stock: 5 })).product.id;
   const order = async (quantity: number, more = {}) =>
-    (await want(201, customer.token, 'POST', '/orders', { shopId, items: [{ productId: tea, quantity }], userLocation: { address: 'A' }, ...more })).order;
+    (await want(201, customer.token, 'POST', '/orders', { shopId, items: [{ productId: tea, quantity }], userLocation: { address: 'A' }, ...ref(), ...more })).order;
   const act = (status: number, id: string, move: string) => want(status, shop.token, 'PATCH', `/orders/${id}/${move}`);
   const stock = async () => {
     const own = (await want(200, shop.token, 'GET', '/shops/my-shop')).shop.products.find((p: any) => p.id === tea);
@@ -567,7 +572,7 @@ test('an accepted order holds the stock, and it goes down when the parcel leaves
 test('an order the shop does not accept within 5 minutes is cancelled', async () => {
   const { cancelUnaccepted } = await import('../src/services/deliveries');
   const place = async (minutesAgo: number) => {
-    const { id } = (await want(201, customer.token, 'POST', '/orders', { shopId, items: [{ productId, quantity: 1 }], userLocation: { address: 'A' } })).order;
+    const { id } = (await want(201, customer.token, 'POST', '/orders', { shopId, items: [{ productId, quantity: 1 }], userLocation: { address: 'A' }, ...ref() })).order;
     await prisma.order.update({ where: { id }, data: { createdAt: new Date(Date.now() - minutesAgo * 60_000) } });
     return id as string;
   };
@@ -598,6 +603,7 @@ test('approving never takes a shop from its owner', async () => {
 });
 
 test('closing a business removes only the own one', async () => {
+  await onlyOnline();
   // Same phone, name and shop name as the victim
   await want(200, rival.token, 'PUT', '/auth/profile', { phone: shop.phone, fullName: shop.name });
   const { user } = await want(200, rival.token, 'DELETE', '/auth/role-account', { role: 'MERCHANT' });
@@ -607,6 +613,7 @@ test('closing a business removes only the own one', async () => {
   await want(403, admin.token, 'DELETE', '/auth/role-account', {});
   await want(200, driver2.token, 'DELETE', '/auth/account');
   assert.equal(await prisma.transportProvider.count({ where: { name: driver2.business, aadhaarNumber: null, isAvailable: false } }), 1);
+  driver2 = await partner('Thirddriver', 'TRANSPORT'); // for the tests below
 });
 
 // ---- What attackers try on every website ----
@@ -684,6 +691,37 @@ test('one address cannot try many accounts or open many', async () => {
   const answers = await Promise.all(Array.from({ length: 35 }, (_, i) => signUp(i)));
   assert.equal(answers.filter((a) => a.status === 200).length, 30);
   assert.equal(answers.filter((a) => a.status === 429).length, 5);
+});
+
+test('no route takes requests without end', async () => {
+  const busy = await person('Busy');
+  const address = newAddress();
+  const use = (key: string, max: number) => prisma.$executeRaw`INSERT INTO "Attempt" ("key", "count", "resetAt") VALUES (${key}, ${max}, NOW() + INTERVAL '1 hour')`;
+  for (const [name, max, method, path] of [
+    ['order-new', 30, 'POST', '/orders'], ['apply', 20, 'POST', '/join-requests'], ['product', 300, 'POST', '/shops/my-shop/products'],
+    ['driver', 20, 'POST', '/transport/driver/register'], ['vehicle', 20, 'POST', '/transport/driver/vehicles'], ['photo', 60, 'POST', '/upload'],
+    ['device', 300, 'POST', '/notifications/register-token'], ['test-push', 5, 'POST', '/notifications/test-push'],
+  ] as const) {
+    await use(`${name}:${busy.id}`, max - 1);
+    assert.notEqual((await call(busy.token, method, path, {})).status, 429, `${path} refuses too early`);
+    await want(429, busy.token, method, path, {});
+    assert.notEqual((await call(stranger.token, method, path, {})).status, 429, `${path} also stops others`);
+  }
+  for (const [name, max, path] of [
+    ['fare', 300, '/transport/calculate-fare'], ['device', 300, '/notifications/register-token'], ['device-off', 300, '/notifications/unregister-token'], ['login', 40, '/auth/google'],
+  ] as const) {
+    const google = name === 'login'; // only the refusal: a try that is allowed would ask Google
+    await use(google ? `from:login:${address}` : `${name}:from:${address}`, google ? max : max - 1);
+    if (!google) assert.notEqual((await call(null, 'POST', path, {}, from(address))).status, 429, `${path} refuses too early`);
+    await want(429, null, 'POST', path, { accessToken: 'x' }, from(address));
+  }
+
+  // Every other change: cart, profile, ratings and so on. Reading goes on.
+  const cart = () => call(busy.token, 'DELETE', '/cart/clear');
+  assert.equal((await cart()).status, 200);
+  await prisma.$executeRaw`UPDATE "Attempt" SET "count" = 600 WHERE "key" = ${`write:${busy.id}`}`;
+  assert.equal((await cart()).status, 429);
+  await want(200, busy.token, 'GET', '/auth/profile');
 });
 
 test('an address with IPv6 cannot escape by changing its last half', async () => {
@@ -772,4 +810,253 @@ test('answers carry the security headers', async () => {
     ['x-powered-by', 'x-content-type-options', 'x-frame-options', 'strict-transport-security'].map((name) => headers.get(name)),
     [null, 'nosniff', 'DENY', 'max-age=15552000'],
   );
+});
+
+// --- Orders and rides that end well also when something goes wrong ---
+
+const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000);
+const newOrder = async (more: object = {}, who = customer) =>
+  (await want(201, who.token, 'POST', '/orders', { shopId, items: [{ productId, quantity: 2 }], userLocation: { address: 'Main Road 1' }, ...ref(), ...more })).order;
+const orderNow = (id: string) => prisma.order.findUniqueOrThrow({ where: { id }, omit: { pickupOtp: false, stockHeld: false } });
+const held = async () => { const { stock, heldStock } = await prisma.product.findUniqueOrThrow({ where: { id: productId } }); return [stock, heldStock]; };
+const byShop = (status: number, id: string, move: string, body?: object) => want(status, shop.token, 'PATCH', `/orders/${id}/${move}`, body);
+const told = (who: Person, id: string, title: RegExp) =>
+  prisma.notification.findMany({ where: { userId: who.id, message: { contains: id } } }).then((all) => all.filter((x) => title.test(x.title)).length);
+const profileOf = (who: Person) => prisma.transportProvider.findFirstOrThrow({ where: { userId: who.id } });
+/** Ends everything that runs and leaves only these drivers online. */
+async function onlyOnline(...who: Person[]) {
+  await prisma.rideBooking.updateMany({ where: { status: { notIn: ['COMPLETED', 'CANCELLED'] } }, data: { status: 'CANCELLED' } });
+  await prisma.order.updateMany({ where: { orderStatus: { notIn: ['DELIVERED', 'CANCELLED'] } }, data: { orderStatus: 'CANCELLED' } });
+  await prisma.product.update({ where: { id: productId }, data: { heldStock: 0 } });
+  await prisma.$executeRaw`DELETE FROM "Attempt" WHERE "key" LIKE 'order-new:%'`; // these tests order more than one person does in an hour
+  await prisma.transportProvider.updateMany({ data: { isAvailable: false } });
+  await prisma.transportProvider.updateMany({ where: { userId: { in: who.map((w) => w.id) } }, data: { isAvailable: true } });
+}
+
+test('the customer can cancel and the shop can turn an order down, and the stock is free again', async () => {
+  await onlyOnline();
+  const [stock] = await held();
+  const placed = await newOrder();
+  await want(404, stranger.token, 'PATCH', `/orders/${placed.id}/cancel`);
+  await want(404, shop.token, 'PATCH', `/orders/${placed.id}/cancel`);
+  await want(200, customer.token, 'PATCH', `/orders/${placed.id}/cancel`, { reason: 'Changed my mind' });
+  await want(409, customer.token, 'PATCH', `/orders/${placed.id}/cancel`);
+  await byShop(409, placed.id, 'accept');
+  assert.deepEqual([(await orderNow(placed.id)).cancelReason, await told(shop, placed.id, /New order/), await told(shop, placed.id, /cancelled/)], ['the customer cancelled it (Changed my mind)', 0, 1]);
+
+  const accepted = await newOrder();
+  await byShop(200, accepted.id, 'accept');
+  assert.deepEqual(await held(), [stock, 2]);
+  await want(200, customer.token, 'PATCH', `/orders/${accepted.id}/cancel`);
+  assert.deepEqual(await held(), [stock, 0]);
+
+  const refused = await newOrder();
+  await want(403, rival.token, 'PATCH', `/orders/${refused.id}/reject`);
+  await want(403, customer.token, 'PATCH', `/orders/${refused.id}/reject`);
+  await byShop(200, refused.id, 'accept');
+  await byShop(200, refused.id, 'ready');
+  await byShop(200, refused.id, 'reject', { reason: 'No rice left' });
+  assert.deepEqual([await held(), await told(customer, refused.id, /cancelled/)], [[stock, 0], 1]);
+  assert.equal((await want(200, customer.token, 'GET', '/orders/my-orders')).orders.find((o: any) => o.id === refused.id).cancelReason, 'No rice left');
+
+  // Not once a delivery partner comes for it; the shop still can, and the driver is told
+  await onlyOnline(driver);
+  const coming = await newOrder();
+  await byShop(200, coming.id, 'accept');
+  await byShop(200, coming.id, 'ready');
+  await want(409, customer.token, 'PATCH', `/orders/${coming.id}/cancel`);
+  await byShop(200, coming.id, 'reject');
+  assert.equal(await told(driver, coming.id, /Delivery cancelled/), 1);
+  // Both at once: only one wins
+  const race = await newOrder();
+  const both = await Promise.all([call(customer.token, 'PATCH', `/orders/${race.id}/cancel`), call(shop.token, 'PATCH', `/orders/${race.id}/accept`)]);
+  assert.ok(both.some((r) => r.status === 200));
+  assert.deepEqual(await held(), [stock, (await orderNow(race.id)).orderStatus === 'CONFIRMED' ? 2 : 0]);
+});
+
+test('an accepted order never waits for ever', async () => {
+  const { endWaiting, WAITING, FETCH_MINUTES } = await import('../src/services/deliveries');
+  await onlyOnline();
+  const [stock] = await held();
+  const since = (id: string, minutes: number) => prisma.order.update({ where: { id }, data: { statusAt: minutesAgo(minutes) } });
+  const make = async (ready: boolean, more = {}) => {
+    const { id } = await newOrder(more);
+    await byShop(200, id, 'accept');
+    if (ready) await byShop(200, id, 'ready');
+    return id as string;
+  };
+  const cases = [
+    { id: await make(false), ...WAITING.pack, who: shop, title: /waits for packing/ },
+    { id: await make(true), ...WAITING.driver, who: customer, title: /Looking for a delivery partner/ },
+    { id: await make(true, { deliveryMode: 'PICKUP' }), ...WAITING.collect, who: customer, title: /is waiting/ },
+  ];
+  for (const { id, remind } of cases) await since(id, remind + 1);
+  await Promise.all([endWaiting(), endWaiting()]);
+  await endWaiting();
+  for (const { id, who, title } of cases) assert.deepEqual([await told(who, id, title), (await orderNow(id)).orderStatus !== 'CANCELLED'], [1, true]);
+  for (const { id, cancel } of cases) await since(id, cancel + 1);
+  await Promise.all([endWaiting(), endWaiting()]);
+  for (const { id } of cases) assert.deepEqual([(await orderNow(id)).orderStatus, await told(customer, id, /cancelled/)], ['CANCELLED', 1]);
+  assert.deepEqual(await held(), [stock, 0]);
+
+  // A driver who does not fetch it loses it to the next one
+  await onlyOnline(driver);
+  const id = await make(true);
+  const me = await profileOf(driver);
+  assert.equal((await orderNow(id)).driverId, me.id);
+  await prisma.transportProvider.updateMany({ where: { userId: driver2.id }, data: { isAvailable: true } });
+  await prisma.order.update({ where: { id }, data: { driverAt: minutesAgo(FETCH_MINUTES + 1) } });
+  await endWaiting();
+  assert.deepEqual([(await orderNow(id)).driverId, await told(driver, id, /taken back/)], [(await profileOf(driver2)).id, 1]);
+});
+
+test('an order that cannot be delivered comes back to the shop', async () => {
+  await onlyOnline(driver);
+  const [stock] = await held();
+  const { id } = await newOrder();
+  await byShop(200, id, 'accept');
+  await byShop(200, id, 'ready');
+  await want(409, driver.token, 'PATCH', `/orders/${id}/return`, { reason: 'x' }); // not picked up yet
+  await want(200, driver.token, 'POST', `/orders/${id}/verify-pickup`, { otp: (await orderNow(id)).pickupOtp });
+  assert.deepEqual(await held(), [stock - 2, 0]);
+  await byShop(409, id, 'returned'); // the driver has it
+  await want(400, driver.token, 'PATCH', `/orders/${id}/return`);
+  await want(404, driver2.token, 'PATCH', `/orders/${id}/return`, { reason: 'x' });
+  await want(200, driver.token, 'PATCH', `/orders/${id}/return`, { reason: 'Nobody at home' });
+  await want(409, driver.token, 'PATCH', `/orders/${id}/return`, { reason: 'x' });
+  await want(404, customer.token, 'PATCH', `/orders/${id}/receive`);
+  assert.deepEqual([await told(customer, id, /did not work/), await told(shop, id, /comes back/)], [1, 1]);
+  // The driver is free for the next order meanwhile
+  const next = await newOrder();
+  await byShop(200, next.id, 'accept');
+  await byShop(200, next.id, 'ready');
+  assert.equal((await orderNow(next.id)).driverId, (await profileOf(driver)).id);
+  await want(403, rival.token, 'PATCH', `/orders/${id}/returned`);
+  await byShop(200, id, 'returned');
+  await byShop(409, id, 'returned');
+  const done = await orderNow(id);
+  assert.deepEqual([done.orderStatus, done.cancelReason, await held()], ['CANCELLED', 'Nobody at home', [stock, 2]]);
+});
+
+test('the same order sent twice is made once, and impossible orders are refused', async () => {
+  await onlyOnline();
+  const place = (more: object, who = customer) => call(who.token, 'POST', '/orders', { shopId, items: [{ productId, quantity: 3 }], userLocation: { address: 'Main Road 1' }, ...more });
+  for (const more of [ref(), {}]) { // the website sends a reference, the app none
+    const answers = await Promise.all([place(more), place(more), place(more)]);
+    assert.deepEqual([answers.map((a) => a.status), new Set(answers.map((a) => a.data.order.id)).size], [[201, 201, 201], 1]);
+    assert.equal(await told(shop, answers[0].data.order.id, /New order/), 1);
+  }
+  assert.notEqual((await place({})).data.order.id, (await place({ items: [{ productId, quantity: 4 }] })).data.order.id);
+
+  assert.equal((await place({}, shop)).status, 409); // the own shop
+  await prisma.user.update({ where: { id: stranger.id }, data: { phone: null, address: null } });
+  assert.match((await place({}, stranger)).data.error, /phone number/);
+  await prisma.user.update({ where: { id: stranger.id }, data: { phone: stranger.phone } });
+  assert.match((await place({ userLocation: {} }, stranger)).data.error, /address/);
+  assert.equal((await place({ userLocation: {}, deliveryMode: 'PICKUP' }, stranger)).status, 201);
+  await prisma.shop.update({ where: { id: shopId }, data: { latitude: 14.79, longitude: 75.4 } });
+  const delhi = { userLocation: { address: 'Delhi', latitude: 28.6, longitude: 77.2 } };
+  assert.match((await place(delhi)).data.error, /km away/);
+  assert.equal((await place({ ...delhi, deliveryMode: 'PICKUP' })).status, 201);
+  assert.equal((await place({ userLocation: { address: 'Near', latitude: 14.8, longitude: 75.41 } })).status, 201);
+});
+
+test('"received" also means paid', async () => {
+  await onlyOnline();
+  const { id } = await newOrder();
+  await byShop(200, id, 'dispatch');
+  await want(200, customer.token, 'PATCH', `/orders/${id}/receive`);
+  assert.deepEqual([(await orderNow(id)).orderStatus, (await orderNow(id)).paymentStatus], ['DELIVERED', 'PAID']);
+});
+
+test('only a driver who is free gets a ride, for the fare of the real distance', async () => {
+  await onlyOnline(driver);
+  const [me, other] = [await profileOf(driver), await profileOf(driver2)];
+  const book = (who: Person, more: object = {}) => call(who.token, 'POST', '/transport/book', { driverId: me.id, distanceKm: 0.5, ...TRIP, ...more });
+  assert.equal((await book(customer, { driverId: other.id })).status, 409); // offline
+  assert.equal((await book(customer, { driverId: 'nobody' })).status, 409);
+  assert.equal((await book(driver)).status, 409); // the own car
+  for (const bad of [{ pickupLat: undefined }, { destinationLng: 'x' }, { destinationLat: 95 }]) assert.equal((await book(customer, bad)).status, 400);
+  assert.equal((await book(customer, { destinationLat: 28.6, destinationLng: 77.2 })).status, 400); // Delhi
+
+  const answers = await Promise.all([customer, stranger, rival].map((who) => book(who)));
+  assert.deepEqual(answers.map((a) => a.status).sort(), [200, 409, 409]);
+  const winner = [customer, stranger, rival][answers.findIndex((a) => a.status === 200)];
+  const { booking } = answers.find((a) => a.status === 200)!.data;
+  assert.deepEqual([booking.distanceKm, booking.totalFare], [4.4, Math.round(4.448 * me.ratePerKm + me.baseFare)]);
+  await prisma.transportProvider.updateMany({ where: { userId: driver2.id }, data: { isAvailable: true } });
+  assert.match((await book(winner, { driverId: other.id })).data.error, /already have a ride/);
+
+  // A request from before cannot be accepted on top of a running ride or delivery
+  const second = await prisma.rideBooking.create({ data: { ...(await prisma.rideBooking.findUniqueOrThrow({ where: { id: booking.id } })), id: undefined, userId: admin.id } });
+  const accepted = await Promise.all([booking.id, second.id].map((id) => call(driver.token, 'POST', `/transport/bookings/${id}/accept`)));
+  assert.deepEqual(accepted.map((a) => a.status).sort(), [200, 409]);
+});
+
+test('a ride never keeps its driver or passenger for ever', async () => {
+  const { endUnansweredRides, ANSWER_MINUTES, COME_MINUTES } = await import('../src/services/rides');
+  await onlyOnline(driver);
+  const driverId = (await profileOf(driver)).id;
+  const book = async () => (await want(200, customer.token, 'POST', '/transport/book', { driverId, distanceKm: 5, ...TRIP })).booking.id as string;
+  const state = async (id: string) => (await prisma.rideBooking.findUniqueOrThrow({ where: { id } })).status;
+  const set = (id: string, data: object) => prisma.rideBooking.update({ where: { id }, data });
+
+  const silent = await book();
+  await endUnansweredRides();
+  assert.equal(await state(silent), 'REQUESTED');
+  await set(silent, { createdAt: minutesAgo(ANSWER_MINUTES + 1) });
+  await Promise.all([endUnansweredRides(), endUnansweredRides()]);
+  assert.equal(await state(silent), 'CANCELLED');
+  assert.equal(await prisma.notification.count({ where: { userId: customer.id, title: { contains: 'No answer' } } }), 1);
+  await want(400, driver.token, 'POST', `/transport/bookings/${silent}/accept`);
+
+  const late = await book();
+  await want(200, driver.token, 'POST', `/transport/bookings/${late}/accept`);
+  const cancel = (status: number, id: string) => want(status, customer.token, 'POST', `/transport/bookings/${id}/cancel`);
+  await set(late, { acceptedAt: minutesAgo(5) });
+  await cancel(400, late);
+  await set(late, { acceptedAt: minutesAgo(COME_MINUTES + 1) });
+  await cancel(200, late);
+
+  const never = await book();
+  await want(200, driver.token, 'POST', `/transport/bookings/${never}/accept`);
+  await prisma.$executeRaw`UPDATE "RideBooking" SET "updatedAt" = NOW() - INTERVAL '2 days' WHERE "id" = ${never}`;
+  await endUnansweredRides();
+  assert.equal(await state(never), 'CANCELLED');
+
+  // The driver can give up a ride whose passenger does not come
+  const given = await book();
+  await want(200, driver.token, 'POST', `/transport/bookings/${given}/accept`);
+  await want(200, driver.token, 'POST', `/transport/bookings/${given}/decline`);
+  assert.equal(await state(given), 'CANCELLED');
+});
+
+test('nobody closes an account while others wait for it, and nothing is left behind', async () => {
+  const [buyer, seller, rider] = [await person('Buyer'), await partner('Closing', 'MERCHANT'), await partner('Leaving', 'TRANSPORT')];
+  const own = (await want(200, seller.token, 'GET', '/shops/my-shop')).shop;
+  assert.deepEqual([own.rating, own.reviewCount, (await profileOf(rider)).rating], [null, 0, null]); // no invented stars
+  const item = (await want(201, seller.token, 'POST', '/shops/my-shop/products', { name: 'Salt', price: 20, stock: 9 })).product.id;
+  await onlyOnline(rider);
+  const { id } = (await want(201, buyer.token, 'POST', '/orders', { shopId: own.id, items: [{ productId: item, quantity: 1 }], userLocation: { address: 'A' } })).order;
+  const move = (step: string) => want(200, seller.token, 'PATCH', `/orders/${id}/${step}`);
+  await move('accept');
+  await move('ready');
+  for (const who of [buyer, seller, rider]) assert.match((await want(409, who.token, 'DELETE', '/auth/account')).error, /still have|still has/);
+  await want(409, seller.token, 'DELETE', '/auth/role-account', { role: 'MERCHANT' });
+  await want(409, rider.token, 'DELETE', '/auth/role-account', { role: 'TRANSPORT' });
+  await want(409, seller.token, 'DELETE', `/shops/${own.id}`);
+
+  await want(200, rider.token, 'POST', `/orders/${id}/verify-pickup`, { otp: (await orderNow(id)).pickupOtp });
+  await want(200, buyer.token, 'PATCH', `/orders/${id}/receive`);
+  await want(200, rider.token, 'DELETE', '/auth/account');
+  await want(200, seller.token, 'DELETE', '/auth/account');
+  await want(404, null, 'GET', `/shops/${own.id}`);
+  assert.equal((await call(buyer.token, 'POST', '/orders', { shopId: own.id, items: [{ productId: item, quantity: 1 }] })).status, 404);
+  assert.equal((await want(200, buyer.token, 'GET', '/orders/my-orders')).orders[0].shopName, seller.business); // the customer keeps the history
+  await want(200, buyer.token, 'DELETE', '/auth/account');
+});
+
+test('a live server adds no invented shops', async () => {
+  assert.equal(await prisma.shop.count({ where: { name: 'Renuka Appliances' } }), 0);
+  assert.ok((await prisma.vehicleCategory.count()) > 0); // the lists it needs are there
 });

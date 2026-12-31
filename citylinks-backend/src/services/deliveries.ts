@@ -1,13 +1,17 @@
 import crypto from 'crypto';
-import { Order, TransportProvider } from '@prisma/client';
+import { Order, Prisma, TransportProvider } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { createAndSendNotification } from './notificationService';
+import { moveOrder } from './stock';
 
 /** Rides that keep a driver busy */
 export const RUNNING_RIDES = ['REQUESTED', 'ACCEPTED', 'ONGOING', 'DESTINATION_REACHED'];
-/** With a driver set, an order in one of these keeps that driver busy. */
+/** With a driver set, an order in one of these keeps that driver busy, except on its way back to the shop. */
 const RUNNING_DELIVERIES = ['READY', 'DISPATCHED'];
-const FARTHEST_KM = 25;
+/** Orders that are not finished */
+export const OPEN_ORDERS = ['PLACED', 'CONFIRMED', ...RUNNING_DELIVERIES];
+/** How far a shop delivers, and how far a driver is sent to a shop */
+export const FARTHEST_KM = 25;
 
 export const newCode = () => crypto.randomInt(1000, 10000).toString();
 
@@ -23,14 +27,21 @@ export async function newPickupCode(order: { shopId: string; otp: string | null 
 export const orderNotice = (userId: string | null | undefined, orderId: string, title: string, message: string, route = '/orders') =>
   userId ? createAndSendNotification({ userId, title, message, type: 'order', route, data: { orderId } }) : null;
 
-/** The drivers who are carrying an order or on the way to fetch one */
-export async function deliveringDriverIds(): Promise<string[]> {
-  const orders = await prisma.order.findMany({ where: { driverId: { not: null }, orderStatus: { in: RUNNING_DELIVERIES } }, select: { driverId: true } });
-  return orders.map((o) => o.driverId!);
+/** Held while a driver gets an order or a ride, over all processes, so that nobody gets two at once. */
+export const lockDrivers = (tx: Prisma.TransactionClient) => tx.$executeRaw`SELECT pg_advisory_xact_lock(727501)`;
+
+/** The drivers with a ride, or with an order they carry or fetch */
+export async function busyDriverIds(tx: Pick<typeof prisma, 'rideBooking' | 'order'> = prisma, rides = RUNNING_RIDES): Promise<string[]> {
+  const [riding, delivering] = await Promise.all([
+    tx.rideBooking.findMany({ where: { driverId: { not: null }, status: { in: rides } }, select: { driverId: true } }),
+    tx.order.findMany({ where: { driverId: { not: null }, orderStatus: { in: RUNNING_DELIVERIES }, returnReason: null }, select: { driverId: true } }),
+  ]);
+  return [...riding, ...delivering].map((r) => r.driverId!);
 }
 
 type Place = { latitude: number | null; longitude: number | null };
-function kmBetween(a: Place, b: Place): number | null {
+/** In a straight line. Null when one of the places is not known. */
+export function kmBetween(a: Place, b: Place): number | null {
   if (a.latitude == null || a.longitude == null || b.latitude == null || b.longitude == null) return null;
   const rad = (degrees: number) => (degrees * Math.PI) / 180;
   const h = Math.sin(rad(b.latitude - a.latitude) / 2) ** 2
@@ -44,8 +55,7 @@ function kmBetween(a: Place, b: Place): number | null {
  */
 export async function assignDrivers() {
   const assigned = await prisma.$transaction(async (tx) => {
-    // One at a time over all processes, so that two orders never get the same driver.
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(727501)`;
+    await lockDrivers(tx);
     // Drivers who closed their account
     await tx.$executeRaw`UPDATE "Order" SET "driverId" = NULL, "driverName" = NULL, "driverPhone" = NULL
       WHERE "driverId" IS NOT NULL AND "orderStatus" IN ('READY', 'DISPATCHED')
@@ -55,11 +65,8 @@ export async function assignDrivers() {
       where: { orderStatus: 'READY', deliveryMode: 'DELIVERY', driverId: null }, orderBy: { createdAt: 'asc' }, omit: { declinedBy: false },
     });
     if (!waiting.length) return [];
-    const rides = await tx.rideBooking.findMany({ where: { status: { in: RUNNING_RIDES }, driverId: { not: null } }, select: { driverId: true } });
-    const deliveries = await tx.order.findMany({ where: { orderStatus: { in: RUNNING_DELIVERIES }, driverId: { not: null } }, select: { driverId: true } });
     const shops = await tx.shop.findMany({ where: { id: { in: waiting.map((o) => o.shopId) } }, omit: { ownerId: false } });
-    const busy = [...rides, ...deliveries].map((r) => r.driverId!);
-    let free = await tx.transportProvider.findMany({ where: { isAvailable: true, userId: { not: null }, id: { notIn: busy } } });
+    let free = await tx.transportProvider.findMany({ where: { isAvailable: true, userId: { not: null }, id: { notIn: await busyDriverIds(tx) } } });
 
     const result: { order: Order; driver: TransportProvider; shop?: (typeof shops)[number] }[] = [];
     for (const order of waiting) {
@@ -73,7 +80,7 @@ export async function assignDrivers() {
       const { driver } = nearest;
       const { count } = await tx.order.updateMany({
         where: { id: order.id, orderStatus: 'READY', driverId: null },
-        data: { driverId: driver.id, driverName: driver.name, driverPhone: driver.phone },
+        data: { driverId: driver.id, driverName: driver.name, driverPhone: driver.phone, driverAt: new Date() },
       });
       if (!count) continue;
       free = free.filter((d) => d !== driver);
@@ -100,27 +107,87 @@ export async function assignDrivers() {
 export const ACCEPT_MINUTES = 5;
 export const NEW_ORDER = '🔔 New order: accept and pack';
 
+const ago = (minutes: number) => new Date(Date.now() - minutes * 60 * 1000);
+
+export const ownerOf = async (shopId: string) => (await prisma.shop.findUnique({ where: { id: shopId }, select: { ownerId: true } }))?.ownerId;
+
+/** Cancels an order, frees its stock and tells everyone it concerns. False when the order has moved on. */
+export async function cancelOrder(
+  order: Pick<Order, 'id' | 'userId' | 'shopId' | 'shopName' | 'driverId'>, from: string[], reason: string, by: 'customer' | 'shop' | 'time', driverId?: string | null,
+): Promise<boolean> {
+  if (!(await moveOrder(order.id, from, { orderStatus: 'CANCELLED', cancelReason: reason }, driverId))) return false;
+  const owner = await ownerOf(order.shopId);
+  if (owner) await prisma.notification.deleteMany({ where: { userId: owner, type: 'order', title: NEW_ORDER, message: { startsWith: `Order #${order.id} ` } } });
+  if (by !== 'customer') await orderNotice(order.userId, order.id, '❌ Order cancelled', `Your order #${order.id} from ${order.shopName || 'the shop'} is cancelled: ${reason}. You pay nothing.`);
+  if (by === 'customer' || (by === 'time' && !from.includes('PLACED'))) await orderNotice(owner, order.id, '❌ Order cancelled', `Order #${order.id} is cancelled: ${reason}.`, '/received-orders');
+  if (order.driverId) {
+    const driver = await prisma.transportProvider.findUnique({ where: { id: order.driverId } });
+    await orderNotice(driver?.userId, order.id, '❌ Delivery cancelled', `Order #${order.id} is cancelled. You do not have to pick it up.`, '/transport-dashboard');
+    void assignDriversSoon(); // the driver is free again
+  }
+  return true;
+}
+
 /** Cancels the orders that their shop did not accept in time, takes the notification away from the shop and tells the customer. */
 export async function cancelUnaccepted() {
-  const ago = (minutes: number) => new Date(Date.now() - minutes * 60 * 1000);
   // shortcut: orders older than a day stay as they are, so that the first run does not cancel old orders the shop handed over without the app.
-  const late = await prisma.order.findMany({
-    where: { orderStatus: 'PLACED', createdAt: { lte: ago(ACCEPT_MINUTES), gte: ago(24 * 60) } }, select: { id: true, userId: true, shopId: true, shopName: true },
-  });
-  for (const order of late) {
-    // The shop may accept at this very moment, or another server may have cancelled it: only one of them can win.
-    const { count } = await prisma.order.updateMany({ where: { id: order.id, orderStatus: 'PLACED' }, data: { orderStatus: 'CANCELLED' } });
-    if (!count) continue;
-    const shop = await prisma.shop.findUnique({ where: { id: order.shopId }, select: { ownerId: true } });
-    if (shop?.ownerId) {
-      await prisma.notification.deleteMany({ where: { userId: shop.ownerId, type: 'order', title: NEW_ORDER, message: { startsWith: `Order #${order.id} ` } } });
+  const late = await prisma.order.findMany({ where: { orderStatus: 'PLACED', createdAt: { lte: ago(ACCEPT_MINUTES), gte: ago(24 * 60) } } });
+  // The shop may accept at this very moment, or another server may have cancelled it: only one of them can win.
+  for (const order of late) await cancelOrder(order, ['PLACED'], `the shop did not accept it within ${ACCEPT_MINUTES} minutes`, 'time');
+}
+
+/** Minutes after which a reminder goes out, and after which the order is cancelled */
+export const WAITING = {
+  pack: { remind: 30, cancel: 120 },
+  driver: { remind: 15, cancel: 90 },
+  collect: { remind: 180, cancel: 24 * 60 },
+};
+/** How long a driver has to fetch an order before someone else gets it */
+export const FETCH_MINUTES = 30;
+
+/** Ends the waiting of accepted orders: nobody packs them, no driver is found or comes, or nobody collects them. */
+export async function endWaiting() {
+  const slow = await prisma.order.findMany({ where: { orderStatus: 'READY', driverId: { not: null }, driverAt: { lte: ago(FETCH_MINUTES) } } });
+  for (const order of slow) {
+    if (await releaseDriver(order.id, order.driverId!)) {
+      const driver = await prisma.transportProvider.findUnique({ where: { id: order.driverId! } });
+      await orderNotice(driver?.userId, order.id, 'Delivery taken back', `You did not pick up order #${order.id} within ${FETCH_MINUTES} minutes, so someone else gets it.`, '/transport-dashboard');
     }
-    await orderNotice(
-      order.userId, order.id, '❌ Order cancelled',
-      `${order.shopName || 'The shop'} did not accept your order #${order.id} within ${ACCEPT_MINUTES} minutes, so it is cancelled. You pay nothing.`
-    );
+  }
+  if (slow.length) await assignDriversSoon();
+
+  const kinds = [
+    { ...WAITING.pack, where: { orderStatus: 'CONFIRMED' }, reason: 'the shop did not pack it in time' },
+    { ...WAITING.driver, where: { orderStatus: 'READY', deliveryMode: 'DELIVERY', driverId: null }, reason: 'no delivery partner was free' },
+    { ...WAITING.collect, where: { orderStatus: 'READY', deliveryMode: 'PICKUP' }, reason: 'it was not collected within a day' },
+  ];
+  for (const { remind, cancel, where, reason } of kinds) {
+    for (const order of await prisma.order.findMany({ where: { ...where, statusAt: { lte: ago(cancel) } } })) {
+      await cancelOrder(order, [where.orderStatus], reason, 'time', where.driverId);
+    }
+    const waiting = { ...where, statusAt: { lte: ago(remind) }, remindedAt: null };
+    for (const order of await prisma.order.findMany({ where: waiting })) {
+      const { count } = await prisma.order.updateMany({ where: { ...waiting, id: order.id }, data: { remindedAt: new Date() } });
+      if (!count) continue;
+      const owner = await ownerOf(order.shopId);
+      if (where.orderStatus === 'CONFIRMED') {
+        await orderNotice(owner, order.id, '⏰ Order waits for packing', `Order #${order.id} is accepted but not packed. After ${cancel / 60} hours it is cancelled.`, '/received-orders');
+      } else if (where.deliveryMode === 'PICKUP') {
+        await orderNotice(order.userId, order.id, '⏰ Your order is waiting', `Order #${order.id} is packed at ${order.shopName || 'the shop'}. Please collect it within a day.`);
+      } else {
+        await orderNotice(owner, order.id, '⏰ No delivery partner yet', `Nobody is free for order #${order.id}. Deliver it yourself, or cancel it.`, '/received-orders');
+        await orderNotice(order.userId, order.id, '⏰ Looking for a delivery partner', `Order #${order.id} is packed, but nobody is free to bring it yet. You can wait or cancel it.`);
+      }
+    }
   }
 }
+
+/** Takes an order that was not picked up yet away from its driver, who does not get it again. */
+export const releaseDriver = async (id: string, driverId: string) =>
+  (await prisma.order.updateMany({
+    where: { id, orderStatus: 'READY', driverId },
+    data: { driverId: null, driverName: null, driverPhone: null, driverAt: null, declinedBy: { push: driverId } },
+  })).count > 0;
 
 /** For callers whose own work is already done: a failure here is tried again by the timer. */
 export const assignDriversSoon = () => assignDrivers().catch((err) => console.error('[Deliveries] Could not assign drivers:', err));

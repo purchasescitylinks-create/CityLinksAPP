@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { prisma } from '../lib/prisma';
 import { readToken } from '../lib/token';
+import { allowAttempt, TOO_MANY } from './limit';
 
 export interface SignedInUser {
   id: string;
@@ -40,6 +41,8 @@ export const authenticateToken = async (req: AuthenticatedRequest, res: Response
     return res.status(403).json({ error: 'Session expired or invalid token. Please log in again.' });
   }
   req.user = user;
+  // For every change without a lower limit of its own. A shop that types in its stock or a cart that is filled stays far below.
+  if (req.method !== 'GET' && !(await allowAttempt(`write:${user.id}`, 600, 10))) return res.status(429).json({ error: TOO_MANY });
   next();
 };
 

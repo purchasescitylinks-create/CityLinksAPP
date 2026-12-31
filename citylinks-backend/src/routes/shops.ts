@@ -4,7 +4,9 @@ import { prisma } from '../lib/prisma';
 import { getShopPhoneDisplayEnabled } from './admin';
 import { deleteMultipleCloudflareImages, handleImageReplacement } from '../utils/cloudflareImages';
 import { authenticateToken, requireAdmin, AuthenticatedRequest } from '../middleware/auth';
+import { limitTo } from '../middleware/limit';
 import { mayChange, myShop, nameIsTaken } from '../services/ownership';
+import { shopOpenOrders } from '../services/openWork';
 import { forSale } from '../services/stock';
 
 const router = express.Router();
@@ -270,7 +272,7 @@ router.put('/my-shop', authenticateToken, async (req: AuthenticatedRequest, res)
 });
 
 // POST /api/shops/:id/products - Add product to shop ('my-shop' for the own one)
-router.post('/:id/products', authenticateToken, async (req: AuthenticatedRequest, res) => {
+router.post('/:id/products', authenticateToken, limitTo('product', 300, 60), async (req: AuthenticatedRequest, res) => {
   try {
     const targetShop = await changeableShop(req, res, String(req.params.id));
     if (!targetShop) return;
@@ -363,6 +365,7 @@ router.delete('/:id', authenticateToken, async (req: AuthenticatedRequest, res) 
   try {
     const shop = await changeableShop(req, res, String(req.params.id));
     if (!shop) return;
+    if (await shopOpenOrders([shop.id])) return res.status(409).json({ error: 'This shop still has open orders. Deliver or cancel them first.' });
     const products = await prisma.product.findMany({ where: { shopId: shop.id }, select: { imageUrl: true } });
 
     await prisma.shop.delete({ where: { id: shop.id } });

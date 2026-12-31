@@ -7,8 +7,8 @@ export function reviewOf(body: any): { rating?: number; feedback?: string } | nu
   return { rating, feedback: body?.feedback == null ? undefined : String(body.feedback).trim().slice(0, 1000) };
 }
 
-// Both are worked out anew from all ratings, so they stay right when two arrive at once. Before the first rating the
-// start value of the record stays.
+// Both are worked out anew from all ratings, so they stay right when two arrive at once. Before the first rating
+// there are no stars.
 
 export const refreshShopRating = (shopId: string) => prisma.$executeRaw`
   UPDATE "Shop" SET "rating" = r.average, "reviewCount" = r.number

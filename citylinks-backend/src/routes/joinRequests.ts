@@ -1,6 +1,7 @@
 import { Router, Response } from 'express';
 import { prisma } from '../lib/prisma';
 import { authenticateToken, isAdmin, requireAdmin, AuthenticatedRequest } from '../middleware/auth';
+import { limitTo } from '../middleware/limit';
 import { Role } from '@prisma/client';
 import { createAndSendNotification } from '../services/notificationService';
 import { deleteMultipleCloudflareImages } from '../utils/cloudflareImages';
@@ -36,7 +37,7 @@ const getRoleDisplayName = (r: Role) => {
  * POST /api/join-requests
  * Submit a request to join Linkbek
  */
-router.post('/', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+router.post('/', authenticateToken, limitTo('apply', 20, 60), async (req: AuthenticatedRequest, res: Response) => {
   try {
     const userId = req.user?.id;
     if (!userId) {

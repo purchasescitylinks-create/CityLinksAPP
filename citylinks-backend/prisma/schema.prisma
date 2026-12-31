@@ -7,32 +7,31 @@ datasource db {
 }
 
 model User {
-  id            String    @id @default(uuid())
-  email         String    @unique
-  password      String
-  fullName      String?
-  firstName     String?
-  lastName      String?
-  phone         String?
-  address       String?
-  aadhaarNumber String?
-  panNumber     String?
-  googleId      String?
-  avatarUrl     String?
-  role          Role      @default(CUSTOMER)
-  isVerified    Boolean   @default(false)
-  otp           String?
-  otpExpiresAt  DateTime?
-  passwordChangedAt DateTime? // Sign-ins from before this moment no longer count
-  cart          Cart?
-  notifications Notification[]
+  id                 String                  @id @default(uuid())
+  email              String                  @unique
+  password           String
+  fullName           String?
+  firstName          String?
+  lastName           String?
+  phone              String?
+  address            String?
+  aadhaarNumber      String?
+  panNumber          String?
+  googleId           String?
+  avatarUrl          String?
+  role               Role                    @default(CUSTOMER)
+  isVerified         Boolean                 @default(false)
+  otp                String?
+  otpExpiresAt       DateTime?
+  passwordChangedAt  DateTime? // Sign-ins from before this moment no longer count
+  cart               Cart?
+  notifications      Notification[]
   notificationStates UserNotificationState[]
-  deviceTokens  UserDeviceToken[]
-  joinRequests  JoinRequest[]
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  deviceTokens       UserDeviceToken[]
+  joinRequests       JoinRequest[]
+  createdAt          DateTime                @default(now())
+  updatedAt          DateTime                @updatedAt
 }
-
 
 enum Role {
   CUSTOMER
@@ -46,7 +45,7 @@ enum Role {
 
 model MarketplaceItem {
   id          String   @id @default(uuid())
-  entity_type String   // product, service, transport, shop
+  entity_type String // product, service, transport, shop
   entity_id   String
   title       String
   subtitle    String
@@ -63,18 +62,18 @@ model MarketplaceItem {
 
 model Shop {
   id          String    @id @default(uuid())
-  ownerId     String?  // User who may change this record; empty: staff only
+  ownerId     String? // User who may change this record; empty: staff only
   name        String
   category    String    @default("Retail") // Retail, Grocery, Electronics, etc.
-  location    String    // e.g. Haveri Region
-  phone       String    // e.g. 9449084242
+  location    String // e.g. Haveri Region
+  phone       String // e.g. 9449084242
   email       String?   @default("sachi.hvr@gmail.com")
   status      String    @default("Approved") // Approved, Pending, etc.
   latitude    Float?
   longitude   Float?
   address     String?
-  rating      Float?    @default(4.5)
-  reviewCount Int?      @default(120)
+  rating      Float?
+  reviewCount Int?      @default(0)
   isPopular   Boolean   @default(false)
   isFeatured  Boolean   @default(false)
   isSponsored Boolean   @default(false)
@@ -94,15 +93,15 @@ model Shop {
 }
 
 model Product {
-  id          String    @id @default(uuid())
+  id          String     @id @default(uuid())
   shopId      String
-  shop        Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
-  name        String    // e.g. "Nut"
-  description String?   // e.g. "Nut"
-  price       Float     @default(0)
-  unit        String    @default("piece") // piece, kg, pack, box, etc.
-  stock       Int       @default(100) // What the shop has, with what is held
-  heldStock   Int       @default(0) // Held for accepted orders that have not left the shop
+  shop        Shop       @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  name        String // e.g. "Nut"
+  description String? // e.g. "Nut"
+  price       Float      @default(0)
+  unit        String     @default("piece") // piece, kg, pack, box, etc.
+  stock       Int        @default(100) // What the shop has, with what is held
+  heldStock   Int        @default(0) // Held for accepted orders that have not left the shop
   imageUrl    String?
   isActive    Boolean    @default(true)
   cartItems   CartItem[]
@@ -114,24 +113,24 @@ model Product {
 }
 
 model Service {
-  id          String   @id @default(uuid())
-  ownerId     String?  // User who may change this record; empty: staff only
-  title       String
-  category    String   // Plumbing, Electrician, Cleaning, Painting, Salon, Carpentry, General
+  id           String   @id @default(uuid())
+  ownerId      String? // User who may change this record; empty: staff only
+  title        String
+  category     String // Plumbing, Electrician, Cleaning, Painting, Salon, Carpentry, General
   providerName String
-  phone       String?
-  rating      Float?   @default(4.8)
-  reviewCount Int?     @default(150)
-  isFeatured  Boolean  @default(false)
-  isPopular   Boolean  @default(false)
-  isSponsored Boolean  @default(false)
-  priceLabel  String   // e.g. ₹299 onwards
-  location    String   @default("Haveri Region")
-  description String?
-  imageUrl    String?
-  isAvailable Boolean  @default(true)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  phone        String?
+  rating       Float?
+  reviewCount  Int?     @default(0)
+  isFeatured   Boolean  @default(false)
+  isPopular    Boolean  @default(false)
+  isSponsored  Boolean  @default(false)
+  priceLabel   String // e.g. ₹299 onwards
+  location     String   @default("Haveri Region")
+  description  String?
+  imageUrl     String?
+  isAvailable  Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
   @@index([category])
   @@index([isAvailable])
@@ -143,26 +142,26 @@ model Service {
 }
 
 model TransportProvider {
-  id              String          @id @default(uuid())
-  userId          String?         // Linked CityLinks user ID
-  name            String
-  type            String          // passenger or commercial
-  vehicleType     String          // Auto Rickshaw, Bike Taxi, Car, Tata Ace, Pickup Truck, Tempo
-  phone           String
-  location        String          @default("Haveri Region")
-  fareLabel       String          // e.g. ₹30–₹150
-  eta             String          @default("5–15 min")
-  rating          Float?          @default(4.7)
-  isAvailable     Boolean         @default(true)
-  ratePerKm       Float           @default(20.0) // Rupees per km set by driver
-  baseFare        Float           @default(30.0) // Base minimum fare
-  driverPlate     String?         @default("KA 27 M 4589")
-  driverCar       String?         @default("White Toyota Etios")
-  categoryCode    String          @default("normal") // normal, go, xl, auto, bike
-  latitude        Float?          @default(14.7968)
-  longitude       Float?          @default(75.4010)
-  heading         Float?          @default(45.0) // rotation angle in degrees
-  speed           Float?          @default(25.0) // km/h
+  id                  String          @id @default(uuid())
+  userId              String? // Linked CityLinks user ID
+  name                String
+  type                String // passenger or commercial
+  vehicleType         String // Auto Rickshaw, Bike Taxi, Car, Tata Ace, Pickup Truck, Tempo
+  phone               String
+  location            String          @default("Haveri Region")
+  fareLabel           String // e.g. ₹30–₹150
+  eta                 String          @default("5–15 min")
+  rating              Float?
+  isAvailable         Boolean         @default(true)
+  ratePerKm           Float           @default(20.0) // Rupees per km set by driver
+  baseFare            Float           @default(30.0) // Base minimum fare
+  driverPlate         String?         @default("KA 27 M 4589")
+  driverCar           String?         @default("White Toyota Etios")
+  categoryCode        String          @default("normal") // normal, go, xl, auto, bike
+  latitude            Float?          @default(14.7968)
+  longitude           Float?          @default(75.4010)
+  heading             Float?          @default(45.0) // rotation angle in degrees
+  speed               Float?          @default(25.0) // km/h
   drivingLicense      String?
   drivingLicensePhoto String?
   aadhaarNumber       String?
@@ -182,23 +181,23 @@ model TransportProvider {
 }
 
 model DriverVehicle {
-  id            String            @id @default(uuid())
-  driverId      String
-  driver        TransportProvider @relation(fields: [driverId], references: [id], onDelete: Cascade)
-  userId        String?
-  vehicleType   String            // Car, Auto Rickshaw, Bike Taxi, Tata Ace, Pickup Truck, Tempo
-  modelName     String            // e.g. White Toyota Corolla, Bajaj RE Auto
-  plateNumber   String            // e.g. KA 27 M 4589
-  rcNumber      String?
-  fuelType      String?           @default("Petrol") // Petrol, Diesel, CNG, Electric
-  seating       Int?              @default(4)
-  ratePerKm     Float             @default(20.0)
-  baseFare      Float             @default(30.0)
-  categoryCode  String            @default("normal") // normal, go, xl, auto, bike, commercial
-  isPrimary     Boolean           @default(false)
-  isActive      Boolean           @default(true)
-  createdAt     DateTime          @default(now())
-  updatedAt     DateTime          @updatedAt
+  id           String            @id @default(uuid())
+  driverId     String
+  driver       TransportProvider @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  userId       String?
+  vehicleType  String // Car, Auto Rickshaw, Bike Taxi, Tata Ace, Pickup Truck, Tempo
+  modelName    String // e.g. White Toyota Corolla, Bajaj RE Auto
+  plateNumber  String // e.g. KA 27 M 4589
+  rcNumber     String?
+  fuelType     String?           @default("Petrol") // Petrol, Diesel, CNG, Electric
+  seating      Int?              @default(4)
+  ratePerKm    Float             @default(20.0)
+  baseFare     Float             @default(30.0)
+  categoryCode String            @default("normal") // normal, go, xl, auto, bike, commercial
+  isPrimary    Boolean           @default(false)
+  isActive     Boolean           @default(true)
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
 
   @@index([driverId])
   @@index([userId])
@@ -206,24 +205,24 @@ model DriverVehicle {
 }
 
 model VehicleCategory {
-  id          String   @id @default(uuid())
-  name        String
-  desc        String
-  fare        String
-  eta         String
-  type        String   // passenger or commercial
-  iconName    String   // Car, Bike, Truck
-  ratePerKm   Float    @default(20.0)
-  baseFare    Float    @default(30.0)
-  code        String   @default("normal")
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id        String   @id @default(uuid())
+  name      String
+  desc      String
+  fare      String
+  eta       String
+  type      String // passenger or commercial
+  iconName  String // Car, Bike, Truck
+  ratePerKm Float    @default(20.0)
+  baseFare  Float    @default(30.0)
+  code      String   @default("normal")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([type])
 }
 
 model RideBooking {
-  id                 String    @id @default(uuid())
+  id                 String        @id @default(uuid())
   userId             String?
   userName           String?
   userPhone          String?
@@ -232,7 +231,7 @@ model RideBooking {
   driverPhone        String?
   driverCar          String?
   driverPlate        String?
-  driverRating       Float?    @default(4.8)
+  driverRating       Float?
   pickupAddress      String
   pickupLat          Float?
   pickupLng          Float?
@@ -241,18 +240,20 @@ model RideBooking {
   destinationLng     Float?
   distanceKm         Float
   ratePerKm          Float
-  baseFare           Float     @default(0)
+  baseFare           Float         @default(0)
   totalFare          Float
-  rideType           String    @default("normal") // normal, go, xl, auto, bike
-  status             String    @default("ACCEPTED") // REQUESTED, ACCEPTED, ONGOING, COMPLETED, CANCELLED
-  otp                String?   @default("4921")
-  paymentMethod      String    @default("CASH")
-  paymentStatus      String    @default("PENDING")
+  rideType           String        @default("normal") // normal, go, xl, auto, bike
+  status             String        @default("ACCEPTED") // REQUESTED, ACCEPTED, ONGOING, COMPLETED, CANCELLED
+  otp                String?       @default("4921")
+  paymentMethod      String        @default("CASH")
+  paymentStatus      String        @default("PENDING")
   rating             Int?
   feedback           String?
+  acceptedAt         DateTime?
+  cancelReason       String?
   messages           RideMessage[]
-  createdAt          DateTime  @default(now())
-  updatedAt          DateTime  @updatedAt
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
 
   @@index([userId])
   @@index([driverId])
@@ -261,16 +262,16 @@ model RideBooking {
 }
 
 model RideMessage {
-  id         String       @id @default(uuid())
+  id         String      @id @default(uuid())
   bookingId  String
-  booking    RideBooking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  booking    RideBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
   senderId   String?
-  senderRole String       // PASSENGER or DRIVER
+  senderRole String // PASSENGER or DRIVER
   senderName String
   text       String
-  expiresAt  DateTime     // Auto-expires and deleted 2 hours after creation
-  createdAt  DateTime     @default(now())
-  updatedAt  DateTime     @updatedAt
+  expiresAt  DateTime // Auto-expires and deleted 2 hours after creation
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
 
   @@index([bookingId])
   @@index([expiresAt])
@@ -278,18 +279,18 @@ model RideMessage {
 }
 
 model Deal {
-  id          String   @id @default(uuid())
-  ownerId     String?  // User who may change this record; empty: staff only
-  title       String
-  discount    String   // e.g. 30% OFF, Buy 1 Get 1
-  category    String   // Shopping, Services, Food, Electronics
+  id           String   @id @default(uuid())
+  ownerId      String? // User who may change this record; empty: staff only
+  title        String
+  discount     String // e.g. 30% OFF, Buy 1 Get 1
+  category     String // Shopping, Services, Food, Electronics
   merchantName String
-  validUntil  String?
-  linkUrl     String?  @default("")
-  imageUrl    String?
-  isActive    Boolean  @default(true)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  validUntil   String?
+  linkUrl      String?  @default("")
+  imageUrl     String?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
   @@index([isActive])
   @@index([category])
@@ -297,27 +298,27 @@ model Deal {
 }
 
 model DigitalService {
-  id          String   @id @default(uuid())
-  name        String
-  desc        String
-  badge       String?
-  color       String   @default("#2563eb")
-  iconName    String   // Globe, FileText, Palette, Target, Server, TrendingUp, Users, Megaphone, Laptop, MoreHorizontal
-  isActive    Boolean  @default(true)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id        String   @id @default(uuid())
+  name      String
+  desc      String
+  badge     String?
+  color     String   @default("#2563eb")
+  iconName  String // Globe, FileText, Palette, Target, Server, TrendingUp, Users, Megaphone, Laptop, MoreHorizontal
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([isActive])
 }
 
 model DigitalServiceProvider {
   id          String   @id @default(uuid())
-  ownerId     String?  // User who may change this record; empty: staff only
-  name        String   // Provider name e.g. "Rohit Web Studios"
-  serviceType String   // Category e.g. "Website Creation", "Blog & Content writing", "Other", etc.
-  phone       String?  // Contact phone number e.g. "9845112244"
-  rating      Float?   @default(4.9)
-  priceLabel  String   // e.g. "₹2,999 onwards"
+  ownerId     String? // User who may change this record; empty: staff only
+  name        String // Provider name e.g. "Rohit Web Studios"
+  serviceType String // Category e.g. "Website Creation", "Blog & Content writing", "Other", etc.
+  phone       String? // Contact phone number e.g. "9845112244"
+  rating      Float?
+  priceLabel  String // e.g. "₹2,999 onwards"
   location    String   @default("Haveri Region")
   description String?
   imageUrl    String?
@@ -333,28 +334,28 @@ model DigitalServiceProvider {
 }
 
 model CategoryTile {
-  id          String   @id @default(uuid())
-  name        String
-  type        String   // service_tile or shop_category
-  color       String   @default("#3b82f6")
-  iconName    String   // Car, Truck, Wrench, Zap, PaintBucket, Home, Scissors, Sparkles, ShoppingBag
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id        String   @id @default(uuid())
+  name      String
+  type      String // service_tile or shop_category
+  color     String   @default("#3b82f6")
+  iconName  String // Car, Truck, Wrench, Zap, PaintBucket, Home, Scissors, Sparkles, ShoppingBag
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([type])
 }
 
 model FeaturedService {
-  id          String   @id @default(uuid())
-  name        String
-  provider    String
-  rating      Float    @default(4.8)
-  reviews     Int      @default(150)
-  price       String
-  tag         String   @default("Top Rated")
-  emoji       String   @default("✨")
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id        String   @id @default(uuid())
+  name      String
+  provider  String
+  rating    Float    @default(4.8)
+  reviews   Int      @default(150)
+  price     String
+  tag       String   @default("Top Rated")
+  emoji     String   @default("✨")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([rating(sort: Desc)])
 }
@@ -386,17 +387,17 @@ model CartItem {
 }
 
 model Notification {
-  id        String    @id @default(uuid())
-  userId    String?   // null means broadcast to all users (sent by Super Admin)
-  user      User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  title     String
-  message   String
-  type      String    @default("info") // info, promo, order, alert
-  target    String?   // The app screen a tap opens, like /orders
-  isRead    Boolean   @default(false)
-  expiresAt DateTime? // Custom deletion/expiry time configured by Super Admin (defaults to 24h)
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+  id         String                  @id @default(uuid())
+  userId     String? // null means broadcast to all users (sent by Super Admin)
+  user       User?                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title      String
+  message    String
+  type       String                  @default("info") // info, promo, order, alert
+  target     String? // The app screen a tap opens, like /orders
+  isRead     Boolean                 @default(false)
+  expiresAt  DateTime? // Custom deletion/expiry time configured by Super Admin (defaults to 24h)
+  createdAt  DateTime                @default(now())
+  updatedAt  DateTime                @updatedAt
   userStates UserNotificationState[]
 
   @@index([userId])
@@ -434,28 +435,28 @@ model UserDeviceToken {
 }
 
 model JoinRequest {
-  id            String    @id @default(uuid())
-  userId        String
-  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  shopName      String
-  description   String
-  role          Role      // MERCHANT, LABOR, TRANSPORT
-  serviceType   String?   // e.g. Xerox / Document Printing, Graphic Design, Web Development & IT, etc.
-  customService String?   // if serviceType is 'Other'
-  location      String
-  phone         String
-  email         String
-  imageUrl      String?   // Optional photo from camera or gallery
-  drivingLicense      String?  // For Transport drivers
-  drivingLicensePhoto String?  // Optional photo of DL
-  aadhaarNumber       String?  // Aadhaar card number
-  aadhaarPhoto        String?  // Optional photo of Aadhaar
-  vehiclePlate        String?  // For Transport drivers (primary)
-  vehicleModel        String?  // For Transport drivers (primary)
-  vehicleType         String?  // Car, Bike, Auto, Taxi, Tempo, Truck, Other
-  ratePerKm           Float?   // For Transport drivers (primary)
-  baseFare            Float?   // For Transport drivers (primary)
-  vehiclesJson        String?  // JSON array for up to 3 registered vehicles
+  id                  String    @id @default(uuid())
+  userId              String
+  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  shopName            String
+  description         String
+  role                Role // MERCHANT, LABOR, TRANSPORT
+  serviceType         String? // e.g. Xerox / Document Printing, Graphic Design, Web Development & IT, etc.
+  customService       String? // if serviceType is 'Other'
+  location            String
+  phone               String
+  email               String
+  imageUrl            String? // Optional photo from camera or gallery
+  drivingLicense      String? // For Transport drivers
+  drivingLicensePhoto String? // Optional photo of DL
+  aadhaarNumber       String? // Aadhaar card number
+  aadhaarPhoto        String? // Optional photo of Aadhaar
+  vehiclePlate        String? // For Transport drivers (primary)
+  vehicleModel        String? // For Transport drivers (primary)
+  vehicleType         String? // Car, Bike, Auto, Taxi, Tempo, Truck, Other
+  ratePerKm           Float? // For Transport drivers (primary)
+  baseFare            Float? // For Transport drivers (primary)
+  vehiclesJson        String? // JSON array for up to 3 registered vehicles
   status              String    @default("PENDING") // PENDING, APPROVED, REJECTED
   approvedAt          DateTime?
   createdAt           DateTime  @default(now())
@@ -483,19 +484,24 @@ model Order {
   paymentMethod  String
   paymentStatus  String
   transactionRef String?
-  orderStatus    String    // PLACED, CONFIRMED, READY (packed), DISPATCHED (picked up), DELIVERED, CANCELLED
-  otp            String?   // Delivery code: only the customer may see it
+  orderStatus    String // PLACED, CONFIRMED, READY (packed), DISPATCHED (picked up), DELIVERED, CANCELLED
+  otp            String? // Delivery code: only the customer may see it
   deliveryMode   String    @default("DELIVERY") // or PICKUP: the customer collects it, without a delivery fee
-  pickupOtp      String?   // Only the shop may see it. The driver enters it to take over the order
-  driverId       String?   // TransportProvider who delivers it
+  pickupOtp      String? // Only the shop may see it. The driver enters it to take over the order
+  driverId       String? // TransportProvider who delivers it
   driverName     String?
   driverPhone    String?
   stockHeld      Boolean   @default(false) // Its products are held in the stock of the shop
   declinedBy     String[]  @default([]) // Drivers who gave the order back
-  shopRating     Int?      // 1 to 5 stars from the customer, after the delivery
+  shopRating     Int? // 1 to 5 stars from the customer, after the delivery
   shopFeedback   String?
   driverRating   Int?
   driverFeedback String?
+  statusAt       DateTime? // When it got its present status. Empty for orders from before this column
+  driverAt       DateTime? // When the driver was assigned
+  remindedAt     DateTime? // The reminder for the present status was sent
+  cancelReason   String? // For the customer and the shop
+  returnReason   String? // It could not be delivered and is on its way back to the shop
   createdAt      DateTime? @default(now())
   updatedAt      DateTime? @updatedAt
 

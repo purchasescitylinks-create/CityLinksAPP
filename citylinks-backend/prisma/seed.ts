@@ -1,7 +1,119 @@
 import bcrypt from 'bcryptjs';
 import { prisma } from '../src/lib/prisma';
 
+/** The categories and tiles that the pages choose from. Every server needs them. */
+export async function seedLists() {
+  // 5. Seed Vehicle Categories
+  console.log('[Seed] Checking Vehicle Categories...');
+  const vehicleCategories = [
+    { name: 'Auto Rickshaw', desc: 'Affordable short-distance rides', fare: '₹30–₹150', eta: '5–15 min', type: 'passenger', iconName: 'Car' },
+    { name: 'Bike Taxi', desc: 'Quickest single passenger commute', fare: '₹20–₹100', eta: '3–10 min', type: 'passenger', iconName: 'Bike' },
+    { name: 'Car', desc: 'Comfortable AC cabs for city & outstation', fare: '₹100–₹500', eta: '10–20 min', type: 'passenger', iconName: 'Car' },
+    { name: 'Others', desc: 'Custom passenger requests & rentals', fare: 'Variable', eta: '15–30 min', type: 'passenger', iconName: 'MoreHorizontal' },
+    { name: 'Tata Ace', desc: 'Mini truck for cartons, shifting & goods', fare: '₹299–₹999', eta: '20–45 min', type: 'commercial', iconName: 'Truck' },
+    { name: 'Pickup Truck', desc: 'Heavy payload for agricultural & business loads', fare: '₹499–₹1,499', eta: '30–60 min', type: 'commercial', iconName: 'Truck' },
+    { name: 'Tempo', desc: 'Large cargo truck for house shifting & bulk transport', fare: '₹999–₹2,999', eta: '45–90 min', type: 'commercial', iconName: 'Truck' },
+    { name: 'Others', desc: 'Specialized machinery, tractors & custom freight', fare: 'Custom Quote', eta: 'Flexible', type: 'commercial', iconName: 'MoreHorizontal' },
+  ];
+
+  for (const vc of vehicleCategories) {
+    const existing = await prisma.vehicleCategory.findFirst({
+      where: {
+        AND: [
+          { name: vc.name },
+          { type: vc.type },
+        ],
+      },
+    });
+    if (!existing) {
+      await prisma.vehicleCategory.create({ data: vc });
+      console.log(`[Seed] Seeded vehicle category: ${vc.name} (${vc.type})`);
+    }
+  }
+
+  // 7. Seed Digital Services
+  console.log('[Seed] Checking Digital Services...');
+  const digitalServicesList = [
+    { name: 'Website Creation', iconName: 'Globe', color: '#2563eb', badge: 'Instant', desc: 'Modern & fast websites' },
+    { name: 'Blog & Content writing', iconName: 'FileText', color: '#d97706', badge: 'SEO Ready', desc: 'Articles, blogs & copy' },
+    { name: 'Poster & Social media Creatives', iconName: 'Palette', color: '#7c3aed', badge: null, desc: 'Posters, banners & posts' },
+    { name: 'Local & Targeted Ads', iconName: 'Target', color: '#059669', badge: 'High ROI', desc: 'Google & Meta local ads' },
+    { name: 'website hosting & Support', iconName: 'Server', color: '#0891b2', badge: null, desc: 'Domains, SSL & 24/7 care' },
+    { name: 'Ad campaingn setup & management', iconName: 'TrendingUp', color: '#db2777', badge: 'Assisted', desc: 'Turnkey ad campaigns' },
+    { name: 'Influencer collaboration', iconName: 'Users', color: '#4f46e5', badge: null, desc: 'Connect with local creators' },
+    { name: 'local business promotion', iconName: 'Megaphone', color: '#0d9488', badge: null, desc: 'Boost local visibility' },
+    { name: 'Others', iconName: 'MoreHorizontal', color: '#64748b', badge: 'Custom', desc: 'App development, video editing & other digital requests' },
+  ];
+
+  for (const ds of digitalServicesList) {
+    const existing = await prisma.digitalService.findFirst({
+      where: { name: { equals: ds.name, mode: 'insensitive' } },
+    });
+    if (!existing) {
+      await prisma.digitalService.create({ data: { ...ds, isActive: true } });
+      console.log(`[Seed] Seeded digital service: ${ds.name}`);
+    }
+  }
+
+  // 9. Seed Category Tiles
+  console.log('[Seed] Checking Category Tiles...');
+  const categoryTilesList = [
+    { name: 'Transport', type: 'service_tile', color: '#8b5cf6', iconName: 'Car' },
+    { name: 'Moving', type: 'service_tile', color: '#14b8a6', iconName: 'Truck' },
+    { name: 'Plumbing', type: 'service_tile', color: '#3b82f6', iconName: 'Wrench' },
+    { name: 'Electrician', type: 'service_tile', color: '#eab308', iconName: 'Zap' },
+    { name: 'Painting', type: 'service_tile', color: '#f97316', iconName: 'PaintBucket' },
+    { name: 'Carpentry', type: 'service_tile', color: '#d97706', iconName: 'Home' },
+    { name: 'Salon', type: 'service_tile', color: '#ec4899', iconName: 'Scissors' },
+    { name: 'Cleaning', type: 'service_tile', color: '#10b981', iconName: 'Sparkles' },
+    { name: 'Apparel', type: 'shop_category', color: '#ec4899', iconName: 'Scissors' },
+    { name: 'Automobile', type: 'shop_category', color: '#64748b', iconName: 'Car' },
+    { name: 'Electronics', type: 'shop_category', color: '#6366f1', iconName: 'Zap' },
+    { name: 'Groceries', type: 'shop_category', color: '#22c55e', iconName: 'ShoppingBag' },
+  ];
+
+  for (const ct of categoryTilesList) {
+    const existing = await prisma.categoryTile.findFirst({
+      where: {
+        AND: [
+          { name: ct.name },
+          { type: ct.type },
+        ],
+      },
+    });
+    if (!existing) {
+      await prisma.categoryTile.create({ data: ct });
+      console.log(`[Seed] Seeded category tile: ${ct.name}`);
+    }
+  }
+
+  // 10. Seed Featured Services (8 items for 2 pages of 4 items each)
+  console.log('[Seed] Checking Featured Services...');
+  const featuredServicesList = [
+    { name: 'AC Repair & Service', provider: 'CoolAir Experts', rating: 4.8, reviews: 234, price: '₹399', emoji: '🧊', tag: 'Top Rated' },
+    { name: 'Home Deep Cleaning', provider: 'SparkleClean Pro', rating: 4.7, reviews: 189, price: '₹999', emoji: '✨', tag: 'Popular' },
+    { name: 'Electrician Visit', provider: 'PowerFix Hub', rating: 4.9, reviews: 312, price: '₹199', emoji: '⚡', tag: 'Trending' },
+    { name: 'Plumbing Repair', provider: 'PipeMaster', rating: 4.6, reviews: 156, price: '₹249', emoji: '🔧', tag: 'Best Value' },
+    { name: 'Sofa & Carpet Cleaning', provider: 'FreshHome Living', rating: 4.8, reviews: 145, price: '₹499', emoji: '🛋️', tag: 'Popular' },
+    { name: 'Water Purifier Service', provider: 'AquaPure Solutions', rating: 4.7, reviews: 198, price: '₹299', emoji: '💧', tag: 'Verified' },
+    { name: 'Washing Machine Repair', provider: 'ApplianceCare 24/7', rating: 4.9, reviews: 210, price: '₹349', emoji: '🧺', tag: 'Top Rated' },
+    { name: 'Pest Control Treatment', provider: 'SafeGuard Pest Pro', rating: 4.8, reviews: 167, price: '₹799', emoji: '🛡️', tag: 'Trending' },
+  ];
+
+  for (const fs of featuredServicesList) {
+    const existing = await prisma.featuredService.findFirst({
+      where: { name: fs.name },
+    });
+    if (!existing) {
+      await prisma.featuredService.create({ data: fs });
+      console.log(`[Seed] Seeded featured service: ${fs.name}`);
+    }
+  }
+}
+
+/** Invented shops, services, drivers and offers. Only with SAMPLE_DATA=true. */
 export async function seedAll() {
+  await seedLists();
   console.log('[Seed] Starting comprehensive database seeding...');
 
   // 1. Seed Demo Admin / Customer User if empty
@@ -650,34 +762,6 @@ export async function seedAll() {
     }
   }
 
-  // 5. Seed Vehicle Categories
-  console.log('[Seed] Checking Vehicle Categories...');
-  const vehicleCategories = [
-    { name: 'Auto Rickshaw', desc: 'Affordable short-distance rides', fare: '₹30–₹150', eta: '5–15 min', type: 'passenger', iconName: 'Car' },
-    { name: 'Bike Taxi', desc: 'Quickest single passenger commute', fare: '₹20–₹100', eta: '3–10 min', type: 'passenger', iconName: 'Bike' },
-    { name: 'Car', desc: 'Comfortable AC cabs for city & outstation', fare: '₹100–₹500', eta: '10–20 min', type: 'passenger', iconName: 'Car' },
-    { name: 'Others', desc: 'Custom passenger requests & rentals', fare: 'Variable', eta: '15–30 min', type: 'passenger', iconName: 'MoreHorizontal' },
-    { name: 'Tata Ace', desc: 'Mini truck for cartons, shifting & goods', fare: '₹299–₹999', eta: '20–45 min', type: 'commercial', iconName: 'Truck' },
-    { name: 'Pickup Truck', desc: 'Heavy payload for agricultural & business loads', fare: '₹499–₹1,499', eta: '30–60 min', type: 'commercial', iconName: 'Truck' },
-    { name: 'Tempo', desc: 'Large cargo truck for house shifting & bulk transport', fare: '₹999–₹2,999', eta: '45–90 min', type: 'commercial', iconName: 'Truck' },
-    { name: 'Others', desc: 'Specialized machinery, tractors & custom freight', fare: 'Custom Quote', eta: 'Flexible', type: 'commercial', iconName: 'MoreHorizontal' },
-  ];
-
-  for (const vc of vehicleCategories) {
-    const existing = await prisma.vehicleCategory.findFirst({
-      where: {
-        AND: [
-          { name: vc.name },
-          { type: vc.type },
-        ],
-      },
-    });
-    if (!existing) {
-      await prisma.vehicleCategory.create({ data: vc });
-      console.log(`[Seed] Seeded vehicle category: ${vc.name} (${vc.type})`);
-    }
-  }
-
   // 6. Seed Deals
   console.log('[Seed] Checking Deals...');
   const dealsList = [
@@ -735,30 +819,6 @@ export async function seedAll() {
     if (!existing) {
       await prisma.deal.create({ data: d });
       console.log(`[Seed] Seeded deal: ${d.title}`);
-    }
-  }
-
-  // 7. Seed Digital Services
-  console.log('[Seed] Checking Digital Services...');
-  const digitalServicesList = [
-    { name: 'Website Creation', iconName: 'Globe', color: '#2563eb', badge: 'Instant', desc: 'Modern & fast websites' },
-    { name: 'Blog & Content writing', iconName: 'FileText', color: '#d97706', badge: 'SEO Ready', desc: 'Articles, blogs & copy' },
-    { name: 'Poster & Social media Creatives', iconName: 'Palette', color: '#7c3aed', badge: null, desc: 'Posters, banners & posts' },
-    { name: 'Local & Targeted Ads', iconName: 'Target', color: '#059669', badge: 'High ROI', desc: 'Google & Meta local ads' },
-    { name: 'website hosting & Support', iconName: 'Server', color: '#0891b2', badge: null, desc: 'Domains, SSL & 24/7 care' },
-    { name: 'Ad campaingn setup & management', iconName: 'TrendingUp', color: '#db2777', badge: 'Assisted', desc: 'Turnkey ad campaigns' },
-    { name: 'Influencer collaboration', iconName: 'Users', color: '#4f46e5', badge: null, desc: 'Connect with local creators' },
-    { name: 'local business promotion', iconName: 'Megaphone', color: '#0d9488', badge: null, desc: 'Boost local visibility' },
-    { name: 'Others', iconName: 'MoreHorizontal', color: '#64748b', badge: 'Custom', desc: 'App development, video editing & other digital requests' },
-  ];
-
-  for (const ds of digitalServicesList) {
-    const existing = await prisma.digitalService.findFirst({
-      where: { name: { equals: ds.name, mode: 'insensitive' } },
-    });
-    if (!existing) {
-      await prisma.digitalService.create({ data: { ...ds, isActive: true } });
-      console.log(`[Seed] Seeded digital service: ${ds.name}`);
     }
   }
 
@@ -878,61 +938,6 @@ export async function seedAll() {
     if (!existing) {
       await prisma.digitalServiceProvider.create({ data: dp });
       console.log(`[Seed] Seeded digital provider: ${dp.name}`);
-    }
-  }
-
-  // 9. Seed Category Tiles
-  console.log('[Seed] Checking Category Tiles...');
-  const categoryTilesList = [
-    { name: 'Transport', type: 'service_tile', color: '#8b5cf6', iconName: 'Car' },
-    { name: 'Moving', type: 'service_tile', color: '#14b8a6', iconName: 'Truck' },
-    { name: 'Plumbing', type: 'service_tile', color: '#3b82f6', iconName: 'Wrench' },
-    { name: 'Electrician', type: 'service_tile', color: '#eab308', iconName: 'Zap' },
-    { name: 'Painting', type: 'service_tile', color: '#f97316', iconName: 'PaintBucket' },
-    { name: 'Carpentry', type: 'service_tile', color: '#d97706', iconName: 'Home' },
-    { name: 'Salon', type: 'service_tile', color: '#ec4899', iconName: 'Scissors' },
-    { name: 'Cleaning', type: 'service_tile', color: '#10b981', iconName: 'Sparkles' },
-    { name: 'Apparel', type: 'shop_category', color: '#ec4899', iconName: 'Scissors' },
-    { name: 'Automobile', type: 'shop_category', color: '#64748b', iconName: 'Car' },
-    { name: 'Electronics', type: 'shop_category', color: '#6366f1', iconName: 'Zap' },
-    { name: 'Groceries', type: 'shop_category', color: '#22c55e', iconName: 'ShoppingBag' },
-  ];
-
-  for (const ct of categoryTilesList) {
-    const existing = await prisma.categoryTile.findFirst({
-      where: {
-        AND: [
-          { name: ct.name },
-          { type: ct.type },
-        ],
-      },
-    });
-    if (!existing) {
-      await prisma.categoryTile.create({ data: ct });
-      console.log(`[Seed] Seeded category tile: ${ct.name}`);
-    }
-  }
-
-  // 10. Seed Featured Services (8 items for 2 pages of 4 items each)
-  console.log('[Seed] Checking Featured Services...');
-  const featuredServicesList = [
-    { name: 'AC Repair & Service', provider: 'CoolAir Experts', rating: 4.8, reviews: 234, price: '₹399', emoji: '🧊', tag: 'Top Rated' },
-    { name: 'Home Deep Cleaning', provider: 'SparkleClean Pro', rating: 4.7, reviews: 189, price: '₹999', emoji: '✨', tag: 'Popular' },
-    { name: 'Electrician Visit', provider: 'PowerFix Hub', rating: 4.9, reviews: 312, price: '₹199', emoji: '⚡', tag: 'Trending' },
-    { name: 'Plumbing Repair', provider: 'PipeMaster', rating: 4.6, reviews: 156, price: '₹249', emoji: '🔧', tag: 'Best Value' },
-    { name: 'Sofa & Carpet Cleaning', provider: 'FreshHome Living', rating: 4.8, reviews: 145, price: '₹499', emoji: '🛋️', tag: 'Popular' },
-    { name: 'Water Purifier Service', provider: 'AquaPure Solutions', rating: 4.7, reviews: 198, price: '₹299', emoji: '💧', tag: 'Verified' },
-    { name: 'Washing Machine Repair', provider: 'ApplianceCare 24/7', rating: 4.9, reviews: 210, price: '₹349', emoji: '🧺', tag: 'Top Rated' },
-    { name: 'Pest Control Treatment', provider: 'SafeGuard Pest Pro', rating: 4.8, reviews: 167, price: '₹799', emoji: '🛡️', tag: 'Trending' },
-  ];
-
-  for (const fs of featuredServicesList) {
-    const existing = await prisma.featuredService.findFirst({
-      where: { name: fs.name },
-    });
-    if (!existing) {
-      await prisma.featuredService.create({ data: fs });
-      console.log(`[Seed] Seeded featured service: ${fs.name}`);
     }
   }
 

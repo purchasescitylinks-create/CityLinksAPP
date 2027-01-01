@@ -29,6 +29,8 @@ import { apiClient } from '../api/apiClient';
 import { useToast } from '../context/ToastContext';
 import { queryCache } from '../utils/queryCache';
 import { getShopCoverImage } from './shop-detail';
+import { AskSheet, Question } from '../components/orders/OrderParts';
+import { errorOf } from '../services/orders';
 import { AppRefreshControl } from '../components/ui/RefreshableScrollView';
 
 export interface ShopRecord {
@@ -74,6 +76,24 @@ export default function AdminSponsoredScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [question, setQuestion] = useState<Question | null>(null);
+
+  const askSuspend = (shop: ShopRecord) => setQuestion({
+    title: `Suspend ${shop.name}?`, message: 'Customers no longer see the shop and it takes no new orders. Open orders go on. You can bring it back under Shop Review.',
+    yes: 'Suspend Shop', no: 'Keep It', reasonHint: 'Reason (the shop sees this)',
+    onYes: async (reason) => {
+      setTogglingId(shop.id);
+      try {
+        await apiClient.patch(`/shops/${shop.id}/suspend`, { suspended: true, reason });
+        setShops((all) => all.filter((s) => s.id !== shop.id)); // customers' list, which no longer has it
+        queryCache.clear();
+        showSuccess('You find it under Shop Review', `${shop.name} is suspended`);
+      } catch (err) {
+        showError(errorOf(err), 'Not Suspended');
+      }
+      setTogglingId(null);
+    },
+  });
 
   // Fetch all shops and services for super admin
   const fetchData = async (isRefresh = false) => {
@@ -571,6 +591,9 @@ export default function AdminSponsoredScreen() {
                           )}
                         </TouchableOpacity>
                       </View>
+                      <TouchableOpacity accessibilityRole="button" disabled={isProcessing} onPress={() => askSuspend(shop)} style={{ alignSelf: 'flex-end', minHeight: 44, justifyContent: 'center' }}>
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: '#b91c1c' }}>Suspend Shop</Text>
+                      </TouchableOpacity>
                     </View>
                   );
                 })
@@ -729,6 +752,7 @@ export default function AdminSponsoredScreen() {
           </ScrollView>
         )}
       </View>
+      {question && <AskSheet question={question} onClose={() => setQuestion(null)} />}
     </View>
   );
 }

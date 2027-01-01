@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 import * as Device from 'expo-device';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { apiClient } from '../api/apiClient';
+import { screenOf } from './notificationRoute';
 
 // Safely obtain expo-notifications
 function loadNotificationsModule(): any {
@@ -19,14 +20,12 @@ const Notifications = loadNotificationsModule();
 if (Notifications) {
   try {
     Notifications.setNotificationHandler({
-      handleNotification: async () => ({
-        shouldShowAlert: true,
-        shouldPlaySound: true,
-        shouldSetBadge: true,
-        shouldShowBanner: true,
-        shouldShowList: true,
-        priority: Notifications.AndroidNotificationPriority?.MAX,
-      }),
+      // While the app is open it shows its own pop-up (LiveNotificationBanner). Android cannot list a
+      // notification without popping it up, so only the "Test Alert" button gets one.
+      handleNotification: async (notification: any) => {
+        const show = notification?.request?.content?.data?.type === 'test_alert';
+        return { shouldPlaySound: show, shouldSetBadge: true, shouldShowBanner: show, shouldShowList: show, priority: Notifications.AndroidNotificationPriority?.MAX };
+      },
     });
   } catch (err) {
     console.warn('[PushNotifications] Failed to set notification handler:', err);
@@ -41,7 +40,7 @@ export async function ensureNotificationChannels(): Promise<void> {
 
   try {
     await Notifications.setNotificationChannelAsync('citylinks_alerts', {
-      name: 'Linkbek Alerts & Stores',
+      name: 'CityLinks Alerts & Stores',
       importance: Notifications.AndroidImportance.MAX,
       vibrationPattern: [0, 250, 250, 250],
       lightColor: '#2563eb',
@@ -100,7 +99,7 @@ export async function triggerLocalNotification(
 /**
  * Registers this device with Firebase Cloud Messaging (FCM) or local gateway,
  * configures Android high-priority notification channels,
- * and saves the device push token to the Linkbek backend.
+ * and saves the device push token to the CityLinks backend.
  */
 export async function registerForPushNotificationsAsync(): Promise<string | null> {
   if (!Notifications) {
@@ -165,7 +164,7 @@ export async function registerForPushNotificationsAsync(): Promise<string | null
       } catch (idErr) {}
     }
 
-    // 6. Sync token to Linkbek backend
+    // 6. Sync token to CityLinks backend
     if (token) {
       await syncTokenWithBackend(token);
     }
@@ -185,7 +184,7 @@ export async function syncTokenWithBackend(token: string) {
       token,
       platform: Platform.OS,
     });
-    console.log('🚀 [Push] Device token registered with Linkbek backend:', token.slice(0, 25) + '...');
+    console.log('🚀 [Push] Device token registered with CityLinks backend:', token.slice(0, 25) + '...');
   } catch (error: any) {
     console.log('[Push] Token register response:', error?.response?.data || error?.message);
   }
@@ -223,23 +222,7 @@ export function setupPushNotificationListeners(router: any) {
     const responseListener = Notifications.addNotificationResponseReceivedListener((response: any) => {
       try {
         const data = response?.notification?.request?.content?.data || {};
-        console.log('👉 [Push] User tapped notification with data:', data);
-
-        if (data.route && typeof data.route === 'string') {
-          router.push(data.route);
-          return;
-        }
-
-        const type = String(data.type || '').toLowerCase();
-        if (type.includes('ride_request') || type.includes('driver')) {
-          router.push('/transport-dashboard');
-        } else if (type.includes('ride') || type.includes('passenger') || type.includes('transport')) {
-          router.push('/book-transport');
-        } else if (type.includes('order')) {
-          router.push('/orders');
-        } else {
-          router.push('/notifications');
-        }
+        router.push(screenOf(data));
       } catch (e) {
         console.error('[Push] Error handling notification tap:', e);
       }

@@ -132,9 +132,9 @@ export async function remindLicences(now = new Date()) {
     if (!count) continue;
     if (stage === 'expired') {
       invalidateCache();
-      await tellOwner(shop.ownerId, '⛔ Food licence expired', `${shop.name} takes no orders until you send your new FSSAI licence under Store Profile on our website and we approve it.`);
+      await tellOwner(shop.ownerId, '⛔ Food licence expired', `${shop.name} takes no orders until you send your new FSSAI licence on your shop page and we approve it.`);
     } else {
-      await tellOwner(shop.ownerId, '⏰ Renew your food licence', `The FSSAI licence of ${shop.name} ends on ${shop.foodLicenceExpiry}. Send the new one under Store Profile on our website, or the shop takes no orders after that day.`);
+      await tellOwner(shop.ownerId, '⏰ Renew your food licence', `The FSSAI licence of ${shop.name} ends on ${shop.foodLicenceExpiry}. Send the new one on your shop page, or the shop takes no orders after that day.`);
     }
   }
 }

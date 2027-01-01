@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -11,7 +11,7 @@ import {
   Modal,
   Dimensions,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import {
   ArrowLeft,
@@ -29,6 +29,8 @@ import {
   Navigation,
   Compass,
 } from 'lucide-react-native';
+import { loadCart, setInCart } from '../services/cart';
+import { errorOf } from '../services/orders';
 import { useToast } from '../context/ToastContext';
 import { useApp } from '../context/AppContext';
 import { apiClient } from '../api/apiClient';
@@ -99,6 +101,7 @@ export const getProductCoverImage = (
 };
 
 export default function ShopDetailScreen() {
+  const { bottom } = useSafeAreaInsets(); // the buttons of Android lie over the app
   const { showSuccess, showError } = useToast();
   const { userToken, refreshCartCount, isShopPhoneEnabled } = useApp();
   const params = useLocalSearchParams<{ id?: string; name?: string }>();
@@ -156,19 +159,9 @@ export default function ShopDetailScreen() {
   // Fetch Cart Items from backend to reflect actual cart additions
   const fetchCartItems = async () => {
     try {
-      const res = await apiClient.get('/cart');
-      if (res.data?.items) {
-        const cartMap: { [productId: string]: number } = {};
-        res.data.items.forEach((item: any) => {
-          if (item.productId) {
-            cartMap[item.productId] = item.quantity;
-          }
-        });
-        setCart(cartMap);
-      }
-    } catch (e) {
-      // Graceful fallback if cart is empty or network is resolving
-      setCart({});
+      setCart(Object.fromEntries((await loadCart()).map((item) => [item.productId, item.quantity])));
+    } catch {
+      // keeps what is on the screen
     }
   };
 
@@ -183,57 +176,42 @@ export default function ShopDetailScreen() {
     }, [userToken])
   );
 
-  const handleAddToCart = async (product: ProductItem) => {
-    if (!userToken) {
-      showError('Please sign in to add items to your cart', 'Sign In Required');
-      router.push('/auth' as any);
-      return;
+  const changing = useRef(false);
+  const setQty = async (product: ProductItem, quantity: number) => {
+    if (changing.current || !shop) return false;
+    if (quantity > product.stock) {
+      showError(`Only ${product.stock} of "${product.name}" left`);
+      return false;
     }
-
-    const nextQty = (cart[product.id] || 0) + 1;
-    setCart((prev) => ({ ...prev, [product.id]: nextQty }));
-    showSuccess(`Added ${product.name} to cart`, 'Cart Updated');
-
+    changing.current = true;
+    const before = cart;
+    setCart((prev) => ({ ...prev, [product.id]: quantity }));
     try {
-      await apiClient.post('/cart/items', { productId: product.id, quantity: nextQty, setExact: true });
-      await refreshCartCount();
-    } catch (e) {
-      console.error('Failed to sync cart item to DB:', e);
+      await setInCart({ ...product, shop: { id: shop.id, name: shop.name, location: shop.location, category: shop.category } }, quantity);
+      void refreshCartCount();
+      return true;
+    } catch (err) {
+      setCart(before);
+      showError(errorOf(err, 'This did not reach your cart. Please try again.'));
+      return false;
+    } finally {
+      changing.current = false;
     }
   };
 
-  const handleUpdateQty = async (productId: string, delta: number) => {
-    if (!userToken) {
-      showError('Please sign in to update your cart', 'Sign In Required');
-      router.push('/auth' as any);
-      return;
-    }
-
-    const currentQty = cart[productId] || 0;
-    const newQty = currentQty + delta;
-
-    setCart((prev) => {
-      if (newQty <= 0) {
-        const next = { ...prev };
-        delete next[productId];
-        return next;
-      }
-      return { ...prev, [productId]: newQty };
-    });
-
-    if (userToken) {
-      try {
-        await apiClient.post('/cart/items', { productId, quantity: newQty, setExact: true });
-        await refreshCartCount();
-      } catch (e) {
-        console.error('Failed to update cart item in DB:', e);
-      }
-    }
+  const handleAddToCart = async (product: ProductItem) => {
+    if (await setQty(product, (cart[product.id] || 0) + 1)) showSuccess(`Added ${product.name} to cart`, 'Cart Updated');
   };
 
+  const handleUpdateQty = (productId: string, delta: number) => {
+    const product = shop?.products?.find((p) => p.id === productId);
+    if (product) void setQty(product, Math.max(0, (cart[productId] || 0) + delta));
+  };
+
+  // Only what is from this shop: the cart can hold more
   const totalCartCount = useMemo(() => {
-    return Object.values(cart).reduce((sum, qty) => sum + qty, 0);
-  }, [cart]);
+    return (shop?.products ?? []).reduce((sum, product) => sum + (cart[product.id] || 0), 0);
+  }, [cart, shop?.products]);
 
   const totalCartPrice = useMemo(() => {
     if (!shop?.products) return 0;
@@ -412,6 +390,7 @@ export default function ShopDetailScreen() {
                       </Text>
                     </View>
                   </View>
+                  {!!shop.foodLicence && <Text className="text-xs text-slate-700 mt-1.5">FSSAI licence {shop.foodLicence}</Text>}
                   {!!shop.closedNote && (
                     <Text className="text-xs text-slate-700 mt-1.5 leading-4">{shop.closedNote}. You can fill your cart now and order when the shop is open.</Text>
                   )}
@@ -698,7 +677,7 @@ export default function ShopDetailScreen() {
 
       {/* Floating Bottom Cart Bar when items are selected */}
       {totalCartCount > 0 && (
-        <View className="absolute bottom-6 left-4 right-4 bg-[#1e293b] rounded-2xl p-4 shadow-xl flex-row items-center justify-between">
+        <View style={{ bottom: bottom + 12 }} className="absolute left-4 right-4 bg-[#1e293b] rounded-2xl p-4 shadow-xl flex-row items-center justify-between">
           <View className="flex-row items-center">
             <View className="w-10 h-10 rounded-xl bg-blue-600 items-center justify-center mr-3">
               <ShoppingCart size={18} color="#ffffff" />

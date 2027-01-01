@@ -10,7 +10,6 @@ import {
   KeyboardAvoidingView,
   Platform,
   Switch,
-  Alert,
   Image,
   Linking,
 } from 'react-native';
@@ -61,9 +60,12 @@ import { apiClient } from '../api/apiClient';
 import { useLiveOrders } from '../hooks/useLiveOrders';
 import { comesBack, isClosed } from '../services/orders';
 import { queryCache } from '../utils/queryCache';
+import { AskSheet, Question } from '../components/orders/OrderParts';
+import { RideChat } from '../components/transport/RideChat';
 import { AppRefreshControl } from '../components/ui/RefreshableScrollView';
 import { compressDocument } from '../utils/imageCompressor';
 import { uploadImageToCloudflare } from '../services/imageUpload';
+import { BOTTOM } from '../utils/insets';
 
 // Vehicle type choices (User specified: Car, Bike, Auto, Taxi, Tempo, Truck, Other)
 const VEHICLE_TYPES = [
@@ -75,6 +77,9 @@ const VEHICLE_TYPES = [
   { id: 'Truck', label: 'Truck', icon: 'truck', defaultRate: 60, defaultBase: 300 },
   { id: 'Other', label: 'Other', icon: 'car', defaultRate: 20, defaultBase: 30 },
 ];
+
+/** Identity numbers are never shown in full, not even to their owner */
+const lastFour = (number?: string | null) => (number ? `•••• ${number.replace(/\s/g, '').slice(-4)}` : 'Not given');
 
 export interface RegisteredVehicle {
   id: string;
@@ -205,6 +210,9 @@ export default function TransportDashboardScreen() {
   const [otpError, setOtpError] = useState<string | null>(null);
   const [verifyingOtp, setVerifyingOtp] = useState(false);
 
+  const [question, setQuestion] = useState<Question | null>(null);
+  const [chatOpen, setChatOpen] = useState(false);
+
   // Modals state
   const [editProfileModalOpen, setEditProfileModalOpen] = useState(false);
   const [editName, setEditName] = useState('');
@@ -253,7 +261,7 @@ export default function TransportDashboardScreen() {
       }
     }
     try {
-      if (showIndicator && !driver && !queryCache.get(cacheKey)) setLoading(true);
+      if (showIndicator && !queryCache.get(cacheKey)) setLoading(true);
       const res = await queryCache.fetchWithDeduplication(cacheKey, () =>
         apiClient.get('/transport/driver/me')
       );
@@ -274,14 +282,14 @@ export default function TransportDashboardScreen() {
       if (err.response?.status === 404) {
         setDriver(null);
         setVehicles([]);
-      } else {
+      } else if (showIndicator) { // not for every check in the background
         showError(err.response?.data?.error || 'Failed to load transport dashboard', 'Error');
       }
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [showError, driver]);
+  }, [showError]); // not the driver: every answer would start the next request
 
   // Fetch Trips with caching
   const loadTrips = useCallback(async (force = false) => {
@@ -378,16 +386,18 @@ export default function TransportDashboardScreen() {
 
   // Open Edit Profile Modal
   const handleOpenEditProfile = () => {
-    setEditName(driver?.name || userData?.fullName || 'Karthik R.');
-    setEditPhone(driver?.phone || userData?.phone || '9876543210');
-    setEditLocation(driver?.location || userData?.address || 'Haveri Central Hub, Karnataka');
-    setEditLicense(driver?.drivingLicense || 'KA27 20210008459');
+    setEditName(driver?.name || userData?.fullName || '');
+    setEditPhone(driver?.phone || userData?.phone || '');
+    setEditLocation(driver?.location || userData?.address || '');
+    // The saved numbers stay on the server: an empty field keeps them.
+    setEditLicense('');
     setEditLicensePhoto(driver?.drivingLicensePhoto || null);
-    setEditAadhaar(driver?.aadhaarNumber || (userData as any)?.aadhaarNumber || '5489 1234 5678');
+    setEditAadhaar('');
     setEditAadhaarPhoto(driver?.aadhaarPhoto || null);
-    setEditEmergency(driver?.emergencyPhone || '9845112233');
+    setEditEmergency(driver?.emergencyPhone || '');
     setEditRatePerKm(String(driver?.ratePerKm || 20));
     setEditBaseFare(String(driver?.baseFare || 30));
+    if (!driver?.id) { setVType('Car'); setVOtherType(''); setVModel(''); setVPlate(''); }
     setEditProfileModalOpen(true);
   };
 
@@ -501,6 +511,10 @@ export default function TransportDashboardScreen() {
       showError('Driver name and phone are required', 'Missing Fields');
       return;
     }
+    if (!driver?.id && (!vModel.trim() || !vPlate.trim())) {
+      showError('Enter the model and the number plate of your vehicle', 'Missing Fields');
+      return;
+    }
 
     setSavingProfile(true);
     try {
@@ -527,9 +541,9 @@ export default function TransportDashboardScreen() {
           emergencyPhone: editEmergency.trim(),
           ratePerKm: parseFloat(editRatePerKm) || 20,
           baseFare: parseFloat(editBaseFare) || 30,
-          vehicleType: 'Car',
-          modelName: 'White Toyota Corolla',
-          plateNumber: 'KA 27 M 4589',
+          vehicleType: vType === 'Other' ? vOtherType.trim() || 'Other' : vType,
+          modelName: vModel.trim(),
+          plateNumber: vPlate.trim().toUpperCase(),
         });
         showSuccess(res.data?.message || 'Driver profile registered!', 'Registered');
       } else {
@@ -560,11 +574,7 @@ export default function TransportDashboardScreen() {
   // Open Vehicle Modal for Adding (WITH MAX 3 CHECK)
   const handleOpenAddVehicle = () => {
     if (vehicles.length >= 3) {
-      Alert.alert(
-        'Maximum 3 Vehicles Limit Reached',
-        'You have already registered the maximum limit of 3 vehicles under this driver ID. To register a different vehicle, please delete or edit one of your existing vehicles.',
-        [{ text: 'OK' }]
-      );
+      showError('Change or delete one of them first', 'You Already Have 3 Vehicles');
       return;
     }
 
@@ -667,27 +677,36 @@ export default function TransportDashboardScreen() {
 
   // Delete Vehicle
   const handleDeleteVehicle = (veh: RegisteredVehicle) => {
-    Alert.alert(
-      'Remove Vehicle',
-      `Are you sure you want to remove "${veh.modelName}" (${veh.plateNumber}) from your driver account?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              const res = await apiClient.delete(`/transport/driver/vehicles/${veh.id}`);
-              showSuccess(res.data?.message || 'Vehicle removed', 'Removed');
-              loadDriverData(false);
-            } catch (err: any) {
-              showError('Failed to delete vehicle', 'Error');
-            }
-          },
-        },
-      ]
-    );
+    setQuestion({
+      title: 'Delete this vehicle?', message: `${veh.modelName} (${veh.plateNumber}) is removed from your account.`, yes: 'Delete Vehicle', no: 'Keep It',
+      onYes: async () => {
+        try {
+          const res = await apiClient.delete(`/transport/driver/vehicles/${veh.id}`);
+          showSuccess(res.data?.message || 'Vehicle removed', 'Removed');
+          loadDriverData(false);
+        } catch (err: any) {
+          showError(err.response?.data?.error || 'Failed to delete vehicle', 'Error');
+        }
+      },
+    });
   };
+
+  // An accepted ride can be given back until the passenger is on board.
+  const askCancelRide = () => setQuestion({
+    title: 'Cancel this ride?', message: 'The passenger gets a message and has to look for another driver.', yes: 'Cancel Ride', no: 'Keep Ride',
+    onYes: async () => {
+      try {
+        await apiClient.post(`/transport/bookings/${activeTrip.id}/decline`);
+        setActiveTrip(null);
+        setInputOtp('');
+        showSuccess('The passenger is informed', 'Ride Cancelled');
+      } catch (err: any) {
+        showError(err.response?.data?.error || 'The ride could not be cancelled', 'Error');
+      }
+      loadTrips();
+      loadDriverData(false);
+    },
+  });
 
   // Verify Passenger OTP to Start Ride
   const handleVerifyOtp = async () => {
@@ -777,32 +796,17 @@ export default function TransportDashboardScreen() {
   // Finalize Ride (Direct from Driver Dashboard)
   const handleCompleteRide = async () => {
     if (!activeTrip?.id) return;
-    Alert.alert(
-      'Complete Trip',
-      `Confirm destination reached with passenger? (Rate: ₹${activeTrip.ratePerKm || 20}/km, Base: ₹${activeTrip.baseFare || 30})`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Complete Trip',
-          onPress: async () => {
-            try {
-              const res = await apiClient.post(`/transport/bookings/${activeTrip.id}/complete`);
-              if (res.data?.success) {
-                showSuccess(
-                  'Trip completed successfully! Both driver and passenger notified.',
-                  'Trip Completed'
-                );
-                setActiveTrip(null);
-                loadTrips();
-                loadDriverData(false);
-              }
-            } catch (err: any) {
-              showError('Failed to complete ride', 'Error');
-            }
-          },
-        },
-      ]
-    );
+    try {
+      const res = await apiClient.post(`/transport/bookings/${activeTrip.id}/complete`);
+      if (res.data?.success) {
+        showSuccess(`Collect ₹${Math.round(activeTrip.totalFare || 0)} in cash from the passenger`, 'Ride Completed');
+        setActiveTrip(null);
+        loadTrips();
+        loadDriverData(false);
+      }
+    } catch (err: any) {
+      showError(err.response?.data?.error || 'Failed to complete ride', 'Error');
+    }
   };
 
   return (
@@ -840,7 +844,7 @@ export default function TransportDashboardScreen() {
         </TouchableOpacity>
       </View>
 
-      <ScrollView
+      <ScrollView keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 60 }}
@@ -863,7 +867,7 @@ export default function TransportDashboardScreen() {
                   </View>
                 </View>
                 <Text className="text-xs text-slate-500 mt-0.5 flex-row items-center">
-                  DL: <Text className="font-bold text-slate-800">{driver?.drivingLicense || 'KA27 20210008459'}</Text> • ID: <Text className="font-bold text-blue-700">{driver?.id?.slice(0, 8) || 'DRV-784'}</Text>
+                  DL: <Text className="font-bold text-slate-800">{lastFour(driver?.drivingLicense)}</Text>
                 </Text>
               </View>
             </View>
@@ -944,6 +948,15 @@ export default function TransportDashboardScreen() {
               {!openDeliveries.length ? 'Orders of shops near you, while you are online'
                 : openDeliveries[0].orderStatus === 'READY' ? `Pick up at ${openDeliveries[0].shopName || 'the shop'}` : 'On the way to the customer'}
             </Text>
+          </View>
+          <ChevronRight size={18} color="#64748b" />
+        </TouchableOpacity>
+
+        <TouchableOpacity activeOpacity={0.85} onPress={() => router.push('/earnings' as any)} className="flex-row items-center rounded-2xl border border-slate-200 bg-white p-3.5 mb-4">
+          <CreditCard size={20} color="#2563eb" />
+          <View className="flex-1 mx-3">
+            <Text className="text-sm font-extrabold text-slate-900">Earnings</Text>
+            <Text className="text-xs text-slate-600 mt-0.5">Today, the last 7 days and every ride</Text>
           </View>
           <ChevronRight size={18} color="#64748b" />
         </TouchableOpacity>
@@ -1087,7 +1100,7 @@ export default function TransportDashboardScreen() {
                     ) : (
                       <>
                         <Check size={16} color="#ffffff" />
-                        <Text className="text-xs font-black text-white">Approve / Accept Ride</Text>
+                        <Text className="text-xs font-black text-white">Accept Ride</Text>
                       </>
                     )}
                   </TouchableOpacity>
@@ -1101,10 +1114,10 @@ export default function TransportDashboardScreen() {
         {activeTrip && (
           <View className="bg-blue-600 rounded-3xl p-4 mb-4 shadow-md shadow-blue-300">
             <View className="flex-row items-center justify-between mb-2">
-              <View className="flex-row items-center gap-2">
+              <View className="flex-row items-center gap-2 flex-1 mr-2">
                 <View className="w-2.5 h-2.5 rounded-full bg-emerald-300 animate-pulse" />
-                <Text className="text-xs font-black text-white tracking-wider uppercase">
-                  Active Ride: {activeTrip.status.replace('_', ' ')}
+                <Text className="flex-1 text-xs font-black text-white tracking-wider uppercase">
+                  Active Ride: {activeTrip.status.replaceAll('_', ' ')}
                 </Text>
               </View>
               <View className="bg-white/20 px-2.5 py-0.5 rounded-full">
@@ -1133,6 +1146,17 @@ export default function TransportDashboardScreen() {
               </View>
             )}
 
+            <View className="flex-row gap-2 mb-3">
+              <TouchableOpacity accessibilityRole="button" onPress={() => setChatOpen(true)} className="flex-1 min-h-[44px] rounded-xl bg-white/20 border border-white/30 items-center justify-center">
+                <Text className="text-xs font-black text-white">Chat</Text>
+              </TouchableOpacity>
+              {activeTrip.status === 'ACCEPTED' && (
+                <TouchableOpacity accessibilityRole="button" onPress={askCancelRide} className="flex-1 min-h-[44px] rounded-xl bg-white items-center justify-center">
+                  <Text className="text-xs font-black text-rose-700">Cancel Ride</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+
             {/* OTP VERIFICATION STEP IF ACCEPTED */}
             {activeTrip.status === 'ACCEPTED' && (
               <View className="bg-white rounded-2xl p-3.5">
@@ -1153,7 +1177,7 @@ export default function TransportDashboardScreen() {
                       setInputOtp(val);
                       setOtpError(null);
                     }}
-                    placeholder="Enter 4-digit OTP (e.g. 4921)"
+                    placeholder="4 digits"
                     placeholderTextColor="#94a3b8"
                     keyboardType="number-pad"
                     maxLength={4}
@@ -1331,7 +1355,7 @@ export default function TransportDashboardScreen() {
                   ** Note: Register your primary vehicle below. You can register up to a maximum of 3 vehicles under your driver ID in your Transport Dashboard.
                 </Text>
                 <Text className="text-[11px] text-amber-800 mt-1">
-                  Only commercial yellow color vehicle number plates are allowed to register in Linkbek Transport.
+                  Only commercial yellow color vehicle number plates are allowed to register in CityLinks Transport.
                 </Text>
               </View>
             </View>
@@ -1814,20 +1838,20 @@ export default function TransportDashboardScreen() {
               </View>
             </View>
             <Text className="text-xs text-slate-500 mb-4">
-              Registered ID & document verification details with Linkbek
+              Registered ID & document verification details with CityLinks
             </Text>
 
             <View className="space-y-3.5 gap-y-3.5">
               {/* Driver Full Name */}
               <View className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80">
                 <Text className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Driver's Full Name</Text>
-                <Text className="text-sm font-black text-slate-900 mt-0.5">{driver?.name || userData?.fullName || 'Karthik R.'}</Text>
+                <Text className="text-sm font-black text-slate-900 mt-0.5">{driver?.name || userData?.fullName || 'Not given'}</Text>
               </View>
 
               {/* Mobile Phone Number */}
               <View className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80">
                 <Text className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Mobile Phone Number</Text>
-                <Text className="text-sm font-black text-slate-900 mt-0.5">+91 {driver?.phone || userData?.phone || '9876543210'}</Text>
+                <Text className="text-sm font-black text-slate-900 mt-0.5">{driver?.phone || userData?.phone || 'Not given'}</Text>
               </View>
 
               {/* Driving License Number & Document Photo */}
@@ -1839,7 +1863,7 @@ export default function TransportDashboardScreen() {
                   </View>
                 </View>
                 <Text className="text-sm font-black text-slate-900 tracking-wide uppercase">
-                  {driver?.drivingLicense || 'KA27 20210008459'}
+                  {lastFour(driver?.drivingLicense)}
                 </Text>
 
                 {/* DL Photo Preview Card */}
@@ -1906,7 +1930,7 @@ export default function TransportDashboardScreen() {
                   </View>
                 </View>
                 <Text className="text-sm font-black text-slate-900 tracking-wider">
-                  {driver?.aadhaarNumber || '5489 1234 5678'}
+                  {lastFour(driver?.aadhaarNumber)}
                 </Text>
 
                 {/* Aadhaar Photo Preview Card */}
@@ -2048,7 +2072,7 @@ export default function TransportDashboardScreen() {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           className="flex-1 bg-black/60 justify-end"
         >
-          <View className="bg-white rounded-t-3xl max-h-[90%] p-6">
+          <View style={{ paddingBottom: 24 + BOTTOM }} className="bg-white rounded-t-3xl max-h-[90%] p-6">
             <View className="flex-row items-center justify-between pb-3.5 border-b border-slate-100 mb-4">
               <View>
                 <Text className="text-lg font-black text-slate-900">
@@ -2066,7 +2090,7 @@ export default function TransportDashboardScreen() {
               </TouchableOpacity>
             </View>
 
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
+            <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
               {/* Mandatory Note Banner */}
               <View className="bg-amber-50 border border-amber-200 rounded-2xl p-3 mb-4 flex-row items-start gap-2.5">
                 <AlertCircle size={15} color="#d97706" style={{ marginTop: 2 }} />
@@ -2075,7 +2099,7 @@ export default function TransportDashboardScreen() {
                     ** Note: Register your primary vehicle below. You can register up to a maximum of 3 vehicles under your driver ID in your Transport Dashboard.
                   </Text>
                   <Text className="text-[10px] text-amber-800 mt-1">
-                    Only commercial yellow color vehicle number plates are allowed to register in Linkbek Transport.
+                    Only commercial yellow color vehicle number plates are allowed to register in CityLinks Transport.
                   </Text>
                 </View>
               </View>
@@ -2250,7 +2274,7 @@ export default function TransportDashboardScreen() {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           className="flex-1 bg-black/60 justify-end"
         >
-          <View className="bg-white rounded-t-3xl max-h-[90%] p-6">
+          <View style={{ paddingBottom: 24 + BOTTOM }} className="bg-white rounded-t-3xl max-h-[90%] p-6">
             <View className="flex-row items-center justify-between pb-3.5 border-b border-slate-100 mb-4">
               <View>
                 <Text className="text-lg font-black text-slate-900">Driver Registration Info</Text>
@@ -2264,7 +2288,7 @@ export default function TransportDashboardScreen() {
               </TouchableOpacity>
             </View>
 
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
+            <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
               {/* Driver Full Name */}
               <View className="mb-3.5">
                 <Text className="text-xs font-bold text-slate-700 mb-1.5 uppercase">Driver Full Name *</Text>
@@ -2272,7 +2296,7 @@ export default function TransportDashboardScreen() {
                   value={editName}
                   onChangeText={setEditName}
                   maxLength={50}
-                  placeholder="e.g. Karthik R."
+                  placeholder="As on your licence"
                   placeholderTextColor="#94a3b8"
                   className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-3 text-slate-900 text-sm"
                 />
@@ -2286,7 +2310,7 @@ export default function TransportDashboardScreen() {
                   onChangeText={setEditPhone}
                   maxLength={14}
                   keyboardType="phone-pad"
-                  placeholder="e.g. 9876543210"
+                  placeholder="10 digits"
                   placeholderTextColor="#94a3b8"
                   className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-3 text-slate-900 text-sm"
                 />
@@ -2299,7 +2323,7 @@ export default function TransportDashboardScreen() {
                   value={editLicense}
                   onChangeText={setEditLicense}
                   maxLength={20}
-                  placeholder="e.g. KA27 20210008459"
+                  placeholder={driver?.drivingLicense ? `Saved: ${lastFour(driver.drivingLicense)}` : 'Licence number'}
                   placeholderTextColor="#94a3b8"
                   autoCapitalize="characters"
                   className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-3 text-slate-900 text-sm font-bold uppercase tracking-wider"
@@ -2364,7 +2388,7 @@ export default function TransportDashboardScreen() {
                   onChangeText={setEditAadhaar}
                   maxLength={14}
                   keyboardType="numeric"
-                  placeholder="e.g. 5489 1234 5678"
+                  placeholder={driver?.aadhaarNumber ? `Saved: ${lastFour(driver.aadhaarNumber)}` : '12 digits'}
                   placeholderTextColor="#94a3b8"
                   className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-3 text-slate-900 text-sm font-bold tracking-wider"
                 />
@@ -2455,11 +2479,33 @@ export default function TransportDashboardScreen() {
                   onChangeText={setEditEmergency}
                   maxLength={14}
                   keyboardType="phone-pad"
-                  placeholder="e.g. 9845112233"
+                  placeholder="10 digits"
                   placeholderTextColor="#94a3b8"
                   className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-3 text-slate-900 text-sm"
                 />
               </View>
+
+              {/* The first vehicle: a driver cannot register without one */}
+              {!driver?.id && (
+                <View className="mb-3.5">
+                  <Text className="text-xs font-bold text-slate-700 mb-1.5 uppercase">Your Vehicle *</Text>
+                  <View className="flex-row flex-wrap gap-2 mb-2.5">
+                    {VEHICLE_TYPES.map(({ id, label }) => (
+                      <TouchableOpacity
+                        key={id} accessibilityRole="radio" accessibilityState={{ checked: vType === id }} onPress={() => setVType(id)}
+                        className={`px-3.5 min-h-[44px] justify-center rounded-xl border ${vType === id ? 'bg-blue-600 border-blue-600' : 'bg-white border-slate-300'}`}
+                      >
+                        <Text className={`text-xs font-bold ${vType === id ? 'text-white' : 'text-slate-700'}`}>{label}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                  {vType === 'Other' && (
+                    <TextInput accessibilityLabel="Vehicle type" value={vOtherType} onChangeText={setVOtherType} maxLength={30} placeholder="Type of vehicle" placeholderTextColor="#64748b" className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-3 mb-2.5 text-slate-900 text-sm" />
+                  )}
+                  <TextInput accessibilityLabel="Model" value={vModel} onChangeText={setVModel} maxLength={50} placeholder="Model and colour" placeholderTextColor="#64748b" className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-3 mb-2.5 text-slate-900 text-sm" />
+                  <TextInput accessibilityLabel="Number plate" value={vPlate} onChangeText={setVPlate} maxLength={15} autoCapitalize="characters" placeholder="Number plate" placeholderTextColor="#64748b" className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-3 text-slate-900 text-sm" />
+                </View>
+              )}
 
               {/* Driver-Fixed Base Rates */}
               <View className="flex-row gap-3 mb-5">
@@ -2534,7 +2580,8 @@ export default function TransportDashboardScreen() {
           )}
         </View>
       </Modal>
-
+      {question && <AskSheet question={question} onClose={() => setQuestion(null)} />}
+      {chatOpen && activeTrip && <RideChat rideId={activeTrip.id} me="DRIVER" other={activeTrip.userName || 'Passenger'} onClose={() => setChatOpen(false)} />}
     </SafeAreaView>
   );
 }

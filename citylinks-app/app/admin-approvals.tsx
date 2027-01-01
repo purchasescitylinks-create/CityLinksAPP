@@ -29,6 +29,8 @@ import {
 import { useToast } from '../context/ToastContext';
 import { useJoinRequests, JoinRequestItem } from '../queries/marketplaceQueries';
 import { apiClient } from '../api/apiClient';
+import { ActionButton, AskSheet, Notice, Question } from '../components/orders/OrderParts';
+import { dayOf } from '../services/licence';
 import { AppRefreshControl } from '../components/ui/RefreshableScrollView';
 
 export default function AdminApprovalsScreen() {
@@ -37,6 +39,7 @@ export default function AdminApprovalsScreen() {
   const { requests, loading, refetch } = useJoinRequests(activeTab);
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [question, setQuestion] = useState<Question | null>(null);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -64,21 +67,23 @@ export default function AdminApprovalsScreen() {
     }
   };
 
-  const handleReject = async (request: JoinRequestItem) => {
+  const handleReject = async (request: JoinRequestItem, reason: string) => {
     try {
       setProcessingId(request.id);
-      await apiClient.patch(`/join-requests/${request.id}/reject`, {
-        reason: 'Application rejected by Super Admin',
-      });
+      await apiClient.patch(`/join-requests/${request.id}/reject`, { reason });
       showSuccess(`Application for ${request.shopName} was rejected.`, 'Rejected');
       await refetch();
     } catch (err: any) {
-      console.error('Reject error:', err);
       showError(err.response?.data?.error || 'Failed to reject join request', 'Error');
     } finally {
       setProcessingId(null);
     }
   };
+
+  const askReject = (request: JoinRequestItem) => setQuestion({
+    title: `Reject ${request.shopName}?`, message: 'They can apply again after that.', yes: 'Reject', no: 'Keep It',
+    reasonHint: 'Reason (the applicant sees this)', onYes: (reason) => { void handleReject(request, reason); },
+  });
 
   const pendingCount = requests.filter((r) => r.status === 'PENDING').length;
 
@@ -132,6 +137,8 @@ export default function AdminApprovalsScreen() {
             Approving an application automatically converts the applicant to their requested role (Shop Keeper, Service Provider, or Transport) and unlocks their business dashboard.
           </Text>
         </View>
+
+        <View className="mb-4"><ActionButton kind="plain" label="Shop Review: Changes, Products, Licences" onPress={() => router.push('/shop-review' as any)} /></View>
 
         {/* Filter Tabs */}
         <View
@@ -293,6 +300,21 @@ export default function AdminApprovalsScreen() {
                       "{item.description}"
                     </Text>
                   </View>
+
+                  {isPending && !!item.warnings?.length && (
+                    <Notice tone="amber">
+                      <Text className="text-xs font-extrabold text-slate-900">Check first</Text>
+                      {item.warnings.map((warning) => <Text key={warning} className="text-xs text-slate-700 leading-4 mt-0.5">{warning}</Text>)}
+                    </Notice>
+                  )}
+                  {item.status === 'REJECTED' && !!item.rejectionReason && <Notice tone="red">{`Reason: ${item.rejectionReason}`}</Notice>}
+                  {!!item.foodLicence && (
+                    <View className="mb-3 rounded-2xl p-3 border border-slate-200">
+                      <Text className="text-xs font-bold text-slate-900">FSSAI licence {item.foodLicence}</Text>
+                      {!!item.foodLicenceExpiry && <Text className="text-xs text-slate-600 mt-0.5">Valid until {dayOf(item.foodLicenceExpiry)}</Text>}
+                      {!!item.foodLicencePhoto && <Image source={{ uri: item.foodLicencePhoto }} style={{ width: '100%', height: 200, borderRadius: 12, marginTop: 8 }} resizeMode="contain" />}
+                    </View>
+                  )}
 
                   {/* Storefront Photo Preview (if uploaded) */}
                   {item.imageUrl && (
@@ -482,7 +504,7 @@ export default function AdminApprovalsScreen() {
                       <TouchableOpacity
                         activeOpacity={0.8}
                         disabled={isItemProcessing}
-                        onPress={() => handleReject(item)}
+                        onPress={() => askReject(item)}
                         style={{
                           flex: 1,
                           paddingVertical: 10,
@@ -543,6 +565,7 @@ export default function AdminApprovalsScreen() {
           </View>
         )}
       </ScrollView>
+      {question && <AskSheet question={question} onClose={() => setQuestion(null)} />}
     </View>
   );
 }

@@ -66,6 +66,7 @@ import { getDigitalServiceCoverImage } from '../utils/serviceImages';
 import { compressBanner } from '../utils/imageCompressor';
 import { LazyImage } from '../components/ui/LazyImage';
 import { uploadImageToCloudflare } from '../services/imageUpload';
+import { BOTTOM } from '../utils/insets';
 
 export default function DigitalServiceDashboardScreen() {
   const { userData, setUserData, setUserToken } = useApp();
@@ -691,7 +692,7 @@ export default function DigitalServiceDashboardScreen() {
           </Text>
         </View>
       ) : (
-        <ScrollView
+        <ScrollView keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ padding: 16, paddingBottom: 60 }}
           showsVerticalScrollIndicator={false}
           refreshControl={
@@ -1535,7 +1536,7 @@ export default function DigitalServiceDashboardScreen() {
                 backgroundColor: '#ffffff',
                 borderTopLeftRadius: 30,
                 borderTopRightRadius: 30,
-                padding: 20,
+                padding: 20, paddingBottom: 20 + BOTTOM,
                 maxHeight: '92%',
               }}
             >
@@ -1556,7 +1557,7 @@ export default function DigitalServiceDashboardScreen() {
                 </TouchableOpacity>
               </View>
 
-              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
+              <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
                 {/* Title / Offering */}
                 <View style={{ marginBottom: 12 }}>
                   <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
@@ -1826,7 +1827,7 @@ export default function DigitalServiceDashboardScreen() {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
           <View style={{ flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.65)', justifyContent: 'flex-end' }}>
-            <View style={{ backgroundColor: '#ffffff', borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 20, maxHeight: '90%' }}>
+            <View style={{ backgroundColor: '#ffffff', borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 20, paddingBottom: 20 + BOTTOM, maxHeight: '90%' }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
                 <View>
                   <Text style={{ fontSize: 18, fontWeight: '900', color: '#0f172a' }}>
@@ -1841,7 +1842,7 @@ export default function DigitalServiceDashboardScreen() {
                 </TouchableOpacity>
               </View>
 
-              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
+              <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
                 <View style={{ marginBottom: 12 }}>
                   <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
                     Deal Title *
@@ -1941,7 +1942,7 @@ export default function DigitalServiceDashboardScreen() {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
           <View style={{ flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.65)', justifyContent: 'flex-end' }}>
-            <View style={{ backgroundColor: '#ffffff', borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 20, maxHeight: '90%' }}>
+            <View style={{ backgroundColor: '#ffffff', borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 20, paddingBottom: 20 + BOTTOM, maxHeight: '90%' }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
                 <Text style={{ fontSize: 18, fontWeight: '900', color: '#0f172a' }}>
                   Edit Digital Specialist Profile
@@ -1951,7 +1952,7 @@ export default function DigitalServiceDashboardScreen() {
                 </TouchableOpacity>
               </View>
 
-              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
+              <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
                 <View style={{ marginBottom: 12 }}>
                   <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
                     Specialist / Agency Name *
@@ -2180,7 +2181,7 @@ export default function DigitalServiceDashboardScreen() {
               backgroundColor: '#ffffff',
               borderTopLeftRadius: 28,
               borderTopRightRadius: 28,
-              padding: 24,
+              padding: 24, paddingBottom: 24 + BOTTOM,
             }}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>

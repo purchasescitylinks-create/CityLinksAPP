@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SplashScreen from 'expo-splash-screen';
 import { apiClient, onSessionEnded } from '../api/apiClient';
+import { countCart, moveGuestCart } from '../services/cart';
 import { registerForPushNotificationsAsync } from '../services/pushNotifications';
 
 // Instantly dismiss Expo Go's default screen so our custom splash shows immediately
@@ -82,10 +83,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
 
   const refreshCartCount = useCallback(async () => {
     try {
-      const res = await apiClient.get('/cart/count');
-      if (res.data && typeof res.data.count === 'number') {
-        setCartCount(res.data.count);
-      }
+      setCartCount(await countCart());
     } catch (e) {
       // ignore
     }
@@ -130,6 +128,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
         registerForPushNotificationsAsync().catch(() => {});
       }
 
+      await moveGuestCart();
       await Promise.all([refreshCartCount(), refreshNotificationCount()]);
     } catch (e) {
       console.log('Error refreshing auth:', e);
@@ -194,7 +193,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
         }
 
         // Preload counts and phone display settings
-        refreshCartCount().catch(() => {});
+        moveGuestCart().then(refreshCartCount).catch(() => {});
         refreshNotificationCount().catch(() => {});
         refreshPhoneSetting().catch(() => {});
 

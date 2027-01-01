@@ -78,7 +78,7 @@ export function readLicence(body: any): Licence | string | null {
   return { foodLicence: number, foodLicenceExpiry: day, foodLicencePhoto: foodLicencePhoto.trim() };
 }
 
-export const LICENCE_MISSING = 'Shops that sell food need an FSSAI licence: its number, the date it is valid until and a photo. If your app does not ask for them, apply on our website.';
+export const LICENCE_MISSING = 'Shops that sell food need an FSSAI licence: its number, the date it is valid until and a photo. If your app does not ask for them, update the app or apply on our website.';
 
 // --- Suspended shops and changes that wait for staff ---
 

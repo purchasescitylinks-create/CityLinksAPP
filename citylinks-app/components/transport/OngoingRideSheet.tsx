@@ -1,4 +1,5 @@
 import React from 'react';
+import { BOTTOM } from '../../utils/insets';
 import {
   View,
   Text,
@@ -124,6 +125,12 @@ export const OngoingRideSheet: React.FC<OngoingRideSheetProps> = ({
 
 
 
+      {onMessage && (
+        <TouchableOpacity activeOpacity={0.85} onPress={onMessage} style={styles.messageBtn}>
+          <Text style={styles.messageBtnText}>Chat with {driverName}</Text>
+        </TouchableOpacity>
+      )}
+
       {/* SOS / EMERGENCY Button -> Dials 100 (Indian Police) */}
       <TouchableOpacity
         activeOpacity={0.85}
@@ -139,11 +146,10 @@ export const OngoingRideSheet: React.FC<OngoingRideSheetProps> = ({
 
 const styles = StyleSheet.create({
   sheetContainer: {
-    flex: 1,
     backgroundColor: '#ffffff',
     paddingHorizontal: 20,
-    paddingBottom: 75,
-    justifyContent: 'center',
+    paddingTop: 10,
+    paddingBottom: 64 + 16 + BOTTOM, // above the menu of the ride screen
     gap: 12,
   },
   dragHandle: {

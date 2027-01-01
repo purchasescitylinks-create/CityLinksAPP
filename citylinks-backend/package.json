@@ -11,6 +11,8 @@
     "seed": "ts-node prisma/seed.ts",
     "db:export": "ts-node scripts/exportData.ts",
     "db:import": "ts-node scripts/importData.ts",
+    "dummy:add": "ts-node scripts/dummyWorkers.ts add",
+    "dummy:remove": "ts-node scripts/dummyWorkers.ts remove",
     "postinstall": "prisma skills sync || exit 0"
   },
   "prisma": {

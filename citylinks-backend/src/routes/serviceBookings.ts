@@ -3,6 +3,7 @@ import { prisma } from '../lib/prisma';
 import { authenticateToken, AuthenticatedRequest } from '../middleware/auth';
 import { invalidateCache } from '../middleware/cache';
 import { allowAttempt, clearAttempts, limitTo, TOO_MANY } from '../middleware/limit';
+import { requireFeature } from '../services/features';
 import { accept, availabilityOf, book, bookingFor, cancel, decline, findWorkers, listBookings, NotPossible, rate, saveAvailability, useCode } from '../services/bookings';
 import { holdsRole } from '../services/ownership';
 import { reviewOf } from '../services/ratings';
@@ -41,7 +42,7 @@ router.put('/availability', answer(async (req) => {
 const sideOf = (req: AuthenticatedRequest) => (req.query.as === 'worker' ? 'WORKER' : 'CUSTOMER');
 router.get('/', answer(async (req) => ({ bookings: await listBookings(req.user!.id, sideOf(req)) })));
 
-router.post('/', answer(async (req) => {
+router.post('/', requireFeature('service_booking'), answer(async (req) => {
   // Every request rings a worker's phone.
   if (!(await allowAttempt(`service-booking:${req.user!.id}`, 20, 60))) throw new NotPossible(429, TOO_MANY);
   return { booking: bookingFor(await book(req.user!, req.body), 'CUSTOMER') };

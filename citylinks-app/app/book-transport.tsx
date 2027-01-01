@@ -12,7 +12,6 @@ import {
   Alert,
   Modal,
   Platform,
-  KeyboardAvoidingView,
   Animated,
   PanResponder,
 } from 'react-native';
@@ -33,21 +32,16 @@ import {
   Crosshair,
   Check,
   Clock,
-  Calendar,
-  Users,
-  Crown,
   Navigation,
-  Send,
   ShieldCheck,
   Phone,
   RotateCcw,
-  ChevronLeft,
   RefreshCw,
   AlertCircle,
+  MessageCircle,
 } from 'lucide-react-native';
 import { useToast } from '../context/ToastContext';
 import { useApp } from '../context/AppContext';
-import { useTransport } from '../queries/marketplaceQueries';
 import { calculateDistanceInMeters } from '../utils/distance';
 import { apiClient } from '../api/apiClient';
 import { queryCache } from '../utils/queryCache';
@@ -55,16 +49,23 @@ import { queryCache } from '../utils/queryCache';
 // Modular Components
 import { RealLocationMap, LiveVehicleItem } from '../components/transport/RealLocationMap';
 import { PickupDropCard } from '../components/transport/PickupDropCard';
-import { SavedPlacesBar, SavedPlaceItem, getSavedPlacesForCity } from '../components/transport/SavedPlacesBar';
+import { SavedPlaces } from '../components/transport/SavedPlaces';
+import { RideChat } from '../components/transport/RideChat';
+import { PausedNotice } from '../components/PausedNotice';
+import { ActionButton, AskSheet, ProgressLine, Question, RateOrder, Sheet } from '../components/orders/OrderParts';
+import { currentPosition } from '../services/location';
+import { useFeature } from '../services/features';
+import { call, errorOf } from '../services/orders';
+import { SavedPlace } from '../services/places';
+import { RIDE_STEPS, useMayCancel } from '../services/rides';
 import {
   RideOptionsSheet,
-  RideChoiceItem,
   RouteOption,
   NearbyDriverItem,
 } from '../components/transport/RideOptionsSheet';
+import { BOTTOM } from '../utils/insets';
 import { DriverStatusSheet, RideBookingStatus } from '../components/transport/DriverStatusSheet';
 import { OngoingRideSheet } from '../components/transport/OngoingRideSheet';
-import { PostTripRatingSheet } from '../components/transport/PostTripRatingSheet';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -78,14 +79,14 @@ const RIDE_ASSETS = {
   driver: require('../assets/images/rides/ride_driver.jpg'),
 };
 
-type RideStep = 'HOME' | 'DRIVER_ACCEPTED' | 'ONGOING_RIDE' | 'POST_TRIP';
+type RideStep = 'HOME' | 'DRIVER_ACCEPTED' | 'ONGOING_RIDE';
 
 interface Coords {
   latitude: number;
   longitude: number;
 }
 
-// Default fallback coordinates: Haveri Town Center
+// Where the map and the drivers show before the pickup is known: Haveri Town Center
 const DEFAULT_COORDS: Coords = {
   latitude: 14.7968,
   longitude: 75.401,
@@ -104,13 +105,17 @@ const POPULAR_CITIES = [
   { name: 'Kalaburagi', state: 'Karnataka' },
 ];
 
+const NOT_FOUND = 'This address was not found. Check the spelling, or press the place on the map under “Save a place”.';
+
+const pointOf = (latitude?: number | null, longitude?: number | null): Coords | null =>
+  latitude != null && longitude != null ? { latitude, longitude } : null;
+
 export default function BookTransportScreen() {
   const { showSuccess, showError } = useToast();
   const { userToken, userData } = useApp();
 
   // Ride Booking Step State Machine
   const [currentStep, setCurrentStep] = useState<RideStep>('HOME');
-  const [selectedRideId, setSelectedRideId] = useState<string>('normal');
   const [bottomNavTab, setBottomNavTab] = useState<'home' | 'search' | 'rides'>('home');
 
   // Sheet expansion state: opens only when user clicks "Choose a Ride"
@@ -185,11 +190,6 @@ export default function BookTransportScreen() {
     })
   ).current;
 
-  const handleOpenRideSheet = useCallback(() => {
-    setIsRideSheetOpen(true);
-    snapChooseDriverTo('resting');
-  }, [snapChooseDriverTo]);
-
   const handleToggleViewMap = useCallback(() => {
     if (chooseDriverStageRef.current === 'peek') {
       snapChooseDriverTo('resting');
@@ -213,32 +213,25 @@ export default function BookTransportScreen() {
   const [distanceKm, setDistanceKm] = useState<number>(3.5);
   const [availableRoutes, setAvailableRoutes] = useState<RouteOption[]>([]);
   const [selectedRouteId, setSelectedRouteId] = useState<string>('fastest');
-  const [dynamicFares, setDynamicFares] = useState<
-    Record<string, { fare: string; totalFare: number; formula: string; ratePerKm: number; baseFare: number }>
-  >({});
-  const [isCalculatingFares, setIsCalculatingFares] = useState<boolean>(false);
   const [activeBooking, setActiveBooking] = useState<any>(null);
   const [selectedDriver, setSelectedDriver] = useState<NearbyDriverItem | null>(null);
   const [bookingStatus, setBookingStatus] = useState<RideBookingStatus>('IDLE');
   const [isRequestingRide, setIsRequestingRide] = useState<boolean>(false);
-  const [cancelSecondsRemaining, setCancelSecondsRemaining] = useState<number>(60);
-  const [canCancel, setCanCancel] = useState<boolean>(true);
+  const canCancel = useMayCancel(activeBooking && { ...activeBooking, status: bookingStatus });
+  const bookingOpen = useFeature('transport_booking');
+  const [question, setQuestion] = useState<Question | null>(null);
+  const [chatWith, setChatWith] = useState<{ id: string; name: string } | null>(null);
+  const [finished, setFinished] = useState<any>(null);
+  const [rating, setRating] = useState<string | null>(null);
+  // The address was typed after its point was found.
+  const typed = useRef({ pickup: false, drop: false });
   const [isOtpVerified, setIsOtpVerified] = useState<boolean>(false);
   const [isDestinationReached, setIsDestinationReached] = useState<boolean>(false);
   const [isCompletingRide, setIsCompletingRide] = useState<boolean>(false);
 
   // Driver simulation states
-  const [countdownSeconds, setCountdownSeconds] = useState<number>(272);
   const [carProgress, setCarProgress] = useState<number>(0.3);
 
-  // Post-Trip state
-  const [driverRating, setDriverRating] = useState<number>(5);
-  const [feedbackText, setFeedbackText] = useState<string>('');
-
-
-  const [addNewModalVisible, setAddNewModalVisible] = useState<boolean>(false);
-  const [newPlaceName, setNewPlaceName] = useState<string>('');
-  const [newPlaceAddress, setNewPlaceAddress] = useState<string>('');
   const [cityModalVisible, setCityModalVisible] = useState<boolean>(false);
   const [citySearchQuery, setCitySearchQuery] = useState<string>('');
 
@@ -251,8 +244,9 @@ export default function BookTransportScreen() {
 
   // Fetch passenger's active & past rides from server with caching
   const fetchMyRides = useCallback(async (forceParam?: boolean | any) => {
+    if (!userToken) return;
     const force = typeof forceParam === 'boolean' ? forceParam : false;
-    const cacheKey = 'passenger-my-rides';
+    const cacheKey = `passenger-my-rides-${userData?.id}`;
     if (!force) {
       const cached = queryCache.get<any>(cacheKey);
       if (cached && cached.success) {
@@ -283,7 +277,7 @@ export default function BookTransportScreen() {
             fare: `₹${matched.totalFare}`,
           }));
           setBookingStatus(matched.status as any);
-          if (matched.status === 'ACCEPTED') {
+          if (matched.status === 'ACCEPTED' || matched.status === 'REQUESTED') {
             if (currentStep === 'HOME') setCurrentStep('DRIVER_ACCEPTED');
           } else if (matched.status === 'ONGOING' || matched.status === 'DESTINATION_REACHED') {
             if (currentStep === 'HOME' || currentStep === 'DRIVER_ACCEPTED') setCurrentStep('ONGOING_RIDE');
@@ -301,7 +295,7 @@ export default function BookTransportScreen() {
     } finally {
       setLoadingMyRides(false);
     }
-  }, [activeBooking?.id, passengerRides.length, currentStep]);
+  }, [activeBooking?.id, passengerRides.length, currentStep, userToken, userData?.id]);
 
   const handleRidesTabPress = useCallback(() => {
     setBottomNavTab('rides');
@@ -317,13 +311,17 @@ export default function BookTransportScreen() {
 
   const handleBookAgain = useCallback((trip: any) => {
     if (trip?.destinationAddress) {
+      typed.current = { pickup: false, drop: false };
+      const from = pointOf(trip.pickupLat, trip.pickupLng);
+      const to = pointOf(trip.destinationLat, trip.destinationLng);
       setDestinationAddress(trip.destinationAddress);
-      if (trip.pickupAddress) {
+      setDestinationCoords(to);
+      if (from && trip.pickupAddress) {
         setPickupAddress(trip.pickupAddress);
+        setPickupCoords(from);
       }
       setBottomNavTab('home');
       setCurrentStep('HOME');
-      setIsRideSheetOpen(true);
       showSuccess(`Rebooking trip to ${trip.destinationAddress}`, 'Trip Selected');
     }
   }, [showSuccess]);
@@ -368,78 +366,26 @@ export default function BookTransportScreen() {
 
   // Auto Fetch Real Device GPS Location (Called automatically on mount)
   const handleAutoFetchLocation = useCallback(async (silent = false) => {
+    setIsLocating(true);
     try {
-      setIsLocating(true);
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') {
-        if (!silent) {
-          showError('Location permission is required to detect pickup point', 'Permission Denied');
-        }
-        // Fallback gracefully to user profile address or Haveri center
-        if (!pickupCoords) {
-          setPickupCoords(DEFAULT_COORDS);
-          setCityName('Haveri');
-          if (!pickupAddress) setPickupAddress('Haveri Town Center, Karnataka');
-          fetchLiveVehicles(DEFAULT_COORDS.latitude, DEFAULT_COORDS.longitude);
-        }
-        setIsLocating(false);
-        return;
-      }
-
-      // 1. Try instant last known position for near-zero delay
-      let location: Location.LocationObject | null = null;
-      try {
-        location = await Location.getLastKnownPositionAsync();
-      } catch {}
-
-      // 2. Fetch fresh balanced GPS position
-      if (!location) {
-        location = await Location.getCurrentPositionAsync({
-          accuracy: Location.Accuracy.Balanced,
-        });
-      }
-
-      if (location?.coords) {
-        const coords: Coords = {
-          latitude: location.coords.latitude,
-          longitude: location.coords.longitude,
-        };
-        setPickupCoords(coords);
-
-        fetchLiveVehicles(coords.latitude, coords.longitude);
-
-        const [geo] = await Location.reverseGeocodeAsync(coords);
-        if (geo) {
-          const detectedCity = geo.city || geo.district || geo.subregion || 'Haveri';
-          setCityName(detectedCity);
-
-          const parts = [
-            geo.name,
-            geo.street,
-            geo.district || geo.subregion || geo.city,
-          ].filter(Boolean);
-
-          const fullAddr = parts.length > 0 ? parts.join(', ') : `${detectedCity}, Karnataka`;
-          setPickupAddress(fullAddr);
-          if (!silent) {
-            showSuccess(`Located at ${fullAddr}`, 'GPS Updated');
-          }
-        }
-      }
+      const coords = await currentPosition();
+      const [geo] = await Location.reverseGeocodeAsync(coords).catch(() => []);
+      const parts = [geo?.name, geo?.street, geo?.district || geo?.subregion || geo?.city].filter((part, i, all) => part && all.indexOf(part) === i);
+      const address = parts.join(', ') || 'Your location';
+      typed.current.pickup = false;
+      setPickupCoords(coords);
+      setPickupAddress(address);
+      setCityName(geo?.city || geo?.district || geo?.subregion || 'Your area');
+      fetchLiveVehicles(coords.latitude, coords.longitude);
+      if (!silent) showSuccess(`Located at ${address}`, 'Pickup Set');
     } catch (err: any) {
-      if (!silent) {
-        showError('Unable to detect current GPS location', 'Location Error');
-      }
-      if (!pickupCoords) {
-        setPickupCoords(DEFAULT_COORDS);
-        setCityName('Haveri');
-        if (!pickupAddress) setPickupAddress('Haveri Town Center, Karnataka');
-        fetchLiveVehicles(DEFAULT_COORDS.latitude, DEFAULT_COORDS.longitude);
-      }
+      // Without a location the pickup stays what it was; the passenger can type it.
+      setCityName((now) => (now === 'Detecting...' ? 'Haveri' : now));
+      if (!silent) showError(err.message, 'Location');
     } finally {
       setIsLocating(false);
     }
-  }, [pickupCoords, pickupAddress, showError, showSuccess, fetchLiveVehicles]);
+  }, [showError, showSuccess, fetchLiveVehicles]);
 
   // ON MOUNT: Auto-fill user's location immediately on starting
   useEffect(() => {
@@ -481,159 +427,17 @@ export default function BookTransportScreen() {
       setDistanceKm(dist);
 
       try {
-        setIsCalculatingFares(true);
-        const res = await apiClient.post('/transport/calculate-fare', {
-          distanceKm: dist,
-          pickupAddress: pickupAddress || 'Current Location',
-          destinationAddress: destText,
-        });
-
-        if (res.data) {
-          if (res.data.routes) {
-            setAvailableRoutes(res.data.routes);
-          }
-          if (res.data.fares) {
-            const fareMap: any = {};
-            res.data.fares.forEach((f: any) => {
-              fareMap[f.category] = {
-                fare: f.fareText,
-                totalFare: f.totalFare,
-                formula: f.formula,
-                ratePerKm: f.ratePerKm,
-                baseFare: f.baseFare,
-              };
-            });
-            setDynamicFares(fareMap);
-          }
-        }
-      } catch (apiErr) {
-        // Fallback default calculation based on driver rates
-        const fallbackMap: any = {
-          normal: {
-            fare: `₹${Math.round(dist * 22 + 40)}`,
-            totalFare: Math.round(dist * 22 + 40),
-            formula: `${dist} km × ₹22/km + ₹40 base = ₹${Math.round(dist * 22 + 40)}`,
-            ratePerKm: 22,
-            baseFare: 40,
-          },
-          go: {
-            fare: `₹${Math.round(dist * 18 + 30)}`,
-            totalFare: Math.round(dist * 18 + 30),
-            formula: `${dist} km × ₹18/km + ₹30 base = ₹${Math.round(dist * 18 + 30)}`,
-            ratePerKm: 18,
-            baseFare: 30,
-          },
-          xl: {
-            fare: `₹${Math.round(dist * 28 + 60)}`,
-            totalFare: Math.round(dist * 28 + 60),
-            formula: `${dist} km × ₹28/km + ₹60 base = ₹${Math.round(dist * 28 + 60)}`,
-            ratePerKm: 28,
-            baseFare: 60,
-          },
-          auto: {
-            fare: `₹${Math.round(dist * 14 + 25)}`,
-            totalFare: Math.round(dist * 14 + 25),
-            formula: `${dist} km × ₹14/km + ₹25 base = ₹${Math.round(dist * 14 + 25)}`,
-            ratePerKm: 14,
-            baseFare: 25,
-          },
-        };
-        setDynamicFares(fallbackMap);
-        setAvailableRoutes([
-          {
-            id: 'fastest',
-            name: 'Fastest Route',
-            via: 'via Main Road / Highway',
-            distanceKm: dist,
-            durationMin: Math.round(dist * 2.5 + 2),
-            traffic: 'Normal traffic',
-            isRecommended: true,
-          },
-          {
-            id: 'alternate',
-            name: 'Alternate Route',
-            via: 'via Ring Road / Bypass',
-            distanceKm: parseFloat((dist * 1.15).toFixed(1)),
-            durationMin: Math.round(dist * 3 + 3),
-            traffic: 'Light traffic',
-            isRecommended: false,
-          },
-        ]);
-      } finally {
-        setIsCalculatingFares(false);
+        const { data } = await apiClient.post('/transport/calculate-fare', { distanceKm: dist, pickupAddress, destinationAddress: destText });
+        setAvailableRoutes(data?.routes ?? []);
+      } catch {
+        setAvailableRoutes([]); // the distance above is enough to choose a driver
       }
     },
     [pickupAddress]
   );
 
-  // Dynamic Ride Choices Options (km x rate/km)
-  const rideChoices: RideChoiceItem[] = useMemo(
-    () => [
-      {
-        id: 'normal',
-        name: 'Normal',
-        eta: '2 min',
-        seats: 4,
-        image: RIDE_ASSETS.normal,
-        fare: dynamicFares['normal']?.fare || `₹${Math.round(distanceKm * 22 + 40)}`,
-        ratePerKm: dynamicFares['normal']?.ratePerKm || 22,
-        baseFare: dynamicFares['normal']?.baseFare || 40,
-        totalFare: dynamicFares['normal']?.totalFare || Math.round(distanceKm * 22 + 40),
-        formula:
-          dynamicFares['normal']?.formula ||
-          `${distanceKm} km × ₹22/km + ₹40 = ₹${Math.round(distanceKm * 22 + 40)}`,
-      },
-      {
-        id: 'go',
-        name: 'Go',
-        eta: '5 min',
-        seats: 4,
-        image: RIDE_ASSETS.go,
-        fare: dynamicFares['go']?.fare || `₹${Math.round(distanceKm * 18 + 30)}`,
-        ratePerKm: dynamicFares['go']?.ratePerKm || 18,
-        baseFare: dynamicFares['go']?.baseFare || 30,
-        totalFare: dynamicFares['go']?.totalFare || Math.round(distanceKm * 18 + 30),
-        formula:
-          dynamicFares['go']?.formula ||
-          `${distanceKm} km × ₹18/km + ₹30 = ₹${Math.round(distanceKm * 18 + 30)}`,
-      },
-      {
-        id: 'xl',
-        name: 'XL',
-        eta: '8 min',
-        seats: 6,
-        image: RIDE_ASSETS.xl,
-        fare: dynamicFares['xl']?.fare || `₹${Math.round(distanceKm * 28 + 60)}`,
-        ratePerKm: dynamicFares['xl']?.ratePerKm || 28,
-        baseFare: dynamicFares['xl']?.baseFare || 60,
-        totalFare: dynamicFares['xl']?.totalFare || Math.round(distanceKm * 28 + 60),
-        formula:
-          dynamicFares['xl']?.formula ||
-          `${distanceKm} km × ₹28/km + ₹60 = ₹${Math.round(distanceKm * 28 + 60)}`,
-      },
-      {
-        id: 'auto',
-        name: 'Auto',
-        eta: '6 min',
-        seats: 3,
-        image: RIDE_ASSETS.auto,
-        fare: dynamicFares['auto']?.fare || `₹${Math.round(distanceKm * 14 + 25)}`,
-        ratePerKm: dynamicFares['auto']?.ratePerKm || 14,
-        baseFare: dynamicFares['auto']?.baseFare || 25,
-        totalFare: dynamicFares['auto']?.totalFare || Math.round(distanceKm * 14 + 25),
-        formula:
-          dynamicFares['auto']?.formula ||
-          `${distanceKm} km × ₹14/km + ₹25 = ₹${Math.round(distanceKm * 14 + 25)}`,
-      },
-    ],
-    [dynamicFares, distanceKm]
-  );
-
-  const selectedRide = rideChoices.find((r) => r.id === selectedRideId) || rideChoices[0];
-
   // Nearby Drivers List with dynamic rates per km and total fares based on distance
   const nearbyDrivers: NearbyDriverItem[] = useMemo(() => {
-    if (liveVehicles && liveVehicles.length > 0) {
       return liveVehicles.map((v) => {
         const ratePerKm = v.ratePerKm || 20;
         const baseFare = v.baseFare || 30;
@@ -657,142 +461,24 @@ export default function BookTransportScreen() {
         return {
           id: v.id,
           name: v.name,
-          driverCar: v.driverCar || 'White Toyota Corolla',
-          driverPlate: v.driverPlate || 'KA 03 AB 1234',
-          vehicleType: v.vehicleType || 'Normal Car',
+          driverCar: v.driverCar || v.vehicleType || 'Vehicle',
+          driverPlate: v.driverPlate || '',
+          vehicleType: v.vehicleType || 'Car',
           categoryCode: v.categoryCode || 'normal',
           ratePerKm,
           baseFare,
-          rating: v.rating || 4.8,
-          phone: v.phone || '9876543210',
-          eta: v.eta || '2 min away',
+          rating: v.rating || 0,
+          phone: v.phone || '',
+          eta: v.eta || '',
           totalFare,
           formula: `${distanceKm} km × ₹${ratePerKm}/km + ₹${baseFare} base = ₹${totalFare}`,
           image: driverImg,
-          location: (v as any).location || 'Ashwini Nagar, Haveri',
+          location: v.location || '',
           latitude: v.latitude,
           longitude: v.longitude,
         };
       });
-    }
-
-    const defaultDrivers = [
-      {
-        id: 'adb8de03-eba9-4921-b458-817fcd5d605f',
-        name: 'Ramesh P.',
-        driverCar: 'Silver Maruti WagonR',
-        driverPlate: 'KA 27 B 5678',
-        vehicleType: 'Go Mini (4 Seats)',
-        categoryCode: 'go',
-        ratePerKm: 18,
-        baseFare: 30,
-        rating: 4.7,
-        phone: '9845112233',
-        eta: '5 min away',
-        image: RIDE_ASSETS.go,
-        location: 'Haveri Railway Station',
-        latitude: 14.7935,
-        longitude: 75.4055,
-      },
-      {
-        id: '1b94af08-55fb-4b15-9b5d-87a4eb605424',
-        name: 'Manjunath H.',
-        driverCar: 'Bajaj RE Auto Rickshaw',
-        driverPlate: 'KA 27 E 3456',
-        vehicleType: 'Auto Rickshaw (3 Seats)',
-        categoryCode: 'auto',
-        ratePerKm: 14,
-        baseFare: 25,
-        rating: 4.8,
-        phone: '9845114422',
-        eta: '4 min away',
-        image: RIDE_ASSETS.auto,
-        location: 'KSRTC Old Bus Stand',
-        latitude: 14.7940,
-        longitude: 75.3960,
-      },
-      {
-        id: 'b191467a-6314-4dc5-9857-c5a527d5c544',
-        name: 'Sahin',
-        driverCar: 'Maruti Suzuki Dzire',
-        driverPlate: 'KA 27 M 1234',
-        vehicleType: 'Sedan (4 Seats)',
-        categoryCode: 'normal',
-        ratePerKm: 20,
-        baseFare: 35,
-        rating: 4.9,
-        phone: '9449084242',
-        eta: '3 min away',
-        image: RIDE_ASSETS.normal,
-        location: 'Ashwini Nagar, Haveri',
-        latitude: 14.7968,
-        longitude: 75.4010,
-      },
-      {
-        id: '8a62a1e1-e092-4785-a177-2dbef58c82af',
-        name: 'Karthik R.',
-        driverCar: 'White Toyota Corolla',
-        driverPlate: 'KA 03 AB 1234',
-        vehicleType: 'Sedan (4 Seats)',
-        categoryCode: 'normal',
-        ratePerKm: 22,
-        baseFare: 40,
-        rating: 4.8,
-        phone: '9876543210',
-        eta: '2 min away',
-        image: RIDE_ASSETS.normal,
-        location: 'Linkbek Central Hub',
-        latitude: 14.7995,
-        longitude: 75.3985,
-      },
-      {
-        id: '73c8c4a4-e41d-4bc3-affb-49a8be2cabad',
-        name: 'Suresh Kumar',
-        driverCar: 'Grey Toyota Innova',
-        driverPlate: 'KA 04 CD 9012',
-        vehicleType: 'XL SUV (6 Seats)',
-        categoryCode: 'xl',
-        ratePerKm: 28,
-        baseFare: 60,
-        rating: 4.9,
-        phone: '9988776655',
-        eta: '7 min away',
-        image: RIDE_ASSETS.xl,
-        location: 'PB Road Bypass, Haveri',
-        latitude: 14.8020,
-        longitude: 75.4070,
-      },
-      {
-        id: '986a2a35-d065-475b-a3d3-8681a0880f05',
-        name: 'Anand S.',
-        driverCar: 'Hero Splendor Plus',
-        driverPlate: 'KA 27 H 7890',
-        vehicleType: 'Bike Taxi (1 Seat)',
-        categoryCode: 'bike',
-        ratePerKm: 8,
-        baseFare: 15,
-        rating: 4.9,
-        phone: '9980556633',
-        eta: '3 min away',
-        image: RIDE_ASSETS.bike,
-        location: 'Gandhi Circle / Market Road',
-        latitude: 14.8010,
-        longitude: 75.4020,
-      },
-    ];
-
-    return defaultDrivers.map((d) => {
-      const totalFare = Math.round(distanceKm * d.ratePerKm + d.baseFare);
-      return {
-        ...d,
-        totalFare,
-        formula: `${distanceKm} km × ₹${d.ratePerKm}/km + ₹${d.baseFare} base = ₹${totalFare}`,
-      };
-    });
   }, [liveVehicles, distanceKm]);
-
-  // Dynamic Saved Places based on detected city
-  const savedPlaces = useMemo(() => getSavedPlacesForCity(cityName), [cityName]);
 
   // Swap Pickup & Destination
   const handleSwapAddresses = () => {
@@ -802,58 +488,50 @@ export default function BookTransportScreen() {
     setPickupCoords(destinationCoords);
     setDestinationAddress(tempAddr);
     setDestinationCoords(tempCoords);
-    showSuccess('Pickup & drop locations swapped', 'Swapped');
-    if (tempCoords && pickupCoords) {
-      calculateRouteAndFares(tempCoords, pickupCoords, tempAddr);
-    }
+    typed.current = { pickup: typed.current.drop, drop: typed.current.pickup };
+    if (destinationCoords && tempCoords) calculateRouteAndFares(destinationCoords, tempCoords, tempAddr);
   };
 
   // Submit edited pickup address
   const handlePickupSubmit = async () => {
     if (!pickupAddress.trim()) return;
     const coords = await geocodeAddress(pickupAddress);
-    if (coords) {
-      setPickupCoords(coords);
-      showSuccess(`Pickup updated: ${pickupAddress.trim()}`, 'Location Set');
-      fetchLiveVehicles(coords.latitude, coords.longitude);
-      if (destinationCoords) {
-        calculateRouteAndFares(coords, destinationCoords, destinationAddress);
-      }
-    }
+    if (!coords) return showError(NOT_FOUND, 'Pickup Not Found');
+    typed.current.pickup = false;
+    setPickupCoords(coords);
+    fetchLiveVehicles(coords.latitude, coords.longitude);
+    if (destinationCoords && !typed.current.drop) calculateRouteAndFares(coords, destinationCoords, destinationAddress);
   };
 
-  // Select Saved Place
-  const handleSelectSavedPlace = async (place: SavedPlaceItem) => {
-    const targetAddr = place.address || place.label;
-    setDestinationAddress(targetAddr);
-    const coords = await geocodeAddress(targetAddr);
-    if (coords) {
-      setDestinationCoords(coords);
-      calculateRouteAndFares(pickupCoords, coords, targetAddr);
-    }
-    showSuccess(`Destination set to ${place.label}`, 'Place Selected');
+  const handleSelectSavedPlace = (place: SavedPlace) => {
+    const to = { latitude: place.latitude, longitude: place.longitude };
+    typed.current.drop = false;
+    setDestinationAddress(place.address);
+    setDestinationCoords(to);
+    if (pickupCoords) calculateRouteAndFares(pickupCoords, to, place.address);
   };
 
-  // Submit Destination
-  const handleDestinationSubmit = async () => {
-    if (!destinationAddress.trim()) {
-      showError('Please type a destination to search route', 'Destination Required');
-      return;
-    }
-    const coords = await geocodeAddress(destinationAddress.trim());
-    let pCoords = pickupCoords;
-    if (!pCoords && pickupAddress.trim()) {
-      pCoords = await geocodeAddress(pickupAddress);
-      if (pCoords) setPickupCoords(pCoords);
-    }
+  /** Both points, looked up again after typing. The fare follows from them. */
+  const findPlaces = async () => {
+    if (!destinationAddress.trim()) return void showError('Type where you want to go', 'Destination Required');
+    if (!pickupAddress.trim()) return void showError('Type your pickup place, or use your location', 'Pickup Required');
+    const from = pickupCoords && !typed.current.pickup ? pickupCoords : await geocodeAddress(pickupAddress);
+    if (!from) return void showError(NOT_FOUND, 'Pickup Not Found');
+    const to = destinationCoords && !typed.current.drop ? destinationCoords : await geocodeAddress(destinationAddress);
+    if (!to) return void showError(NOT_FOUND, 'Destination Not Found');
+    typed.current = { pickup: false, drop: false };
+    setPickupCoords(from);
+    setDestinationCoords(to);
+    await calculateRouteAndFares(from, to, destinationAddress.trim());
+    return { from, to };
+  };
 
-    if (coords) {
-      setDestinationCoords(coords);
-      await calculateRouteAndFares(pCoords, coords, destinationAddress.trim());
-      showSuccess(`Route mapped to ${destinationAddress.trim()} (${distanceKm} km)`, 'Route Found');
-    } else {
-      showError('Could not find destination coordinates. Please check spelling.', 'Not Found');
-    }
+  const handleDestinationSubmit = () => { void findPlaces(); };
+
+  const handleOpenRideSheet = async () => {
+    if (!(await findPlaces())) return;
+    setIsRideSheetOpen(true);
+    snapChooseDriverTo('resting');
   };
 
   // Select / Change City
@@ -862,6 +540,7 @@ export default function BookTransportScreen() {
     setCityModalVisible(false);
     const coords = await geocodeAddress(`${selectedCity}, Karnataka, India`);
     if (coords) {
+      typed.current.pickup = false;
       setPickupCoords(coords);
       setPickupAddress(`${selectedCity} Center`);
       fetchLiveVehicles(coords.latitude, coords.longitude);
@@ -879,6 +558,11 @@ export default function BookTransportScreen() {
 
   // User selects a specific nearby driver -> advances to driver review stage (IDLE state, OTP NOT yet shown)
   const handleSelectDriver = (driver: NearbyDriverItem) => {
+    if (!userToken) {
+      showError('Please sign in to book a ride', 'Sign In');
+      router.push('/auth');
+      return;
+    }
     if (!destinationAddress.trim()) {
       showError('Please enter a destination to choose a driver', 'Destination Required');
       return;
@@ -886,8 +570,6 @@ export default function BookTransportScreen() {
 
     setSelectedDriver(driver);
     setBookingStatus('IDLE');
-    setCancelSecondsRemaining(60);
-    setCanCancel(true);
     setIsOtpVerified(false);
     setIsDestinationReached(false);
 
@@ -900,8 +582,8 @@ export default function BookTransportScreen() {
       driverName: driver.name,
       driverCar: driver.driverCar,
       driverPlate: driver.driverPlate,
-      driverPhone: driver.phone || '9876543210',
-      driverRating: driver.rating || 4.8,
+      driverPhone: driver.phone,
+      driverRating: driver.rating,
       ratePerKm: driver.ratePerKm || 22,
       baseFare: driver.baseFare || 40,
       totalFare: computedFare,
@@ -932,7 +614,8 @@ export default function BookTransportScreen() {
 
     try {
       setIsRequestingRide(true);
-      showSuccess(`Sending ride request to ${driver.name}...`, 'Requesting');
+      const places = await findPlaces();
+      if (!places) return;
 
       const res = await apiClient.post('/transport/book', {
         driverId: driver.id,
@@ -940,13 +623,13 @@ export default function BookTransportScreen() {
         driverPlate: driver.driverPlate,
         driverPhone: driver.phone,
         rideType: driver.categoryCode || 'normal',
-        pickupAddress: pickupAddress || 'Current Location',
-        pickupLat: pickupCoords?.latitude,
-        pickupLng: pickupCoords?.longitude,
+        pickupAddress: pickupAddress.trim(),
+        pickupLat: places.from.latitude,
+        pickupLng: places.from.longitude,
         destinationAddress: destinationAddress.trim(),
-        destinationLat: destinationCoords?.latitude,
-        destinationLng: destinationCoords?.longitude,
-        distanceKm: distanceKm || 3.5,
+        destinationLat: places.to.latitude,
+        destinationLng: places.to.longitude,
+        distanceKm,
         paymentMethod: 'CASH',
       });
 
@@ -958,15 +641,13 @@ export default function BookTransportScreen() {
           otp: null, // Hidden until driver approves!
         });
         setBookingStatus('REQUESTED');
-        setCancelSecondsRemaining(60);
-        setCanCancel(true);
         showSuccess(
           `Ride request sent to ${driver.name}! Driver has been notified in their dashboard.`,
           'Request Sent'
         );
       }
     } catch (err: any) {
-      showError(err.response?.data?.error || 'Failed to send ride request', 'Request Failed');
+      showError(errorOf(err), 'Request Failed');
     } finally {
       setIsRequestingRide(false);
     }
@@ -993,28 +674,6 @@ export default function BookTransportScreen() {
       if (timer) clearInterval(timer);
     };
   }, [currentStep]);
-
-  // 60-second cancellation window countdown timer
-  useEffect(() => {
-    let timer: any = null;
-    if (
-      (bookingStatus === 'REQUESTED' || bookingStatus === 'ACCEPTED') &&
-      cancelSecondsRemaining > 0
-    ) {
-      timer = setInterval(() => {
-        setCancelSecondsRemaining((prev) => {
-          if (prev <= 1) {
-            setCanCancel(false);
-            return 0;
-          }
-          return prev - 1;
-        });
-      }, 1000);
-    }
-    return () => {
-      if (timer) clearInterval(timer);
-    };
-  }, [bookingStatus, cancelSecondsRemaining]);
 
   // Real-time polling to monitor booking status (REQUESTED -> ACCEPTED -> ONGOING -> DESTINATION_REACHED -> COMPLETED)
   useEffect(() => {
@@ -1075,7 +734,8 @@ export default function BookTransportScreen() {
 
           // 5. Driver or passenger completed ride
           if (booking.status === 'COMPLETED') {
-            fetchMyRides();
+            fetchMyRides(true);
+            setFinished(booking);
             handleResetToHome();
           }
         } catch (e) {
@@ -1097,17 +757,14 @@ export default function BookTransportScreen() {
     setIsOtpVerified(false);
     setIsDestinationReached(false);
     setIsRequestingRide(false);
-    setCancelSecondsRemaining(60);
-    setCanCancel(true);
     setDestinationAddress('');
     setDestinationCoords(null);
     setCarProgress(0.3);
   };
 
-  const handleCallDriver = () => {
-    const phone = activeBooking?.driverPhone || selectedDriver?.phone || '9876543210';
-    Linking.openURL(`tel:${phone}`);
-  };
+  const handleCallDriver = () => { void call(activeBooking?.driverPhone || selectedDriver?.phone); };
+
+  const openChat = (ride: any) => setChatWith({ id: ride.id, name: ride.driverName || 'Driver' });
 
 
 
@@ -1120,45 +777,23 @@ export default function BookTransportScreen() {
       return;
     }
 
-    // 1-minute cancellation window check if ACCEPTED
-    if (bookingStatus === 'ACCEPTED' && (!canCancel || cancelSecondsRemaining <= 0)) {
-      Alert.alert(
-        'Cancellation Locked',
-        'Rides can only be cancelled within 1 minute of requesting. The driver is already en route.'
-      );
-      return;
-    }
-
-    Alert.alert(
-      'Cancel Ride?',
-      `Are you sure you want to cancel this ride request? ${
-        canCancel && cancelSecondsRemaining > 0
-          ? `(${cancelSecondsRemaining}s left in free cancellation window)`
-          : ''
-      }`,
-      [
-        { text: 'Keep Ride', style: 'cancel' },
-        {
-          text: 'Yes, Cancel',
-          style: 'destructive',
-          onPress: async () => {
-            if (activeBooking?.id) {
-              try {
-                await apiClient.post(`/transport/bookings/${activeBooking.id}/cancel`);
-              } catch (e: any) {
-                const errMsg = e.response?.data?.error || 'Failed to cancel ride';
-                showError(errMsg, 'Cancellation Error');
-                return;
-              }
-            }
-            showSuccess('Ride cancelled successfully', 'Cancelled');
-            setBookingStatus('CANCELLED');
-            setActiveBooking((prev: any) => (prev ? { ...prev, status: 'CANCELLED', otp: null } : null));
-            fetchMyRides();
-          },
-        },
-      ]
-    );
+    setQuestion({
+      title: 'Cancel This Ride?',
+      message: `${activeBooking.driverName || 'The driver'} is told that you do not need the ride.`,
+      yes: 'Cancel Ride',
+      no: 'Keep Ride',
+      onYes: async () => {
+        try {
+          await apiClient.post(`/transport/bookings/${activeBooking.id}/cancel`);
+          setBookingStatus('CANCELLED');
+          setActiveBooking((prev: any) => (prev ? { ...prev, status: 'CANCELLED', otp: null } : null));
+          showSuccess('Your ride is cancelled', 'Cancelled');
+        } catch (err) {
+          showError(errorOf(err), 'Not Cancelled');
+        }
+        fetchMyRides(true);
+      },
+    });
   };
 
   const handleStartOngoingRide = async () => {
@@ -1199,8 +834,8 @@ export default function BookTransportScreen() {
 
   const handleOpenGoogleMaps = useCallback((driver?: any) => {
     if (!driver) return;
-    const dLat = driver.latitude || 14.7968;
-    const dLng = driver.longitude || 75.4010;
+    const dLat = driver.latitude;
+    const dLng = driver.longitude;
     const label = encodeURIComponent(driver.name || 'Driver Location');
 
     let url = `https://www.google.com/maps/dir/?api=1&destination=${dLat},${dLng}&travelmode=driving`;
@@ -1225,31 +860,32 @@ export default function BookTransportScreen() {
       });
   }, [pickupCoords]);
 
-  // Passenger presses Complete Ride -> Ends ride, notifies both driver and passenger, and returns to HOME
+  // The passenger ends the ride, then may give stars
   const handleCompleteRide = async () => {
+    if (!activeBooking?.id) return;
+    setIsCompletingRide(true);
     try {
-      setIsCompletingRide(true);
-      if (activeBooking?.id) {
-        await apiClient.post(`/transport/bookings/${activeBooking.id}/complete`, {
-          rating: 5,
-          feedback: 'Ride completed successfully',
-        });
-      }
-      showSuccess(
-        'Ride completed successfully! Both you and the driver have been notified.',
-        'Trip Completed'
-      );
-      // Directly returns to starting transport page ready for other rides!
+      const { data } = await apiClient.post(`/transport/bookings/${activeBooking.id}/complete`, {});
+      setFinished(data.booking);
       handleResetToHome();
-    } catch (err: any) {
-      showError(err.response?.data?.error || 'Failed to complete ride', 'Error');
-    } finally {
-      setIsCompletingRide(false);
+      fetchMyRides(true);
+    } catch (err) {
+      showError(errorOf(err), 'Ride Not Ended');
     }
+    setIsCompletingRide(false);
   };
 
-  const handleSubmitPostTrip = async () => {
-    handleCompleteRide();
+  const rateRide = async (ride: any, stars: number, feedback: string) => {
+    setRating(ride.id);
+    try {
+      await apiClient.post(`/transport/bookings/${ride.id}/complete`, { rating: stars, feedback });
+      setFinished(null);
+      showSuccess('Thank you for the rating', 'Sent');
+      await fetchMyRides(true);
+    } catch (err) {
+      showError(errorOf(err));
+    }
+    setRating(null);
   };
 
   // Filtered cities for modal
@@ -1301,9 +937,9 @@ export default function BookTransportScreen() {
         {/* PICKUP & DROP CARD WITH SEARCH BUTTON BESIDE DESTINATION */}
         <PickupDropCard
           pickupAddress={pickupAddress}
-          setPickupAddress={setPickupAddress}
+          setPickupAddress={(text) => { typed.current.pickup = true; setPickupAddress(text); }}
           destinationAddress={destinationAddress}
-          setDestinationAddress={setDestinationAddress}
+          setDestinationAddress={(text) => { typed.current.drop = true; setDestinationAddress(text); }}
           isLocating={isLocating}
           onAutoFetchLocation={() => handleAutoFetchLocation(false)}
           onSwapAddresses={handleSwapAddresses}
@@ -1314,7 +950,6 @@ export default function BookTransportScreen() {
 
       {/* 2. MAP AREA: POSITIONED DIRECTLY BELOW THE CARD WITH STABILIZER AND DB VEHICLES */}
       <View style={styles.mapArea}>
-        {currentStep !== 'POST_TRIP' && (
           <RealLocationMap
             style={StyleSheet.absoluteFill}
             pickupCoords={pickupCoords}
@@ -1328,33 +963,15 @@ export default function BookTransportScreen() {
             distanceKm={distanceKm}
             onStabilize={handleStabilizeMap}
           />
-        )}
 
         {/* Quick Places Chips when destination is not set */}
         {!destinationAddress && currentStep === 'HOME' && !isRideSheetOpen && (
           <View style={styles.quickPlacesOverlay}>
-            <Text style={styles.quickPlacesLabel}>Popular Destinations:</Text>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.quickChipsScroll}
-            >
-              {savedPlaces.map((place) => (
-                <TouchableOpacity
-                  key={place.id}
-                  activeOpacity={0.8}
-                  onPress={() => handleSelectSavedPlace(place)}
-                  style={styles.quickChip}
-                >
-                  <place.icon size={13} color="#2563eb" style={{ marginRight: 5 }} />
-                  <Text style={styles.quickChipText}>{place.label}</Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
+            <SavedPlaces userId={userData?.id} onPick={handleSelectSavedPlace} />
           </View>
         )}
 
-        {/* "CHOOSE A DRIVER" BUTTON (LINKBEK ROYAL BLUE THEME) */}
+        {/* "CHOOSE A DRIVER" BUTTON (CITYLINKS ROYAL BLUE THEME) */}
         {destinationAddress.trim().length > 0 && currentStep === 'HOME' && !isRideSheetOpen && (
           <View style={styles.chooseRideFloatingWrapper}>
             <TouchableOpacity
@@ -1429,12 +1046,12 @@ export default function BookTransportScreen() {
             </TouchableOpacity>
           </View>
 
-          <ScrollView
+          <ScrollView keyboardShouldPersistTaps="handled"
             style={styles.rideSheetScroll}
             contentContainerStyle={styles.rideSheetScrollContent}
             showsVerticalScrollIndicator={false}
           >
-            {/* Displaying all nearby drivers with their price per km */}
+            <PausedNotice feature="transport_booking" />
             <RideOptionsSheet
               drivers={nearbyDrivers}
               selectedDriverId={activeBooking?.driverId}
@@ -1460,8 +1077,7 @@ export default function BookTransportScreen() {
               }}
             />
 
-            {/* Instant Book Button (Linkbek Signature Blue) */}
-            <TouchableOpacity
+            {nearbyDrivers.length > 0 && bookingOpen && <TouchableOpacity
               activeOpacity={0.88}
               onPress={handleStartBooking}
               style={styles.bookConfirmBtn}
@@ -1475,7 +1091,7 @@ export default function BookTransportScreen() {
                 </Text>
               </View>
               <ChevronRight size={22} color="#ffffff" />
-            </TouchableOpacity>
+            </TouchableOpacity>}
           </ScrollView>
         </Animated.View>
       )}
@@ -1484,33 +1100,33 @@ export default function BookTransportScreen() {
       {bottomNavTab === 'home' && currentStep === 'DRIVER_ACCEPTED' && (
         <DriverStatusSheet
           bookingId={activeBooking?.id}
-          driverName={activeBooking?.driverName || selectedDriver?.name || nearbyDrivers[0]?.name || 'Karthik R.'}
-          driverCar={activeBooking?.driverCar || selectedDriver?.driverCar || nearbyDrivers[0]?.driverCar || 'White Toyota Corolla'}
-          driverPlate={activeBooking?.driverPlate || selectedDriver?.driverPlate || nearbyDrivers[0]?.driverPlate || 'KA 03 AB 1234'}
-          driverImage={activeBooking?.image || selectedDriver?.image || nearbyDrivers[0]?.image || RIDE_ASSETS.driver}
-          driverPhone={activeBooking?.driverPhone || selectedDriver?.phone || nearbyDrivers[0]?.phone || '9876543210'}
-          driverLocation={activeBooking?.location || selectedDriver?.location || nearbyDrivers[0]?.location || 'Ashwini Nagar, Haveri'}
-          ratePerKm={activeBooking?.ratePerKm || selectedDriver?.ratePerKm || nearbyDrivers[0]?.ratePerKm || 22}
-          baseFare={activeBooking?.baseFare || selectedDriver?.baseFare || nearbyDrivers[0]?.baseFare || 40}
-          totalFare={activeBooking?.totalFare || activeBooking?.fare || 140}
+          driverName={activeBooking?.driverName || selectedDriver?.name || 'Driver'}
+          driverCar={activeBooking?.driverCar || selectedDriver?.driverCar || 'Vehicle'}
+          driverPlate={activeBooking?.driverPlate || selectedDriver?.driverPlate || ''}
+          driverImage={activeBooking?.image || selectedDriver?.image || RIDE_ASSETS.driver}
+          driverPhone={activeBooking?.driverPhone || selectedDriver?.phone || ''}
+          driverLocation={activeBooking?.location || selectedDriver?.location || ''}
+          ratePerKm={activeBooking?.ratePerKm || selectedDriver?.ratePerKm || 0}
+          baseFare={activeBooking?.baseFare || selectedDriver?.baseFare || 0}
+          totalFare={activeBooking?.totalFare || 0}
           distanceKm={activeBooking?.distanceKm || distanceKm}
           otp={activeBooking?.otp || null}
-          vehicleType={activeBooking?.vehicleType || selectedDriver?.vehicleType || nearbyDrivers[0]?.vehicleType || 'Car'}
-          pickupAddress={pickupAddress}
-          destinationAddress={destinationAddress}
+          vehicleType={activeBooking?.vehicleType || selectedDriver?.vehicleType || ''}
+          pickupAddress={activeBooking?.pickupAddress || pickupAddress}
+          destinationAddress={activeBooking?.destinationAddress || destinationAddress}
           bookingStatus={bookingStatus}
           isOtpVerified={isOtpVerified}
           onRequestRide={handleRequestRide}
           isRequesting={isRequestingRide}
           canCancel={canCancel}
-          cancelSecondsRemaining={cancelSecondsRemaining}
-          onTrackGoogleMaps={() => handleOpenGoogleMaps(activeBooking || selectedDriver || nearbyDrivers[0])}
+          onTrackGoogleMaps={(activeBooking ?? selectedDriver)?.latitude ? () => handleOpenGoogleMaps(activeBooking ?? selectedDriver) : undefined}
+          onMessage={activeBooking?.id ? () => openChat(activeBooking) : undefined}
           onCall={handleCallDriver}
           onStartRide={handleStartOngoingRide}
           onCancel={handleCancelRide}
           onChangeDriver={() => {
             setCurrentStep('HOME');
-            handleOpenRideSheet();
+            void handleOpenRideSheet();
           }}
         />
       )}
@@ -1519,30 +1135,15 @@ export default function BookTransportScreen() {
       {bottomNavTab === 'home' && currentStep === 'ONGOING_RIDE' && (
         <OngoingRideSheet
           onEmergencyPress={handleEmergencyPoliceCall}
+          onMessage={() => openChat(activeBooking)}
           onCompleteRide={handleCompleteRide}
           isDestinationReached={isDestinationReached}
           driverName={activeBooking?.driverName || selectedDriver?.name || 'Driver'}
           ratePerKm={activeBooking?.ratePerKm || selectedDriver?.ratePerKm || 20}
           baseFare={activeBooking?.baseFare || selectedDriver?.baseFare || 30}
-          totalFare={activeBooking?.totalFare || activeBooking?.fare || 140}
-          destinationAddress={destinationAddress}
+          totalFare={activeBooking?.totalFare || 0}
+          destinationAddress={activeBooking?.destinationAddress || destinationAddress}
           isCompleting={isCompletingRide}
-        />
-      )}
-
-      {/* 6. POST-TRIP RATING SHEET */}
-      {bottomNavTab === 'home' && currentStep === 'POST_TRIP' && (
-        <PostTripRatingSheet
-          ratePerKm={activeBooking?.ratePerKm || selectedDriver?.ratePerKm || 20}
-          baseFare={activeBooking?.baseFare || selectedDriver?.baseFare || 30}
-          fareAmount={`₹${activeBooking?.ratePerKm || selectedDriver?.ratePerKm || 20}/km`}
-          driverRating={driverRating}
-          setDriverRating={setDriverRating}
-          feedbackText={feedbackText}
-          setFeedbackText={setFeedbackText}
-          paymentMethod="Cash / UPI"
-          driverImage={RIDE_ASSETS.driver}
-          onSubmit={handleSubmitPostTrip}
         />
       )}
 
@@ -1631,7 +1232,7 @@ export default function BookTransportScreen() {
           </SafeAreaView>
 
           {/* Content Scroll View */}
-          <ScrollView
+          <ScrollView keyboardShouldPersistTaps="handled"
             style={{ flex: 1 }}
             contentContainerStyle={{ padding: 16, paddingBottom: 36 }}
             showsVerticalScrollIndicator={false}
@@ -1648,7 +1249,7 @@ export default function BookTransportScreen() {
                   const isReached = st === 'DESTINATION_REACHED';
                   const isRequested = st === 'REQUESTED' || st === 'PENDING' || (!isAccepted && !isOngoing && !isReached && !isCancelled);
 
-                  let statusBadgeText = 'Searching Driver Nearby...';
+                  let statusBadgeText = 'Waiting for the driver to accept';
                   let statusBg = '#fef3c7';
                   let statusTextColor = '#92400e';
                   if (isCancelled) {
@@ -1683,6 +1284,8 @@ export default function BookTransportScreen() {
                           #{String(currentActive.id || '').slice(-6).toUpperCase() || 'LIVE'}
                         </Text>
                       </View>
+
+                      <View style={{ paddingHorizontal: 12 }}><ProgressLine steps={RIDE_STEPS} status={isCancelled ? 'CANCELLED' : st} /></View>
 
                       {/* Safety OTP Card: Display ONLY when driver accepts the ride! */}
                       {isAccepted && currentActive.otp ? (
@@ -1732,7 +1335,7 @@ export default function BookTransportScreen() {
                             {currentActive.driverPlate ? `• ${currentActive.driverPlate}` : ''}
                           </Text>
                           <Text style={styles.ongoingDriverRating}>
-                            ⭐ {selectedDriver?.rating || 4.9} • Verified Partner
+                            {currentActive.driverRating ? `⭐ ${currentActive.driverRating} • ` : ''}Verified Partner
                           </Text>
                         </View>
                         <View style={{ alignItems: 'flex-end' }}>
@@ -1781,7 +1384,6 @@ export default function BookTransportScreen() {
                             onPress={() => {
                               handleResetToHome();
                               setBottomNavTab('home');
-                              setIsRideSheetOpen(true);
                             }}
                             style={styles.findAnotherRideBtn}
                           >
@@ -1804,6 +1406,10 @@ export default function BookTransportScreen() {
                               </TouchableOpacity>
                             ) : null}
 
+                            {currentActive.id && (isAccepted || isOngoing || isReached) && (
+                              <ActionButton kind="plain" label="Chat" icon={MessageCircle} onPress={() => openChat(currentActive)} />
+                            )}
+
                             {/* Track on Map */}
                             <TouchableOpacity
                               activeOpacity={0.8}
@@ -1825,14 +1431,14 @@ export default function BookTransportScreen() {
                       </View>
 
                       {/* Cancel Ride Option */}
-                      {!isCancelled && !isOngoing && !isReached && (
+                      {canCancel && (
                         <TouchableOpacity
                           activeOpacity={0.7}
                           onPress={handleCancelRide}
                           style={styles.ongoingCancelLink}
                         >
                           <Text style={styles.ongoingCancelLinkText}>
-                            Cancel this Ride {canCancel && cancelSecondsRemaining > 0 ? `(${cancelSecondsRemaining}s free)` : ''}
+                            Cancel this Ride
                           </Text>
                         </TouchableOpacity>
                       )}
@@ -1853,7 +1459,6 @@ export default function BookTransportScreen() {
                     activeOpacity={0.85}
                     onPress={() => {
                       setBottomNavTab('home');
-                      setIsRideSheetOpen(true);
                     }}
                     style={styles.emptyBookNowBtn}
                   >
@@ -1940,6 +1545,12 @@ export default function BookTransportScreen() {
                             <Text style={styles.bookAgainBtnText}>Book Again</Text>
                           </TouchableOpacity>
                         </View>
+                        {isCompleted && (
+                          <RateOrder
+                            name={trip.driverName || 'the driver'} rating={trip.rating} feedback={trip.feedback} busy={rating === trip.id}
+                            onRate={(stars, words) => { void rateRide(trip, stars, words); }}
+                          />
+                        )}
                       </View>
                     );
                   })}
@@ -1952,13 +1563,12 @@ export default function BookTransportScreen() {
                   </View>
                   <Text style={styles.emptyOngoingTitle}>No Past Trips Found</Text>
                   <Text style={styles.emptyOngoingSubtitle}>
-                    When you take trips with Linkbek Transport, your complete history, receipts, and invoices will show up here.
+                    When you take trips with CityLinks Transport, your complete history, receipts, and invoices will show up here.
                   </Text>
                   <TouchableOpacity
                     activeOpacity={0.85}
                     onPress={() => {
                       setBottomNavTab('home');
-                      setIsRideSheetOpen(true);
                     }}
                     style={styles.emptyBookNowBtn}
                   >
@@ -2090,7 +1700,7 @@ export default function BookTransportScreen() {
             />
 
             {/* Cities List */}
-            <ScrollView style={{ maxHeight: 240, marginTop: 10 }}>
+            <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 240, marginTop: 10 }}>
               {filteredCities.map((item) => {
                 const isCurrent = cityName.toLowerCase() === item.name.toLowerCase();
                 return (
@@ -2120,63 +1730,18 @@ export default function BookTransportScreen() {
         </View>
       </Modal>
 
-      {/* MODAL: ADD NEW SAVED PLACE */}
-      <Modal
-        visible={addNewModalVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setAddNewModalVisible(false)}
-      >
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Add Saved Place</Text>
-            <Text style={styles.modalSub}>Bookmark an address for quick one-tap booking</Text>
-
-            <TextInput
-              style={styles.modalInputField}
-              placeholder="Label (e.g. Airport, University)"
-              placeholderTextColor="#94a3b8"
-              maxLength={40}
-              value={newPlaceName}
-              onChangeText={setNewPlaceName}
-            />
-
-            <TextInput
-              style={styles.modalInputField}
-              placeholder="Address / Street Name"
-              placeholderTextColor="#94a3b8"
-              maxLength={120}
-              value={newPlaceAddress}
-              onChangeText={setNewPlaceAddress}
-            />
-
-            <View style={styles.modalActionsRow}>
-              <TouchableOpacity
-                onPress={() => setAddNewModalVisible(false)}
-                style={styles.modalCancelBtn}
-              >
-                <Text style={styles.modalCancelBtnText}>Cancel</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                onPress={() => {
-                  if (newPlaceName.trim() && newPlaceAddress.trim()) {
-                    setDestinationAddress(newPlaceAddress.trim());
-                    showSuccess(`Saved "${newPlaceName.trim()}"!`, 'Place Saved');
-                    setAddNewModalVisible(false);
-                    handleDestinationSubmit();
-                  }
-                }}
-                style={styles.modalSaveBtn}
-              >
-                <Text style={styles.modalSaveBtnText}>Save & Set</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
-
-
+      {question && <AskSheet question={question} onClose={() => setQuestion(null)} />}
+      {chatWith && <RideChat rideId={chatWith.id} me="PASSENGER" other={chatWith.name} onClose={() => setChatWith(null)} />}
+      {finished && (
+        <Sheet title="Your Ride Is Done" onClose={() => setFinished(null)}>
+          <Text className="text-sm text-slate-700">Pay the driver <Text className="font-extrabold text-slate-900">₹{finished.totalFare}</Text> in cash. Thank you for riding with CityLinks.</Text>
+          <RateOrder
+            name={finished.driverName || 'the driver'} rating={finished.rating} feedback={finished.feedback} busy={rating === finished.id}
+            onRate={(stars, words) => { void rateRide(finished, stars, words); }}
+          />
+          <View className="my-4"><ActionButton kind="plain" label="Close" onPress={() => setFinished(null)} /></View>
+        </Sheet>
+      )}
     </View>
   );
 }
@@ -2259,51 +1824,16 @@ const styles = StyleSheet.create({
   // Quick Places Chips floating over the map
   quickPlacesOverlay: {
     position: 'absolute',
-    bottom: 80,
+    bottom: 80 + BOTTOM,
     left: 0,
     right: 0,
     paddingHorizontal: 16,
     zIndex: 10,
   },
-  quickPlacesLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#1e293b',
-    marginBottom: 6,
-    marginLeft: 4,
-    textShadowColor: 'rgba(255,255,255,0.9)',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 2,
-  },
-  quickChipsScroll: {
-    gap: 8,
-    paddingRight: 16,
-  },
-  quickChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#ffffff',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 20,
-    shadowColor: '#2563eb',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.12,
-    shadowRadius: 5,
-    elevation: 3,
-    borderWidth: 1,
-    borderColor: '#dbeafe',
-  },
-  quickChipText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#0f172a',
-  },
-
-  // CHOOSE A RIDE FLOATING BUTTON (Linkbek Signature Blue)
+  // CHOOSE A RIDE FLOATING BUTTON (CityLinks Signature Blue)
   chooseRideFloatingWrapper: {
     position: 'absolute',
-    bottom: 74,
+    bottom: 74 + BOTTOM,
     left: 16,
     right: 16,
     zIndex: 20,
@@ -2365,7 +1895,7 @@ const styles = StyleSheet.create({
   // 3. CHOOSE A RIDE SECTION (BOTTOM SHEET - WHITE & BLUE)
   rideSheetContainer: {
     position: 'absolute',
-    bottom: 64,
+    bottom: 64 + BOTTOM,
     left: 0,
     right: 0,
     backgroundColor: '#ffffff',
@@ -2449,7 +1979,7 @@ const styles = StyleSheet.create({
     paddingBottom: 60,
   },
 
-  // Confirm Booking Button (Linkbek Signature Blue)
+  // Confirm Booking Button (CityLinks Signature Blue)
   bookConfirmBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2485,14 +2015,14 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    height: 64,
+    height: 64 + BOTTOM,
     backgroundColor: '#ffffff',
     borderTopWidth: 1,
     borderTopColor: '#e2e8f0',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',
-    paddingBottom: Platform.OS === 'ios' ? 12 : 4,
+    paddingBottom: BOTTOM || 4,
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: -2 },
     shadowOpacity: 0.05,
@@ -2949,7 +2479,7 @@ const styles = StyleSheet.create({
   passengerRidesOverlay: {
     position: 'absolute',
     top: 0,
-    bottom: 64,
+    bottom: 64 + BOTTOM,
     left: 0,
     right: 0,
     backgroundColor: '#f8fafc',

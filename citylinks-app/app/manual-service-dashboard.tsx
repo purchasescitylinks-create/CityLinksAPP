@@ -9,7 +9,6 @@ import {
   Modal,
   KeyboardAvoidingView,
   Platform,
-  Switch,
   Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -32,6 +31,7 @@ import {
   Tag,
   Percent,
   Bell,
+  ClipboardList,
   Clock,
   ArrowRight,
   ShieldCheck,
@@ -54,10 +54,14 @@ import { queryCache } from '../utils/queryCache';
 import { AppRefreshControl } from '../components/ui/RefreshableScrollView';
 import { ServiceItem, DealItem } from '../queries/marketplaceQueries';
 import { ImageEnlargeModal } from '../components/ui/ImageEnlargeModal';
+import { ActionButton } from '../components/orders/OrderParts';
+import { HoursNotice } from '../components/services/HoursNotice';
+import { groupOf, SERVICE_GROUPS } from '../services/serviceGroups';
 import { getManualServiceCoverImage } from '../utils/serviceImages';
 import { compressBanner } from '../utils/imageCompressor';
 import { LazyImage } from '../components/ui/LazyImage';
 import { uploadImageToCloudflare } from '../services/imageUpload';
+import { BOTTOM } from '../utils/insets';
 
 export default function ManualServiceDashboardScreen() {
   const { userData, setUserData, setUserToken } = useApp();
@@ -72,9 +76,8 @@ export default function ManualServiceDashboardScreen() {
   );
   const [primaryTrade, setPrimaryTrade] = useState('Plumbing & Electrical');
   const [locationStr, setLocationStr] = useState(userData?.address || 'Haveri Town, Karnataka');
-  const [phoneStr, setPhoneStr] = useState(userData?.phone || '9845112233');
+  const [phoneStr, setPhoneStr] = useState(userData?.phone || '');
   const [emailStr, setEmailStr] = useState(userData?.email || '');
-  const [isAvailable, setIsAvailable] = useState(true);
 
   // Edit Profile Modal
   const [editProfileModal, setEditProfileModal] = useState(false);
@@ -595,6 +598,10 @@ export default function ManualServiceDashboardScreen() {
     'Others',
   ];
 
+  const words = serviceTitle.trim().toLowerCase();
+  const usual = groupOf({ title: serviceTitle, category: serviceCategory }).ideas;
+  const ideas = (usual.length ? usual : SERVICE_GROUPS.flatMap((group) => group.ideas)).filter((idea) => idea.toLowerCase() !== words);
+
   // Filtered Services in Dashboard
   const filteredServices = useMemo(() => {
     return services.filter((s) => {
@@ -678,7 +685,7 @@ export default function ManualServiceDashboardScreen() {
           </Text>
         </View>
       ) : (
-        <ScrollView
+        <ScrollView keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ padding: 16, paddingBottom: 60 }}
           showsVerticalScrollIndicator={false}
           refreshControl={
@@ -772,49 +779,13 @@ export default function ManualServiceDashboardScreen() {
               </View>
             </View>
 
-            {/* Availability Toggle */}
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                backgroundColor: isAvailable ? '#f0fdf4' : '#f8fafc',
-                borderRadius: 14,
-                paddingHorizontal: 12,
-                paddingVertical: 10,
-                borderWidth: 1,
-                borderColor: isAvailable ? '#bbf7d0' : '#e2e8f0',
-              }}
-            >
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <View
-                  style={{
-                    width: 10,
-                    height: 10,
-                    borderRadius: 5,
-                    backgroundColor: isAvailable ? '#16a34a' : '#94a3b8',
-                  }}
-                />
-                <View>
-                  <Text style={{ fontSize: 13, fontWeight: '800', color: '#0f172a' }}>
-                    {isAvailable ? 'Available for Customer Bookings' : 'Currently Busy / Off Duty'}
-                  </Text>
-                  <Text style={{ fontSize: 10, color: '#64748b' }}>
-                    {isAvailable ? 'Citizens can call & book you in Book Services' : 'Your services are marked busy'}
-                  </Text>
-                </View>
-              </View>
-              <Switch
-                value={isAvailable}
-                onValueChange={(val) => {
-                  setIsAvailable(val);
-                  showSuccess(val ? 'Status set to Available!' : 'Status set to Busy/Off-duty', 'Availability');
-                }}
-                trackColor={{ false: '#cbd5e1', true: '#86efac' }}
-                thumbColor={isAvailable ? '#16a34a' : '#94a3b8'}
-              />
+            {/* The work customers book, and when they can */}
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <View style={{ flex: 1 }}><ActionButton icon={ClipboardList} label="Bookings" onPress={() => router.push('/service-bookings' as any)} /></View>
+              <View style={{ flex: 1 }}><ActionButton kind="plain" icon={Clock} label="Working Hours" onPress={() => router.push('/working-hours' as any)} /></View>
             </View>
           </View>
+          <HoursNotice />
 
           {/* SECTION 1: SERVICES CATALOG MANAGEMENT */}
           <View
@@ -1519,7 +1490,7 @@ export default function ManualServiceDashboardScreen() {
                 backgroundColor: '#ffffff',
                 borderTopLeftRadius: 30,
                 borderTopRightRadius: 30,
-                padding: 20,
+                padding: 20, paddingBottom: 20 + BOTTOM,
                 maxHeight: '92%',
               }}
             >
@@ -1540,7 +1511,7 @@ export default function ManualServiceDashboardScreen() {
                 </TouchableOpacity>
               </View>
 
-              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
+              <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
                 {/* Title */}
                 <View style={{ marginBottom: 12 }}>
                   <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
@@ -1554,6 +1525,14 @@ export default function ManualServiceDashboardScreen() {
                     placeholderTextColor="#94a3b8"
                     style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 13, fontWeight: '600' }}
                   />
+                  {/* The usual names, so that customers find the same work under the same name */}
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 6, paddingTop: 8 }}>
+                    {ideas.map((idea) => (
+                      <TouchableOpacity key={idea} accessibilityRole="button" onPress={() => setServiceTitle(idea)} style={{ backgroundColor: '#f1f5f9', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9 }}>
+                        <Text style={{ fontSize: 12, fontWeight: '600', color: '#334155' }}>{idea}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </ScrollView>
                 </View>
 
                 {/* Category Picker */}
@@ -1783,7 +1762,7 @@ export default function ManualServiceDashboardScreen() {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
           <View style={{ flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.65)', justifyContent: 'flex-end' }}>
-            <View style={{ backgroundColor: '#ffffff', borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 20, maxHeight: '90%' }}>
+            <View style={{ backgroundColor: '#ffffff', borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 20, paddingBottom: 20 + BOTTOM, maxHeight: '90%' }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
                 <View>
                   <Text style={{ fontSize: 18, fontWeight: '900', color: '#0f172a' }}>
@@ -1798,7 +1777,7 @@ export default function ManualServiceDashboardScreen() {
                 </TouchableOpacity>
               </View>
 
-              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
+              <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
                 <View style={{ marginBottom: 12 }}>
                   <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
                     Deal Title *
@@ -1898,7 +1877,7 @@ export default function ManualServiceDashboardScreen() {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
           <View style={{ flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.65)', justifyContent: 'flex-end' }}>
-            <View style={{ backgroundColor: '#ffffff', borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 20, maxHeight: '90%' }}>
+            <View style={{ backgroundColor: '#ffffff', borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 20, paddingBottom: 20 + BOTTOM, maxHeight: '90%' }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
                 <Text style={{ fontSize: 18, fontWeight: '900', color: '#0f172a' }}>
                   Edit Service Profile
@@ -1908,7 +1887,7 @@ export default function ManualServiceDashboardScreen() {
                 </TouchableOpacity>
               </View>
 
-              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
+              <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
                 <View style={{ marginBottom: 12 }}>
                   <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
                     Provider / Business Name *
@@ -2137,7 +2116,7 @@ export default function ManualServiceDashboardScreen() {
               backgroundColor: '#ffffff',
               borderTopLeftRadius: 28,
               borderTopRightRadius: 28,
-              padding: 24,
+              padding: 24, paddingBottom: 24 + BOTTOM,
             }}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>

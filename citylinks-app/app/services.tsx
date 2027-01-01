@@ -1,337 +1,135 @@
-import React, { useState, useEffect } from 'react';
-import {
-  View,
-  Text,
-  ScrollView,
-  TouchableOpacity,
-  TextInput,
-  ActivityIndicator,
-  Linking,
-  Image,
-} from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router, useLocalSearchParams, useFocusEffect } from 'expo-router';
-import {
-  ArrowLeft,
-  Wrench,
-  Search,
-  Phone,
-  MapPin,
-  X,
-  CheckCircle,
-  Maximize2,
-} from 'lucide-react-native';
-import { apiClient } from '../api/apiClient';
-import { useToast } from '../context/ToastContext';
-import { AppRefreshControl } from '../components/ui/RefreshableScrollView';
-import { useApp } from '../context/AppContext';
-import { useServices, ServiceItem } from '../queries/marketplaceQueries';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { Clock, Search, Star, Wrench, X } from 'lucide-react-native';
+import RefreshableScrollView from '../components/ui/RefreshableScrollView';
 import { ImageEnlargeModal } from '../components/ui/ImageEnlargeModal';
-import { getManualServiceCoverImage, DEMO_MANUAL_SERVICE_FALLBACK } from '../utils/serviceImages';
 import { LazyImage } from '../components/ui/LazyImage';
+import { ListSkeleton } from '../components/ui/Skeleton';
+import { ScreenHeader } from '../components/ui/ScreenHeader';
+import { PausedNotice } from '../components/PausedNotice';
+import { ActionButton } from '../components/orders/OrderParts';
+import { ServiceItem, useServices } from '../queries/marketplaceQueries';
+import { useFeature } from '../services/features';
+import { groupOf, SERVICE_GROUPS, ServiceGroup } from '../services/serviceGroups';
 
-// Redesigned Service Card with guaranteed image loading and graceful demo fallback
-const ServiceCard = ({
-  svc,
-  onEnlarge,
-  onCall,
-}: {
-  svc: ServiceItem;
-  onEnlarge: (data: { url: string; title: string; subtitle: string; badge: string; price: string }) => void;
-  onCall: (phone: string | null, providerName: string) => void;
-}) => {
-  const initialCover = getManualServiceCoverImage(svc);
-  const [imgUri, setImgUri] = useState(initialCover);
-
-  useEffect(() => {
-    setImgUri(getManualServiceCoverImage(svc));
-  }, [svc.imageUrl, svc.category, svc.title]);
-
+function ServiceCard({ service, group, canBook, onEnlarge }: { service: ServiceItem; group: ServiceGroup; canBook: boolean; onEnlarge: (service: ServiceItem) => void }) {
+  const Icon = group.icon;
   return (
-    <View className="bg-white rounded-3xl mb-4.5 shadow-sm border border-slate-200/90 overflow-hidden">
-      {/* Visual Image Preview with Tap to Enlarge */}
-      <TouchableOpacity
-        activeOpacity={0.9}
-        onPress={() =>
-          onEnlarge({
-            url: imgUri,
-            title: svc.title,
-            subtitle: `By ${svc.providerName} • ${svc.location || 'Haveri Region'}`,
-            badge: svc.category,
-            price: svc.priceLabel,
-          })
-        }
-        className="relative w-full h-[155px] bg-slate-100"
-      >
-        <LazyImage
-          source={{ uri: imgUri }}
-          onError={() => setImgUri(DEMO_MANUAL_SERVICE_FALLBACK)}
-          style={{ width: '100%', height: '100%' }}
-          contentFit="cover"
-          loaderColor="#2563eb"
-        />
-
-        {/* Top-Left Category Badge */}
-        <View className="absolute top-3 left-3 bg-[#2563eb] px-3 py-1 rounded-full shadow-sm flex-row items-center border border-white/20">
-          <Text className="text-[11px] font-extrabold text-white uppercase tracking-wider">
-            {svc.category}
-          </Text>
-        </View>
-
-        {/* Top-Right Tap to Enlarge Badge */}
-        <View className="absolute top-3 right-3 bg-black/65 px-2.5 py-1 rounded-full flex-row items-center gap-1.5 border border-white/25">
-          <Maximize2 size={11} color="#ffffff" />
-          <Text className="text-[10px] font-bold text-white">Tap to Enlarge</Text>
-        </View>
-
-        {/* Bottom-Right Price Tag Pill */}
-        <View className="absolute bottom-3 right-3 bg-white px-3 py-1.5 rounded-xl shadow-md border border-slate-100/80">
-          <Text className="text-xs font-black text-[#2563eb]">
-            {svc.priceLabel}
-          </Text>
-        </View>
-      </TouchableOpacity>
-
-      {/* Card Content Area */}
-      <View className="p-4">
-        {/* Title */}
-        <Text className="text-base font-extrabold text-slate-900 tracking-tight leading-snug mb-1.5">
-          {svc.title}
-        </Text>
-
-        {/* Provider Details & Live Status */}
-        <View className="flex-row items-center mb-2.5">
-          <CheckCircle size={14} color="#2563eb" />
-          <Text className="text-xs font-semibold text-slate-700 ml-1.5">
-            By {svc.providerName}
-          </Text>
-          <Text className="text-slate-300 mx-2">·</Text>
-          <View className="flex-row items-center bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-            <View className="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1" />
-            <Text className="text-[10px] font-extrabold text-emerald-700">Available</Text>
+    <View className="bg-white rounded-2xl border border-slate-200 p-4 mb-3 flex-row">
+      <View className="flex-1 mr-3">
+        <Text className="text-sm font-extrabold text-slate-900">{service.title}</Text>
+        {service.rating ? (
+          <View className="flex-row items-center mt-1">
+            <Star size={12} color="#d97706" fill="#fbbf24" />
+            <Text className="ml-1 text-xs font-bold text-amber-800">{service.rating}{service.reviewCount ? ` (${service.reviewCount})` : ''}</Text>
           </View>
-        </View>
-
-        {/* Scope / Description */}
-        {svc.description ? (
-          <Text className="text-xs text-slate-500 mb-3.5 leading-relaxed" numberOfLines={2}>
-            {svc.description}
-          </Text>
-        ) : null}
-
-        {/* Card Footer */}
-        <View className="flex-row items-center justify-between pt-3 border-t border-slate-100">
-          <View className="flex-row items-center flex-1 mr-2">
-            <MapPin size={13} color="#64748b" />
-            <Text className="text-xs text-slate-500 font-medium ml-1" numberOfLines={1}>
-              {svc.location || 'Haveri Region'}
-            </Text>
-          </View>
-
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={() => onCall(svc.phone, svc.providerName)}
-            className="bg-[#2563eb] flex-row items-center px-4 py-2.5 rounded-xl shadow-sm"
-          >
-            <Phone size={13} color="#ffffff" />
-            <Text className="text-white font-bold text-xs ml-1.5">
-              Book Now
-            </Text>
-          </TouchableOpacity>
-        </View>
+        ) : <Text className="mt-1 text-xs text-slate-600">Not rated yet</Text>}
+        <Text className="mt-1 text-xs text-slate-600">{service.providerName}{service.location ? `, ${service.location}` : ''}</Text>
+        <Text className="mt-1 text-sm font-bold text-slate-900">{service.priceLabel}</Text>
+        {!!service.description && <Text numberOfLines={2} className="mt-1 text-xs text-slate-600 leading-4">{service.description}</Text>}
+      </View>
+      <View className="w-24">
+        <TouchableOpacity
+          activeOpacity={0.85} disabled={!service.imageUrl} accessibilityLabel={`Large photo of ${service.title}`} onPress={() => onEnlarge(service)}
+          className="w-24 h-20 rounded-xl overflow-hidden items-center justify-center mb-2" style={{ backgroundColor: group.tint }}
+        >
+          {service.imageUrl
+            ? <LazyImage source={{ uri: service.imageUrl }} style={{ width: '100%', height: '100%' }} contentFit="cover" loaderColor="#2563eb" />
+            : <Icon size={28} color={group.color} />}
+        </TouchableOpacity>
+        {canBook && (service.takesBookings
+          ? <ActionButton label="Book" onPress={() => router.push({ pathname: '/book-service', params: { category: service.category, service: service.id } } as any)} />
+          : <Text className="text-[11px] text-slate-600 text-center leading-4">Takes no bookings yet</Text>)}
       </View>
     </View>
   );
-};
+}
 
-export default function BookServiceScreen() {
-  const { showSuccess, showError } = useToast();
-  const { userToken } = useApp();
+/** Home services by group: choose a group, then a service in it, then a time. */
+export default function HomeServicesScreen() {
   const params = useLocalSearchParams<{ category?: string; filter?: string; service?: string }>();
-  const initialCategoryParam = params.category || params.filter || params.service;
+  // Links from the home page carry only a part of a name, for example "plumb".
+  const wanted = params.category || params.filter;
+  const [group, setGroup] = useState<ServiceGroup | null>(() =>
+    wanted && wanted !== 'All' ? SERVICE_GROUPS.find(({ id }) => id === wanted) ?? groupOf({ title: wanted, category: '' }) : null);
+  const [words, setWords] = useState((params.service ?? '').trim());
+  const [large, setLarge] = useState<ServiceItem | null>(null);
+  const canBook = useFeature('service_booking');
+  const { services, loading, refreshing, refetch } = useServices();
 
-  const [selectedCategory, setSelectedCategory] = useState<string>(
-    initialCategoryParam || 'All'
-  );
-  const [searchQuery, setSearchQuery] = useState('');
-  const [enlargedImage, setEnlargedImage] = useState<{
-    url: string;
-    title: string;
-    subtitle: string;
-    badge: string;
-    price: string;
-  } | null>(null);
+  useFocusEffect(React.useCallback(() => { void refetch(); }, [])); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Hook handles caching, dynamic categories from DB, and debounced search
-  const { services, categories, loading, refreshing, refetch } = useServices(selectedCategory, searchQuery);
-
-  // Sync state if navigation params change
-  useEffect(() => {
-    if (params.service) {
-      setSearchQuery(params.service.trim());
-    }
-    if (params.category) {
-      setSelectedCategory(params.category.trim());
-    } else if (params.filter) {
-      setSelectedCategory(params.filter.trim());
-    }
-  }, [params.category, params.filter, params.service]);
-
-  useFocusEffect(
-    React.useCallback(() => {
-      refetch();
-    }, [])
-  );
-
-  const onRefresh = () => {
-    refetch({ force: true });
-  };
-
-  const handleCall = (phone: string | null, providerName: string) => {
-    if (!userToken) {
-      showError('Please sign in to contact service professionals', 'Sign In Required');
-      router.push('/auth' as any);
-      return;
-    }
-    if (!phone) {
-      showError('Contact number unavailable', 'Call Service');
-      return;
-    }
-    showSuccess(`Connecting with ${providerName}...`, 'Calling Professional');
-    Linking.openURL(`tel:${phone}`);
-  };
+  const sections = useMemo(() => {
+    const terms = words.toLowerCase().split(/\s+/).filter(Boolean);
+    const found = services.map((service) => ({ service, in: groupOf(service) })).filter((entry) => {
+      const { title, category, providerName, description } = entry.service;
+      const text = `${entry.in.name} ${title} ${category} ${providerName} ${description ?? ''}`.toLowerCase();
+      return terms.every((term) => text.includes(term));
+    });
+    return SERVICE_GROUPS.filter((one) => !group || one === group).map((one) => ({
+      group: one,
+      services: found.filter((entry) => entry.in === one).map(({ service }) => service).sort((a, b) => Number(!!b.takesBookings) - Number(!!a.takesBookings)),
+    })).filter((section) => section.services.length);
+  }, [services, group, words]);
 
   return (
-    <View className="flex-1 bg-white">
-      {/* Top Header with White Status Bar */}
-      <SafeAreaView edges={['top']} className="bg-white">
-        <View className="px-5 pt-3 pb-3 bg-white">
-          {/* Back to Home & Title */}
-          <TouchableOpacity
-            activeOpacity={0.7}
-            onPress={() => router.back()}
-            className="flex-row items-center mb-3 self-start py-1"
-          >
-            <ArrowLeft size={18} color="#1e293b" />
-            <Text className="ml-2 text-base font-semibold text-slate-800">
-              Back to Home
-            </Text>
-          </TouchableOpacity>
-
-          <View className="flex-row items-center mb-1">
-            <Wrench size={24} color="#2563eb" className="mr-2" />
-            <Text className="text-2xl font-bold text-slate-900 tracking-tight ml-2">
-              Book a Service
-            </Text>
-          </View>
-          <Text className="text-slate-500 text-sm mt-0.5 mb-4">
-            Find skilled professionals near you
-          </Text>
-
-          {/* Search Box matching attachment */}
-          <View className="flex-row items-center bg-[#f8fafc] rounded-2xl px-4 h-12 border border-slate-200/80 mb-3.5">
-            <Search size={18} color="#94a3b8" />
-            <TextInput
-              placeholder="Search services..."
-              placeholderTextColor="#94a3b8"
-              maxLength={60}
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              className="flex-1 ml-3 text-slate-800 text-sm font-normal"
-              returnKeyType="search"
-            />
-            {searchQuery.length > 0 && (
-              <TouchableOpacity onPress={() => setSearchQuery('')} className="p-1">
-                <X size={16} color="#94a3b8" />
-              </TouchableOpacity>
-            )}
-          </View>
-
-          {/* Filter Pills matching attachment */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ paddingRight: 10 }}
-            className="-mx-1 py-1"
-          >
-            {categories.map((cat) => {
-              const isSelected = selectedCategory.trim().toLowerCase() === cat.trim().toLowerCase();
-              return (
+    <SafeAreaView edges={['top', 'bottom']} className="flex-1 bg-white">
+      <ScreenHeader title="Home Services" hint="Choose what you need, and book a worker for a time that suits you" />
+      <RefreshableScrollView
+        refreshing={refreshing} onRefresh={() => { void refetch({ force: true }); }} keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ padding: 16, paddingBottom: 40 }} className="flex-1 bg-[#f8fafc]"
+      >
+        <PausedNotice feature="service_booking" />
+        <View className="flex-row flex-wrap -mx-1 mb-2">
+          {SERVICE_GROUPS.map((tile) => {
+            const Icon = tile.icon;
+            const chosen = tile === group;
+            return (
+              <View key={tile.id} className="w-1/4 p-1">
                 <TouchableOpacity
-                  key={cat}
-                  activeOpacity={0.7}
-                  onPress={() => setSelectedCategory(isSelected ? 'All' : cat)}
-                  className={`mx-1 px-4 py-2 rounded-full border ${
-                    isSelected
-                      ? 'bg-[#2563eb] border-[#2563eb]'
-                      : 'bg-white border-slate-200'
-                  }`}
+                  accessibilityRole="button" accessibilityState={{ selected: chosen }} activeOpacity={0.8} onPress={() => setGroup(chosen ? null : tile)}
+                  className={`flex-1 items-center rounded-2xl border px-1 py-2.5 ${chosen ? 'border-blue-600 bg-blue-50' : 'border-slate-200 bg-white'}`}
                 >
-                  <Text
-                    className={`text-xs font-semibold ${
-                      isSelected ? 'text-white' : 'text-slate-700'
-                    }`}
-                  >
-                    {cat}
-                  </Text>
+                  <View className="w-11 h-11 rounded-xl items-center justify-center" style={{ backgroundColor: tile.tint }}><Icon size={22} color={tile.color} /></View>
+                  <Text className="mt-1.5 text-[10px] font-bold text-slate-800 text-center leading-3">{tile.name}</Text>
                 </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-        </View>
-      </SafeAreaView>
-
-      {/* Main Content Area */}
-      <SafeAreaView edges={['bottom']} className="flex-1 bg-[#f4f6fc]">
-        {loading ? (
-          <View className="flex-1 items-center justify-center">
-            <ActivityIndicator size="large" color="#2563eb" />
-            <Text className="text-slate-500 text-xs mt-3">Loading available services...</Text>
-          </View>
-        ) : (
-          <ScrollView
-            contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 30 }}
-            showsVerticalScrollIndicator={false}
-            refreshControl={
-              <AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-            }
-          >
-            {services.length === 0 ? (
-              /* Empty state matching attachment */
-              <View className="items-center justify-center py-20 px-6">
-                <View className="w-20 h-20 items-center justify-center mb-4">
-                  <Wrench size={64} color="#94a3b8" strokeWidth={1.5} />
-                </View>
-                <Text className="text-xl font-bold text-slate-800 text-center mb-2">
-                  No services found
-                </Text>
-                <Text className="text-sm text-slate-500 text-center">
-                  Try adjusting your search or filters
-                </Text>
               </View>
-            ) : (
-              services.map((svc) => (
-                <ServiceCard
-                  key={svc.id}
-                  svc={svc}
-                  onEnlarge={setEnlargedImage}
-                  onCall={handleCall}
-                />
-              ))
-            )}
-          </ScrollView>
-        )}
-      </SafeAreaView>
+            );
+          })}
+        </View>
 
+        <View className="flex-row items-center bg-white rounded-xl px-3 border border-slate-300 mb-3">
+          <Search size={17} color="#64748b" />
+          <TextInput
+            accessibilityLabel="Search services" placeholder={group ? `Search in ${group.name}` : 'Search services'} placeholderTextColor="#64748b" maxLength={60}
+            value={words} onChangeText={setWords} returnKeyType="search" className="flex-1 ml-2 min-h-[44px] text-sm text-slate-900"
+          />
+          {!!words && <TouchableOpacity accessibilityLabel="Clear the search" onPress={() => setWords('')} className="p-2 -mr-2"><X size={16} color="#64748b" /></TouchableOpacity>}
+        </View>
+
+        {canBook && services.some((service) => service.takesBookings) && (
+          <View className="mb-4"><ActionButton icon={Clock} label="Find a Free Worker" onPress={() => router.push('/book-service' as any)} /></View>
+        )}
+
+        {loading && !services.length ? <ListSkeleton /> : sections.length === 0 ? (
+          <View className="items-center py-14 px-6">
+            <Wrench size={40} color="#94a3b8" />
+            <Text className="text-base font-bold text-slate-800 mt-3">{words ? 'No services found' : 'Nobody offers this yet'}</Text>
+            <Text className="text-xs text-slate-600 mt-1">{words ? 'Try another word.' : 'Look at the other services.'}</Text>
+          </View>
+        ) : sections.map((section) => (
+          <View key={section.group.id} className="mb-3">
+            <Text accessibilityRole="header" className="text-base font-extrabold text-slate-900 mb-2">{section.group.name}</Text>
+            {section.services.map((service) => <ServiceCard key={service.id} service={service} group={section.group} canBook={canBook} onEnlarge={setLarge} />)}
+          </View>
+        ))}
+      </RefreshableScrollView>
       <ImageEnlargeModal
-        visible={Boolean(enlargedImage)}
-        imageUrl={enlargedImage?.url}
-        title={enlargedImage?.title}
-        subtitle={enlargedImage?.subtitle}
-        badge={enlargedImage?.badge}
-        price={enlargedImage?.price}
-        onClose={() => setEnlargedImage(null)}
+        visible={!!large} imageUrl={large?.imageUrl ?? undefined} title={large?.title} subtitle={large ? `By ${large.providerName}` : undefined}
+        badge={large?.category} price={large?.priceLabel} onClose={() => setLarge(null)}
       />
-    </View>
+    </SafeAreaView>
   );
 }

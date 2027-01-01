@@ -1,3 +1,4 @@
+import { useFeature } from '../services/features';
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { View, Text, ScrollView, TouchableOpacity, TextInput, ActivityIndicator, Modal, Pressable } from "react-native";
 import { LazyImage as Image } from "../components/ui/LazyImage";
@@ -109,6 +110,10 @@ import {
 } from "../queries/marketplaceQueries";
 
 export default function Index() {
+  const canBookService = useFeature('service_booking');
+  const canBookRide = useFeature('transport_booking');
+  const showDigital = useFeature('digital_services');
+  const showOffers = useFeature('offers');
   const { showSuccess, showError } = useToast();
   const {
     userToken,
@@ -126,7 +131,7 @@ export default function Index() {
   // Centralized cached queries for Home screen (eliminates duplicate calls on navigation)
   const {
     popularItems,
-    digitalServices,
+    digitalServices: allDigitalServices,
     serviceTiles,
     shopCategories,
     featuredServices,
@@ -134,6 +139,7 @@ export default function Index() {
     refreshing: queryRefreshing,
     refetch,
   } = useMarketplaceHome(preloadedPopular);
+  const digitalServices = showDigital ? allDigitalServices : [];
 
   const { shops: allShops } = useShops();
   const { coords: mobileCoords } = useUserLocation();
@@ -363,13 +369,13 @@ export default function Index() {
       <SafeAreaView edges={['top']} className="bg-white">
         {/* Header Navbar */}
         <View className="flex-row items-center justify-between px-4 py-3 bg-white relative z-20">
-          {/* Logo & Linkbek Brand Name */}
+          {/* Logo & CityLinks Brand Name */}
           <TouchableOpacity
             activeOpacity={0.8}
             onPress={scrollToTop}
             className="flex-row items-center flex-1 mr-2"
             accessibilityRole="button"
-            accessibilityLabel="Linkbek Home"
+            accessibilityLabel="CityLinks Home"
           >
             <Image
               source={require('../assets/images/logo.png')}
@@ -378,7 +384,7 @@ export default function Index() {
             />
             <View className="ml-2.5">
               <Text className="text-xl font-extrabold tracking-tight text-slate-900 leading-tight">
-                Link<Text className="text-[#2563eb]">bek</Text>
+                City<Text className="text-[#2563eb]">Links</Text>
               </Text>
               <Text className="text-[10px] font-bold text-slate-400 tracking-wider -mt-0.5 uppercase">
                 Hyperlocal Hub
@@ -538,7 +544,7 @@ export default function Index() {
                 activeOpacity={0.7}
                 onPress={() => {
                   setShowUserMenu(false);
-                  handleProtectedAction(() => router.push('/cart' as any));
+                  router.push('/cart' as any);
                 }}
                 className="flex-row items-center justify-between px-4 py-3 hover:bg-slate-50"
               >
@@ -646,7 +652,7 @@ export default function Index() {
               </Text>
 
               <Text className="text-sm text-slate-500 text-center mb-6 leading-5">
-                Are you sure you want to sign out from Linkbek?
+                Are you sure you want to sign out from CityLinks?
               </Text>
 
               {/* Action Buttons */}
@@ -784,7 +790,7 @@ export default function Index() {
                   { id: "all", label: "All" },
                   { id: "products", label: "Products" },
                   { id: "services", label: "Services" },
-                  { id: "digital", label: "Digital" },
+                  ...(showDigital ? [{ id: "digital", label: "Digital" }] : []),
                   { id: "shops", label: "Shops" },
                 ].map((tab) => {
                   const isActive = selectedFilter === tab.id;
@@ -948,7 +954,7 @@ export default function Index() {
               <View className="mb-8">
                 {/* Row 1: Nearby Shops & Book Service */}
                 <View className="flex-row justify-between mb-3.5">
-                  {[quickActions[0], quickActions[1]].map((action, i) => (
+                  {[quickActions[0], ...(canBookService ? [quickActions[1]] : [])].map((action, i, row) => (
                     <TouchableOpacity
                       key={action.label}
                       activeOpacity={0.8}
@@ -959,7 +965,7 @@ export default function Index() {
                           handleProtectedAction(() => router.push(action.route as any));
                         }
                       }}
-                      className="w-[48%] bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80"
+                      className={`${row.length > 1 ? 'w-[48%]' : 'w-full'} bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80`}
                     >
                       <View className="flex-row items-start">
                         <View
@@ -982,7 +988,7 @@ export default function Index() {
                 </View>
 
                 {/* Center Feature: Digital Services Card matching design */}
-                <View className="items-center mb-3.5">
+                {showDigital && <View className="items-center mb-3.5">
                   <TouchableOpacity
                     activeOpacity={0.8}
                     onPress={() => handleProtectedAction(() => router.push(quickActions[2].route as any))}
@@ -1013,16 +1019,16 @@ export default function Index() {
                       </View>
                     </View>
                   </TouchableOpacity>
-                </View>
+                </View>}
 
                 {/* Row 2: Transport & Deals & Offers */}
                 <View className="flex-row justify-between">
-                  {[quickActions[3], quickActions[4]].map((action, i) => (
+                  {[...(canBookRide ? [quickActions[3]] : []), ...(showOffers ? [quickActions[4]] : [])].map((action, i, row) => (
                     <TouchableOpacity
                       key={action.label}
                       activeOpacity={0.8}
                       onPress={() => handleProtectedAction(() => router.push(action.route as any))}
-                      className="w-[48%] bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80"
+                      className={`${row.length > 1 ? 'w-[48%]' : 'w-full'} bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80`}
                     >
                       <View className="flex-row items-start">
                         <View
@@ -1150,7 +1156,7 @@ export default function Index() {
                   {/* Cart Card */}
                   <TouchableOpacity
                     activeOpacity={0.8}
-                    onPress={() => handleProtectedAction(() => router.push('/cart' as any))}
+                    onPress={() => router.push('/cart' as any)}
                     style={{
                       flex: 1,
                       backgroundColor: '#ffffff',
@@ -1296,7 +1302,7 @@ export default function Index() {
               </View>
 
               {/* Digital Services Section */}
-              <View className="mb-8">
+              {showDigital && <View className="mb-8">
                 <View className="flex-row items-center justify-between mb-4">
                   <Text className="text-xl font-bold text-foreground">Digital Services</Text>
                   <TouchableOpacity onPress={() => handleProtectedAction(() => router.push('/digital-services' as any))} className="flex-row items-center">
@@ -1329,13 +1335,13 @@ export default function Index() {
                     );
                   })}
                 </View>
-              </View>
+              </View>}
 
               {/* Services at your doorstep */}
               <View className="mb-8">
                 <View className="flex-row items-center justify-between mb-4">
                   <Text className="text-xl font-bold">Services at your doorstep</Text>
-                  <TouchableOpacity onPress={() => handleProtectedAction(() => router.push('/services' as any))} className="flex-row items-center">
+                  <TouchableOpacity onPress={() => router.push('/services' as any)} className="flex-row items-center">
                     <Text className="text-primary text-sm font-medium">View All</Text>
                     <ArrowRight size={14} color="#3b82f6" className="ml-1" />
                   </TouchableOpacity>
@@ -1348,6 +1354,7 @@ export default function Index() {
                     const isTransportOrMoving =
                       tileNameLower.includes('transport') ||
                       tileNameLower.includes('moving');
+                    if (!(isTransportOrMoving ? canBookRide : canBookService)) return null;
 
                     const handleTilePress = () => {
                       if (isTransportOrMoving) {
@@ -1567,6 +1574,7 @@ export default function Index() {
               </View>
 
               {/* Featured Services */}
+              {canBookService && (
               <View className="mb-10">
                 <View className="flex-row items-center justify-between mb-4">
                   <View className="flex-1 mr-2">
@@ -1756,6 +1764,7 @@ export default function Index() {
                   </View>
                 )}
               </View>
+              )}
 
               {/* Sponsored Shops near you */}
               <View className="mb-8">

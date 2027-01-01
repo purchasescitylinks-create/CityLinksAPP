@@ -36,6 +36,7 @@ import { endForgottenBookings } from './services/bookings';
 import { businessNumbers, jobWorked } from './services/numbers';
 import { endUnansweredRides } from './services/rides';
 import { remindLicences } from './services/shopReview';
+import { appFeatures } from './services/features';
 import { listenForNews } from './lib/shared';
 import { invalidateCache } from './middleware/cache';
 import { forgetOldAttempts } from './middleware/limit';
@@ -63,8 +64,11 @@ app.use('/api/upload', uploadRoutes);
 app.use('/api/limits', limitRoutes);
 
 app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', message: 'Linkbek API is running' });
+  res.json({ status: 'ok', message: 'CityLinks API is running' });
 });
+
+// Which parts of the phone app are switched on
+app.get('/api/features', async (_req, res) => { res.json(await appFeatures()); });
 
 // Public App Release Endpoint - Checks for latest published version
 app.get('/api/app-release/latest', async (req, res) => {

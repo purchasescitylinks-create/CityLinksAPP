@@ -6,6 +6,7 @@ import { createAndSendNotification } from '../services/notificationService';
 import { deleteCloudflareImage, handleImageReplacement } from '../utils/cloudflareImages';
 import { authenticateToken, isAdmin, AuthenticatedRequest } from '../middleware/auth';
 import { allowAttempt, TOO_MANY } from '../middleware/limit';
+import { emptyWhileOff } from '../services/features';
 import { holdsAnyRole, mayChange, nameIsTaken } from '../services/ownership';
 import { refusal, SUSPENDED } from '../services/shopRules';
 
@@ -77,7 +78,7 @@ const seedDealsIfEmpty = async () => {
 if (SAMPLE_DATA) seedDealsIfEmpty();
 
 // GET /api/deals - Fetch active deals
-router.get('/', cacheResponse(60), async (req, res) => {
+router.get('/', emptyWhileOff('offers'), cacheResponse(60), async (req, res) => {
   try {
     const { category, q, merchantName, all } = req.query;
     let whereCondition: any = all === 'true' ? {} : { isActive: true };

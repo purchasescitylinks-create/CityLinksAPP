@@ -6,7 +6,6 @@ import {
   Modal,
   Pressable,
   Image,
-  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -25,14 +24,18 @@ import RefreshableScrollView from '../components/ui/RefreshableScrollView';
 import { UserAvatar } from '../components/ui/UserAvatar';
 import { ImageEnlargerModal } from '../components/ImageEnlargerModal';
 import { CustomerOrderCard } from '../components/orders/CustomerOrderCard';
-import { OlderButton } from '../components/orders/OrderParts';
+import { Notice, OlderButton } from '../components/orders/OrderParts';
 import { useLiveOrders, useOrderStep } from '../hooks/useLiveOrders';
-import { AppOrder } from '../services/orders';
+import { useLive } from '../hooks/useLive';
+import { CustomerBookings } from '../components/services/CustomerBookings';
+import { ListSkeleton } from '../components/ui/Skeleton';
+import { ServiceBooking } from '../services/bookings';
+import { AppOrder, errorOf } from '../services/orders';
 
 export default function OrdersScreen() {
   const { showError } = useToast();
   const { userToken, isAppReady, cartCount, unreadNotificationsCount, userData } = useApp();
-  const params = useLocalSearchParams<{ shopId?: string; shopName?: string }>();
+  const params = useLocalSearchParams<{ shopId?: string; shopName?: string; tab?: string }>();
 
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [enlargedImage, setEnlargedImage] = useState<{ url: string; title: string } | null>(null);
@@ -48,6 +51,13 @@ export default function OrdersScreen() {
   const { orders, more, older, loading, refreshing, refresh: handleRefresh, reload } =
     useLiveOrders(!userToken ? null : activeShopId ? `/orders/shop/${activeShopId}` : '/orders/my-orders');
   const step = useOrderStep(reload);
+
+  // Booked home services beside the orders. A notification may ask for that tab while the page is open.
+  const [tab, setTab] = useState(params.tab === 'services' ? 'services' : 'orders');
+  useEffect(() => { if (params.tab) setTab(params.tab === 'services' ? 'services' : 'orders'); }, [params.tab]);
+  const booked = useLive<{ bookings: ServiceBooking[] }>(userToken && !activeShopId ? '/service-bookings' : null, 15);
+  const bookings = booked.data?.bookings ?? [];
+  const services = tab === 'services' && !activeShopId;
 
   const handleReceiveOrder = async (order: AppOrder) => {
     if (!(await step.send(order, 'patch', 'receive', 'Order received'))) return;
@@ -108,8 +118,9 @@ export default function OrdersScreen() {
       {/* Main Content Area */}
       <SafeAreaView edges={['bottom']} className="flex-1 bg-[#f1f3fa]">
         <RefreshableScrollView
-          refreshing={refreshing}
-          onRefresh={handleRefresh}
+          refreshing={refreshing || booked.refreshing}
+          onRefresh={services ? booked.refresh : handleRefresh}
+          keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ flexGrow: 1, paddingBottom: 40 }}
           className="flex-1 px-4 pt-3"
         >
@@ -126,18 +137,28 @@ export default function OrdersScreen() {
               </Text>
             </TouchableOpacity>
 
-            <Text className="text-slate-400 text-xs">
-              {orders.length}{more ? '+' : ''} order{orders.length === 1 ? '' : 's'}
+            <Text className="text-slate-600 text-xs">
+              {services ? `${bookings.length} booking${bookings.length === 1 ? '' : 's'}` : `${orders.length}${more ? '+' : ''} order${orders.length === 1 ? '' : 's'}`}
             </Text>
           </View>
 
-          {loading ? (
-            <View className="flex-1 items-center justify-center py-16">
-              <ActivityIndicator size="large" color="#2563eb" />
-              <Text className="text-xs text-slate-500 mt-3 font-medium">
-                Loading orders...
-              </Text>
+          {!activeShopId && (
+            <View className="flex-row bg-slate-200 rounded-xl p-1 mb-3.5">
+              {[['orders', 'Orders'], ['services', 'Services']].map(([id, name]) => (
+                <TouchableOpacity
+                  key={id} accessibilityRole="tab" accessibilityState={{ selected: tab === id }} activeOpacity={0.8} onPress={() => setTab(id)}
+                  className={`flex-1 min-h-[44px] items-center justify-center rounded-lg ${tab === id ? 'bg-white' : ''}`}
+                >
+                  <Text className={`text-xs font-extrabold ${tab === id ? 'text-blue-700' : 'text-slate-700'}`}>{name}</Text>
+                </TouchableOpacity>
+              ))}
             </View>
+          )}
+
+          {services ? (
+            booked.loading ? <ListSkeleton /> : booked.error ? <Notice tone="red">{errorOf(booked.error)}</Notice> : <CustomerBookings bookings={bookings} reload={booked.reload} />
+          ) : loading ? (
+            <ListSkeleton />
           ) : orders.length === 0 ? (
             <View className="flex-1 items-center justify-center py-16">
               <View className="w-20 h-20 items-center justify-center mb-4 bg-slate-100 rounded-full">
@@ -222,7 +243,7 @@ export default function OrdersScreen() {
               </Text>
 
               <Text style={{ fontSize: 13, color: '#475569', textAlign: 'center', lineHeight: 19, marginBottom: 18, paddingHorizontal: 4 }}>
-                Thank you for shopping with <Text style={{ fontWeight: 'bold', color: '#16a34a' }}>Linkbek</Text>! We hope you loved your order from{' '}
+                Thank you for shopping with <Text style={{ fontWeight: 'bold', color: '#16a34a' }}>CityLinks</Text>! We hope you loved your order from{' '}
                 <Text style={{ fontWeight: 'bold', color: '#0f172a' }}>
                   {receivedOrderDetails?.shopName || 'the store'}
                 </Text>
@@ -234,7 +255,7 @@ export default function OrdersScreen() {
                 <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
                   <Sparkles size={14} color="#f59e0b" />
                   <Text style={{ fontSize: 11, fontWeight: '800', color: '#0f172a', marginLeft: 4 }}>
-                    DISCOVER MORE ON LINKBEK
+                    DISCOVER MORE ON CITYLINKS
                   </Text>
                 </View>
                 <Text style={{ fontSize: 11, color: '#64748b', lineHeight: 16 }}>

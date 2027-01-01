@@ -6,6 +6,7 @@ import { createAndSendNotification } from '../services/notificationService';
 import { deleteCloudflareImage, handleImageReplacement } from '../utils/cloudflareImages';
 import { authenticateToken, isAdmin, requireAdmin, AuthenticatedRequest } from '../middleware/auth';
 import { allowAttempt, TOO_MANY } from '../middleware/limit';
+import { emptyWhileOff } from '../services/features';
 import { holdsRole, mayChange, nameIsTaken } from '../services/ownership';
 import { LISTED, refusal } from '../services/shopRules';
 import { deduplicateDatabase } from '../services/deduplicationService';
@@ -401,7 +402,7 @@ router.get('/popular', async (req, res) => {
 });
 
 // GET /api/marketplace/digital-services
-router.get('/digital-services', cacheResponse(300), async (req, res) => {
+router.get('/digital-services', emptyWhileOff('digital_services'), cacheResponse(300), async (req, res) => {
   try {
     const { category, q } = req.query;
     let whereCondition: any = { isActive: true };
@@ -521,7 +522,7 @@ router.get('/featured-services', async (req, res) => {
 });
 
 // GET /api/marketplace/digital-providers - Fetch people who provide digital services with category filter and search
-router.get('/digital-providers', cacheResponse(120), async (req, res) => {
+router.get('/digital-providers', emptyWhileOff('digital_services'), cacheResponse(120), async (req, res) => {
   try {
     const { category, q, providerName, all } = req.query;
     let whereCondition: any = all === 'true' ? {} : { isAvailable: true };

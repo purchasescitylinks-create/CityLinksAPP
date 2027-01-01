@@ -2,12 +2,14 @@ import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
+  TextInput,
   TouchableOpacity,
   Image,
   ActivityIndicator,
   Alert,
   ScrollView,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -15,13 +17,10 @@ import * as Sharing from 'expo-sharing';
 import {
   ArrowLeft,
   Package,
-  Store,
   CheckCircle,
-  Phone,
   RefreshCw,
   Download,
   FileSpreadsheet,
-  Check,
 } from 'lucide-react-native';
 import { useToast } from '../context/ToastContext';
 import { useApp } from '../context/AppContext';
@@ -32,6 +31,9 @@ import { ShopOrderCard } from '../components/orders/ShopOrderCard';
 import { OlderButton } from '../components/orders/OrderParts';
 import { useLiveOrders, useOrderStep } from '../hooks/useLiveOrders';
 import { isClosed } from '../services/orders';
+
+const MARGIN = '@citylinks_margin';
+const timeWords = (hours: number) => (hours < 1 ? `${Math.round(hours * 60)} min` : hours < 48 ? `${hours.toFixed(1)} h` : `${(hours / 24).toFixed(1)} days`);
 
 export default function ReceivedOrdersScreen() {
   const { showSuccess, showError } = useToast();
@@ -77,6 +79,18 @@ export default function ReceivedOrdersScreen() {
   const { orders, more, older, loading, refreshing, refresh: handleRefresh, reload } = useLiveOrders(`/orders/shop/${activeShopId || 'my-shop'}`, 15, activeTab === 'audit');
   const step = useOrderStep(reload);
 
+  // What the shop keeps of 100 rupees. Products have no purchase price, so the shop says it.
+  const [margin, setMargin] = useState(22);
+  useEffect(() => {
+    AsyncStorage.getItem(MARGIN).then((saved) => { if (saved) setMargin(Number(saved)); }).catch(() => {});
+  }, []);
+  const saveMargin = (text: string) => {
+    const value = Number(text.replace(',', '.'));
+    if (!text.trim() || !(value >= 0 && value <= 100)) return showError('The margin is between 0 and 100');
+    setMargin(value);
+    void AsyncStorage.setItem(MARGIN, String(value));
+  };
+
   // Separate Active Received Orders vs Delivered Orders
   const activeReceivedOrders = useMemo(() => {
     return orders.filter((o) => !isClosed(o));
@@ -97,7 +111,7 @@ export default function ReceivedOrdersScreen() {
     const THIRTY_DAYS_MS = 30 * ONE_DAY_MS;
     const ONE_YEAR_MS = 365 * ONE_DAY_MS;
 
-    const sold = orders.filter((order) => order.orderStatus !== 'CANCELLED'); // nobody pays for those
+    const sold = orders.filter((order) => order.orderStatus === 'DELIVERED'); // the others may still be cancelled
     let totalRevenue = 0;
     let dailySum = 0; // Today's sum
     let weeklySum = 0;
@@ -127,7 +141,7 @@ export default function ReceivedOrdersScreen() {
     sold.forEach((order) => {
       const orderDate = new Date(order.createdAt || nowMs);
       const ageMs = nowMs - orderDate.getTime();
-      const amount = Number(order.totalAmount || 0);
+      const amount = Number(order.subtotal ?? 0); // the delivery fee is not the shop's
 
       totalRevenue += amount;
 
@@ -148,7 +162,7 @@ export default function ReceivedOrdersScreen() {
         const days = diffMs / ONE_DAY_MS;
         totalTurnaroundDays += days;
         deliveredCount += 1;
-        turnaroundText = days < 0.5 ? 'Same Day' : `${days.toFixed(1)} days`;
+        turnaroundText = timeWords(days * 24);
       }
 
       // Parse items
@@ -160,7 +174,7 @@ export default function ReceivedOrdersScreen() {
       }
 
       if (itemsList.length === 0) {
-        const estProfit = Math.round(amount * 0.22); // ~22% average retail merchant margin
+        const estProfit = Math.round(amount * margin) / 100;
         ledgerItems.push({
           orderId: order.id,
           date: orderDate.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
@@ -181,7 +195,7 @@ export default function ReceivedOrdersScreen() {
           const qty = Number(it.quantity || 1);
           const pr = Number(it.price || 0);
           const tot = Number(it.itemTotal || pr * qty);
-          const estProfit = Math.round(tot * 0.22);
+          const estProfit = Math.round(tot * margin) / 100;
 
           ledgerItems.push({
             orderId: order.id,
@@ -203,7 +217,7 @@ export default function ReceivedOrdersScreen() {
     });
 
     // Avg turnaround days
-    const avgTurnaroundDays = deliveredCount > 0 ? (totalTurnaroundDays / deliveredCount).toFixed(1) : '1.0';
+    const avgTurnaroundDays = deliveredCount > 0 ? timeWords((totalTurnaroundDays / deliveredCount) * 24) : 'Not known yet';
 
     // Orders per day
     let ordersPerDay = '0.0';
@@ -214,9 +228,7 @@ export default function ReceivedOrdersScreen() {
       ordersPerDay = (sold.length / spanDays).toFixed(1);
     }
 
-    // Estimated profit (22% standard retail net gross)
-    const estimatedTotalProfit = Math.round(totalRevenue * 0.22);
-    const estimatedLoss = 0; // Standard UPI direct settlement, no bad debt
+    const estimatedTotalProfit = Math.round((totalRevenue * margin) / 100);
 
     return {
       totalRevenue,
@@ -227,10 +239,9 @@ export default function ReceivedOrdersScreen() {
       avgTurnaroundDays,
       ordersPerDay,
       estimatedTotalProfit,
-      estimatedLoss,
       ledgerItems,
     };
-  }, [orders]);
+  }, [orders, margin]);
 
   // Export to CSV Function with Daily Sum
   const handleExportCSV = async () => {
@@ -252,7 +263,8 @@ export default function ReceivedOrdersScreen() {
       ].join(',');
 
       const rows = analytics.ledgerItems.map((item) => {
-        const clean = (val: any) => `"${String(val || '').replace(/"/g, '""')}"`;
+        // A text that starts like a formula must not run in Excel.
+        const clean = (val: any) => `"${String(val || '').replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
         return [
           clean(item.orderId),
           clean(item.date),
@@ -274,14 +286,13 @@ export default function ReceivedOrdersScreen() {
         `"Store Name",${JSON.stringify(activeShopName)}`,
         `"Catalog Items Listed",${listedProductsCount}`,
         `"Orders Per Day Rate",${analytics.ordersPerDay}`,
-        `"Avg Delivery Turnaround",${analytics.avgTurnaroundDays} days`,
+        `"Avg Delivery Turnaround",${analytics.avgTurnaroundDays}`,
         `"Daily Sum (Today) (INR)",${analytics.dailySum}`,
         `"Weekly Sum (Last 7 Days) (INR)",${analytics.weeklySum}`,
         `"Monthly Sum (Last 30 Days) (INR)",${analytics.monthlySum}`,
         `"Yearly Sum (FY To Date) (INR)",${analytics.yearlySum}`,
         `"Gross Sales Revenue (INR)",${analytics.totalRevenue}`,
-        `"Estimated Net Profit (INR)",${analytics.estimatedTotalProfit}`,
-        `"Estimated Loss / Bad Debt (INR)",0`,
+        `"Estimated Profit at ${margin}% (INR)",${analytics.estimatedTotalProfit}`,
         `"Export Generated On",${new Date().toISOString()}`,
       ];
 
@@ -351,7 +362,7 @@ export default function ReceivedOrdersScreen() {
 </head>
 <body>
   <table>
-    <tr><td colspan="11" class="title">Linkbek Merchant ITR & Sales Audit Ledger</td></tr>
+    <tr><td colspan="11" class="title">CityLinks Merchant ITR & Sales Audit Ledger</td></tr>
     <tr><td colspan="11"><b>Store:</b> ${activeShopName} | <b>Generated:</b> ${new Date().toLocaleString('en-IN')}</td></tr>
     <tr><td colspan="11"></td></tr>
     <tr class="kpi">
@@ -520,7 +531,7 @@ export default function ReceivedOrdersScreen() {
 
       {/* Main Scrollable Content */}
       <SafeAreaView edges={['bottom']} className="flex-1 bg-[#f8fafc]">
-        <RefreshableScrollView
+        <RefreshableScrollView keyboardShouldPersistTaps="handled"
           refreshing={refreshing}
           onRefresh={handleRefresh}
           contentContainerStyle={{ flexGrow: 1, paddingBottom: 50 }}
@@ -681,10 +692,10 @@ export default function ReceivedOrdersScreen() {
                     {/* Avg Fulfillment Days */}
                     <View className="flex-1 min-w-[45%] bg-slate-50 border border-slate-200/80 rounded-xl p-2.5">
                       <Text className="text-[10px] font-semibold text-slate-500 uppercase">
-                        Avg Turnaround
+                        Time to Deliver
                       </Text>
                       <Text className="text-base font-extrabold text-slate-900 mt-0.5">
-                        {analytics.avgTurnaroundDays} Days
+                        {analytics.avgTurnaroundDays}
                       </Text>
                       <Text className="text-[9px] text-slate-400 mt-0.5">Order to Delivery</Text>
                     </View>
@@ -708,7 +719,7 @@ export default function ReceivedOrdersScreen() {
                       <Text className="text-base font-black text-emerald-800 mt-0.5">
                         ₹{analytics.totalRevenue}
                       </Text>
-                      <Text className="text-[9px] text-emerald-600 mt-0.5">Without cancelled orders</Text>
+                      <Text className="text-[9px] text-emerald-600 mt-0.5">Delivered, without the fee</Text>
                     </View>
 
                     {/* DAILY SUM (NEW) */}
@@ -754,19 +765,19 @@ export default function ReceivedOrdersScreen() {
                   <View className="bg-slate-900 rounded-xl p-3 mb-3.5 flex-row items-center justify-between">
                     <View className="flex-1 mr-2">
                       <Text className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                        Taxable Net Profit (Estimated ~22%)
+                        Estimated Profit
                       </Text>
                       <Text className="text-base font-black text-emerald-400 mt-0.5">
-                        +₹{analytics.estimatedTotalProfit} Profit
+                        ₹{analytics.estimatedTotalProfit}
                       </Text>
                     </View>
                     <View className="items-end">
-                      <Text className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                        Loss / Default
-                      </Text>
-                      <Text className="text-sm font-black text-slate-300 mt-0.5">
-                        ₹{analytics.estimatedLoss} (0%)
-                      </Text>
+                      <Text className="text-[10px] font-bold text-slate-300 mb-1">Your Margin (%)</Text>
+                      <TextInput
+                        accessibilityLabel="Your margin in percent" keyboardType="decimal-pad" maxLength={4} defaultValue={String(margin)} key={margin}
+                        onEndEditing={({ nativeEvent }) => saveMargin(nativeEvent.text)}
+                        className="w-20 bg-white rounded-xl px-3 min-h-[44px] text-sm font-bold text-slate-900 text-right"
+                      />
                     </View>
                   </View>
 

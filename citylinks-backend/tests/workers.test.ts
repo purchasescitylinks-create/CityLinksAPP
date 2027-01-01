@@ -9,6 +9,7 @@ const secret = 'only-for-the-local-workers-test';
 const port = Number(process.env.TEST_PORT || 5055) + 1;
 if (!['127.0.0.1', 'localhost'].includes(new URL(process.env.DATABASE_URL || 'postgresql://none').hostname)) throw new Error('DATABASE_URL must be a local test database');
 Object.assign(process.env, {
+  FLAGSMITH_ENVIRONMENT_KEY: 'test-key', FLAGSMITH_API_URL: `http://127.0.0.1:${port + 80}/api/v1/`, MIDDLEWARE_KEY: 'only-for-the-local-test',
   JWT_SECRET: secret, IDENTITY_KEY: 'only-for-the-local-test-identity-key', PORT: String(port), WORKERS: '3', LOG_FORMAT: 'json', METRICS_PORT: String(port + 40), MY_EMAIL: '', MY_PASSWORD: '', CLOUDFLARE_ACCOUNT_ID: '', CLOUDFLARE_API_TOKEN: '', FIREBASE_SERVICE_ACCOUNT_KEY: '',
 });
 
@@ -31,10 +32,18 @@ async function until(what: string, check: () => Promise<boolean>, seconds = 5) {
   assert.fail(`Never happened: ${what}`);
 }
 
+// Stands in for Flagsmith: rides, offers and digital services are off in the phone app, the others only on the website.
+const OFF = ['transport_booking_app', 'offers_app', 'digital_services_app', 'store_orders_web', 'service_booking_web'];
+const flagsmith = http.createServer((req, res) => {
+  const known = req.url === '/api/v1/flags/' && req.headers['x-environment-key'] === 'test-key';
+  res.writeHead(known ? 200 : 404).end(JSON.stringify(['transport_booking', ...OFF].map((name) => ({ enabled: !OFF.includes(name), feature: { name } }))));
+});
+
 const run = Date.now().toString(36);
 let shopId: string, productId: string, owner: string, admin: string;
 
 before(async () => {
+  await new Promise<void>((done) => flagsmith.listen(port + 80, '127.0.0.1', done));
   const { prisma } = await import('../src/lib/prisma');
   await import('../src/server');
   await until('the server answers', async () => (await call('GET', '/health')).status === 200, 60);
@@ -56,6 +65,28 @@ test('a change clears the cached answers of every process', async () => {
     assert.equal((await call('PUT', `/shops/${shopId}/products/${productId}`, { price }, owner)).status, 200);
     await until(`all processes say ${price}`, async () => (await six(path)).every((r) => r.data[0].price === price), 1);
   }
+});
+
+test('the switches of the phone app stop only the phone app', async () => {
+  assert.deepEqual((await call('GET', '/features')).data, { store_orders: true, service_booking: true, transport_booking: false, digital_services: false, offers: false });
+  const refused = await call('POST', '/transport/book', {}, owner);
+  assert.deepEqual([refused.status, refused.data.error], [409, 'Transport bookings are paused right now. Please try again later.']);
+  for (const path of ['/orders', '/service-bookings']) assert.equal((await call('POST', path, {})).status, 401); // passed the switch, stopped at the login check
+  const website = await fetch(`http://127.0.0.1:${port}/api/transport/book`, { method: 'POST', headers: { 'x-middleware-key': 'only-for-the-local-test' } });
+  assert.equal(website.status, 401);
+  // Lists are empty in the app, also in old versions of it. The website and the dashboards still get them.
+  const { prisma } = await import('../src/lib/prisma');
+  const merchantName = `Offers ${run}`;
+  await prisma.deal.create({ data: { title: 'Half price', discount: '50%', category: 'Food', merchantName } });
+  await prisma.digitalServiceProvider.create({ data: { name: merchantName, serviceType: 'Website', priceLabel: '₹999' } });
+  for (const [list, own] of [['/deals', 'merchantName'], ['/marketplace/digital-providers', 'providerName']]) {
+    const asWebsite = await (await fetch(`http://127.0.0.1:${port}/api${list}`, { headers: { 'x-middleware-key': 'only-for-the-local-test' } })).json() as any[];
+    assert.ok(asWebsite.some((entry) => [entry.merchantName, entry.name].includes(merchantName)), list);
+    assert.deepEqual((await call('GET', list)).data, [], list);
+    assert.equal((await call('GET', `${list}?${own}=${encodeURIComponent(merchantName)}`)).data.length, 1, list);
+    assert.ok((await call('GET', `${list}?all=true`)).data.length, list);
+  }
+  assert.deepEqual((await call('GET', '/marketplace/digital-services')).data, []);
 });
 
 test('a setting changed in one process counts in all', async () => {

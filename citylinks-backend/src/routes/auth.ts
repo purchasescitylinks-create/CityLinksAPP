@@ -140,7 +140,7 @@ router.post('/register', async (req, res) => {
     const emailHtml = `
       <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #f9f9f9; border-radius: 10px; border: 1px solid #e0e0e0;">
         <div style="text-align: center; margin-bottom: 30px;">
-          <h1 style="color: #2563eb; margin: 0; font-size: 28px; font-weight: 800;">Linkbek</h1>
+          <h1 style="color: #2563eb; margin: 0; font-size: 28px; font-weight: 800;">CityLinks</h1>
           <p style="color: #64748b; font-size: 14px; margin-top: 5px;">Your digital connection to the city</p>
         </div>
         
@@ -159,16 +159,16 @@ router.post('/register', async (req, res) => {
         </div>
         
         <div style="text-align: center; margin-top: 20px; color: #94a3b8; font-size: 12px;">
-          <p>&copy; ${new Date().getFullYear()} Linkbek. All rights reserved.</p>
+          <p>&copy; ${new Date().getFullYear()} CityLinks. All rights reserved.</p>
         </div>
       </div>
     `;
 
     // Send email using real Gmail SMTP in the background
     transporter.sendMail({
-      from: `"Linkbek" <${process.env.MY_EMAIL}>`,
+      from: `"CityLinks" <${process.env.MY_EMAIL}>`,
       to: email,
-      subject: 'Your Linkbek Verification Code',
+      subject: 'Your CityLinks Verification Code',
       text: `Your verification code is: ${otp}. It will expire in 120 seconds.`,
       html: emailHtml,
     }).then(() => {
@@ -225,7 +225,7 @@ router.post('/resend-otp', async (req, res) => {
     const emailHtml = `
       <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #f9f9f9; border-radius: 10px; border: 1px solid #e0e0e0;">
         <div style="text-align: center; margin-bottom: 30px;">
-          <h1 style="color: #2563eb; margin: 0; font-size: 28px; font-weight: 800;">Linkbek</h1>
+          <h1 style="color: #2563eb; margin: 0; font-size: 28px; font-weight: 800;">CityLinks</h1>
           <p style="color: #64748b; font-size: 14px; margin-top: 5px;">Your digital connection to the city</p>
         </div>
         <div style="background-color: #ffffff; padding: 30px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.05);">
@@ -242,9 +242,9 @@ router.post('/resend-otp', async (req, res) => {
     `;
 
     transporter.sendMail({
-      from: `"Linkbek" <${process.env.MY_EMAIL}>`,
+      from: `"CityLinks" <${process.env.MY_EMAIL}>`,
       to: email,
-      subject: 'Your New Linkbek Verification Code',
+      subject: 'Your New CityLinks Verification Code',
       text: `Your new verification code is: ${otp}. It will expire in 120 seconds.`,
       html: emailHtml,
     }).then(() => {
@@ -471,13 +471,13 @@ router.get('/google/callback', async (req, res) => {
 
     const redirectUrl = `${clientRedirectUri}?token=${encodeURIComponent(token)}&user=${encodeURIComponent(JSON.stringify(publicUser(user)))}&isProfileComplete=${isProfileComplete}`;
 
-    // Return HTML bridge to automatically switch from in-app browser back to Linkbek mobile app
+    // Return HTML bridge to automatically switch from in-app browser back to CityLinks mobile app
     return res.send(`<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-  <title>Signed In - Returning to Linkbek</title>
+  <title>Signed In - Returning to CityLinks</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -533,8 +533,8 @@ router.get('/google/callback', async (req, res) => {
   <div class="card">
     <div class="icon">✓</div>
     <h2>Authentication Verified!</h2>
-    <p>Returning to your Linkbek app automatically...</p>
-    <a id="openAppBtn" href="${redirectUrl}" class="btn">Tap to Open Linkbek App</a>
+    <p>Returning to your CityLinks app automatically...</p>
+    <a id="openAppBtn" href="${redirectUrl}" class="btn">Tap to Open CityLinks App</a>
   </div>
   <script>
     var target = ${JSON.stringify(redirectUrl)};
@@ -616,7 +616,7 @@ router.post('/forgot-password', async (req, res) => {
     const emailHtml = `
       <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #f9f9f9; border-radius: 10px; border: 1px solid #e0e0e0;">
         <div style="text-align: center; margin-bottom: 30px;">
-          <h1 style="color: #2563eb; margin: 0; font-size: 28px; font-weight: 800;">Linkbek</h1>
+          <h1 style="color: #2563eb; margin: 0; font-size: 28px; font-weight: 800;">CityLinks</h1>
           <p style="color: #64748b; font-size: 14px; margin-top: 5px;">Password Reset Request</p>
         </div>
         <div style="background-color: #ffffff; padding: 30px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.05);">
@@ -631,15 +631,15 @@ router.post('/forgot-password', async (req, res) => {
           <p style="color: #475569; font-size: 14px; line-height: 1.5; text-align: center;">If you didn't request a password reset, you can safely ignore this email.</p>
         </div>
         <div style="text-align: center; margin-top: 20px; color: #94a3b8; font-size: 12px;">
-          <p>&copy; ${new Date().getFullYear()} Linkbek. All rights reserved.</p>
+          <p>&copy; ${new Date().getFullYear()} CityLinks. All rights reserved.</p>
         </div>
       </div>
     `;
 
     transporter.sendMail({
-      from: `"Linkbek" <${process.env.MY_EMAIL}>`,
+      from: `"CityLinks" <${process.env.MY_EMAIL}>`,
       to: email,
-      subject: 'Your Linkbek Password Reset Code',
+      subject: 'Your CityLinks Password Reset Code',
       text: `Your password reset code is: ${otp}. It will expire in 120 seconds.`,
       html: emailHtml,
     }).then(() => {

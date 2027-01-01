@@ -70,7 +70,7 @@ function RootContent() {
         <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
         <Stack.Screen name="cart" options={{ title: 'My Cart' }} />
         <Stack.Screen name="dashboard" options={{ title: 'Partner Dashboard' }} />
-        <Stack.Screen name="join-us" options={{ title: 'Join Linkbek' }} />
+        <Stack.Screen name="join-us" options={{ title: 'Join CityLinks' }} />
         <Stack.Screen name="admin-approvals" options={{ title: 'Approve Joiners' }} />
         <Stack.Screen name="admin-analytics" options={{ title: 'GUI Analyser' }} />
         <Stack.Screen name="admin-notification" options={{ title: 'Broadcast Notification' }} />
@@ -82,6 +82,11 @@ function RootContent() {
         <Stack.Screen name="transport-dashboard" options={{ title: 'Transport Fleet Console' }} />
         <Stack.Screen name="received-orders" options={{ title: 'Received Orders' }} />
         <Stack.Screen name="deliveries" options={{ title: 'Deliveries' }} />
+        <Stack.Screen name="book-service" options={{ title: 'Book a Home Service' }} />
+        <Stack.Screen name="service-bookings" options={{ title: 'Bookings' }} />
+        <Stack.Screen name="working-hours" options={{ title: 'Working Hours' }} />
+        <Stack.Screen name="earnings" options={{ title: 'Earnings' }} />
+        <Stack.Screen name="shop-review" options={{ title: 'Shops to Check' }} />
         <Stack.Screen name="oauthredirect" options={{ headerShown: false }} />
         <Stack.Screen name="+not-found" options={{ headerShown: false }} />
       </Stack>

@@ -74,6 +74,7 @@ import { AppRefreshControl } from '../components/ui/RefreshableScrollView';
 import { getManualServiceCoverImage, getDigitalServiceCoverImage } from '../utils/serviceImages';
 import { compressBanner } from '../utils/imageCompressor';
 import { uploadImageToCloudflare } from '../services/imageUpload';
+import { BOTTOM } from '../utils/insets';
 
 export default function DashboardScreen() {
   const { userData, refreshAuth, isShopPhoneEnabled, refreshPhoneSetting, setUserData, setUserToken } = useApp();
@@ -852,7 +853,7 @@ export default function DashboardScreen() {
               {isSuperAdmin ? 'Super Admin Hub' : 'Partner Dashboard'}
             </Text>
             <Text className="text-xs text-slate-400">
-              {isSuperAdmin ? 'Governance & Approvals' : 'Linkbek Business Hub'}
+              {isSuperAdmin ? 'Governance & Approvals' : 'CityLinks Business Hub'}
             </Text>
           </View>
 
@@ -880,7 +881,7 @@ export default function DashboardScreen() {
         </View>
       </SafeAreaView>
 
-      <ScrollView
+      <ScrollView keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ padding: 16, paddingBottom: 60 }}
         showsVerticalScrollIndicator={false}
         refreshControl={
@@ -1291,7 +1292,7 @@ export default function DashboardScreen() {
                 style={{ flex: 1, flexShrink: 1, marginLeft: 10 }}
                 numberOfLines={1}
               >
-                {activeUser?.fullName || activeUser?.firstName || 'Linkbek Partner'}
+                {activeUser?.fullName || activeUser?.firstName || 'CityLinks Partner'}
               </Text>
             </View>
 
@@ -2079,7 +2080,7 @@ export default function DashboardScreen() {
                   Verified Pro
                 </Text>
                 <Text className="text-[11px] font-bold text-slate-400 mt-0.5">
-                  Linkbek Certified
+                  CityLinks Certified
                 </Text>
               </View>
 
@@ -2348,7 +2349,7 @@ export default function DashboardScreen() {
                   Verified Pro
                 </Text>
                 <Text className="text-[11px] font-bold text-slate-400 mt-0.5">
-                  Linkbek Certified
+                  CityLinks Certified
                 </Text>
               </View>
 
@@ -2701,7 +2702,7 @@ export default function DashboardScreen() {
             </View>
 
             {/* Menu Action Items */}
-            <ScrollView
+            <ScrollView keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
               style={{ flexGrow: 0 }}
               contentContainerStyle={{ gap: 12, paddingBottom: 12 }}
@@ -3312,7 +3313,7 @@ export default function DashboardScreen() {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
           <View style={{ flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.65)', justifyContent: 'flex-end' }}>
-            <View style={{ backgroundColor: '#ffffff', borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 20, maxHeight: '90%' }}>
+            <View style={{ backgroundColor: '#ffffff', borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 20, paddingBottom: 20 + BOTTOM, maxHeight: '90%' }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
                 <View>
                   <Text style={{ fontSize: 18, fontWeight: '900', color: '#0f172a' }}>
@@ -3330,7 +3331,7 @@ export default function DashboardScreen() {
                 </TouchableOpacity>
               </View>
 
-              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
+              <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
                 {/* 1. Service Title */}
                 <View style={{ marginBottom: 12 }}>
                   <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
@@ -3559,7 +3560,7 @@ export default function DashboardScreen() {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
           <View style={{ flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.65)', justifyContent: 'flex-end' }}>
-            <View style={{ backgroundColor: '#ffffff', borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 20, maxHeight: '90%' }}>
+            <View style={{ backgroundColor: '#ffffff', borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 20, paddingBottom: 20 + BOTTOM, maxHeight: '90%' }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
                 <View>
                   <Text style={{ fontSize: 18, fontWeight: '900', color: '#0f172a' }}>
@@ -3577,7 +3578,7 @@ export default function DashboardScreen() {
                 </TouchableOpacity>
               </View>
 
-              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
+              <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
                 {/* 1. Specialist / Provider Name */}
                 <View style={{ marginBottom: 12 }}>
                   <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
@@ -3811,7 +3812,7 @@ export default function DashboardScreen() {
               maxHeight: '90%',
               paddingHorizontal: 20,
               paddingTop: 16,
-              paddingBottom: 28,
+              paddingBottom: 28 + BOTTOM,
             }}
           >
             {/* Modal Header */}
@@ -3833,7 +3834,7 @@ export default function DashboardScreen() {
               </TouchableOpacity>
             </View>
 
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: 16, paddingBottom: 20 }}>
+            <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: 16, paddingBottom: 20 }}>
               {/* Active Release Status Callout if one exists */}
               {currentActiveRelease && (
                 <View style={{ backgroundColor: '#f0fdf4', borderColor: '#bbf7d0', borderWidth: 1, borderRadius: 14, padding: 12, marginBottom: 16 }}>
@@ -3991,7 +3992,7 @@ export default function DashboardScreen() {
               maxHeight: '90%',
               paddingHorizontal: 20,
               paddingTop: 16,
-              paddingBottom: 28,
+              paddingBottom: 28 + BOTTOM,
             }}
           >
             {/* Modal Header */}
@@ -4013,7 +4014,7 @@ export default function DashboardScreen() {
               </TouchableOpacity>
             </View>
 
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: 16, paddingBottom: 20 }}>
+            <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: 16, paddingBottom: 20 }}>
               {loadingGatewayConfig ? (
                 <View style={{ padding: 40, alignItems: 'center' }}>
                   <ActivityIndicator size="large" color="#059669" />

@@ -64,6 +64,8 @@ export function useProfile(enabled: boolean = true) {
 
 // ----------------- Shops Hook -----------------
 export interface ProductItem {
+  /** A doubtful word: staff looks at the product before customers see it. Only for the owner and staff. */
+  reviewReason?: string | null;
   id: string;
   shopId: string;
   name: string;
@@ -73,6 +75,16 @@ export interface ProductItem {
   stock: number;
   imageUrl?: string | null;
   isActive?: boolean;
+}
+
+/** What an approved shop wants to change. It waits for staff. */
+export interface ShopChange {
+  name?: string;
+  category?: string;
+  foodLicence?: string;
+  foodLicenceExpiry?: string;
+  foodLicencePhoto?: string;
+  sentAt: string;
 }
 
 export interface ShopItem {
@@ -98,6 +110,13 @@ export interface ShopItem {
   /** Only for the owner */
   isPaused?: boolean;
   openingHours?: ({ open: string; close: string } | null)[] | null;
+  /** The FSSAI licence of a shop that sells food */
+  foodLicence?: string | null;
+  foodLicenceExpiry?: string | null;
+  /** Only for the owner and staff */
+  needsFoodLicence?: boolean;
+  suspendReason?: string | null;
+  pendingChange?: ShopChange | null;
   products?: ProductItem[];
 }
 
@@ -181,6 +200,9 @@ export interface ServiceItem {
   description: string | null;
   imageUrl?: string | null;
   isAvailable: boolean;
+  /** Customers can book it: its worker has set working hours. */
+  takesBookings?: boolean;
+  reviewCount?: number | null;
 }
 
 export function useServices(category: string = 'All', rawQuery: string = '') {
@@ -646,6 +668,12 @@ export interface JoinRequestItem {
   ratePerKm?: number | null;
   baseFare?: number | null;
   vehiclesJson?: string | null;
+  foodLicence?: string | null;
+  foodLicenceExpiry?: string | null;
+  foodLicencePhoto?: string | null;
+  rejectionReason?: string | null;
+  /** What staff should look at before they approve */
+  warnings?: string[];
   status: 'PENDING' | 'APPROVED' | 'REJECTED';
   approvedAt?: string | null;
   createdAt: string;
@@ -679,11 +707,14 @@ export function useJoinRequests(status?: string) {
 }
 // ----------------- Notifications Hook -----------------
 export interface NotificationItem {
+  /** The page it belongs to */
+  target?: string | null;
   id: string;
   title: string;
   message: string;
   type: string;
   route?: string;
+  userId?: string | null;
   isRead: boolean;
   createdAt: string;
   updatedAt?: string;

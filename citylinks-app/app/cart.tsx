@@ -5,12 +5,11 @@ import {
   ScrollView,
   TouchableOpacity,
   ActivityIndicator,
-  Alert,
   Modal,
   TextInput,
 } from 'react-native';
 import { LazyImage as Image } from '../components/ui/LazyImage';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
@@ -26,20 +25,13 @@ import {
   CheckCircle2,
   CheckSquare,
   Square,
-  CreditCard,
   CheckCircle,
   X,
   MapPin,
-  ExternalLink,
-  Clock,
   Navigation,
   Edit3,
   History,
-  AlertTriangle,
-  RotateCcw,
   Check,
-  HelpCircle,
-  XCircle,
 } from 'lucide-react-native';
 import { apiClient } from '../api/apiClient';
 import { useApp } from '../context/AppContext';
@@ -47,45 +39,34 @@ import { useToast } from '../context/ToastContext';
 import { useUserLocation } from '../hooks/useUserLocation';
 import { AppRefreshControl } from '../components/ui/RefreshableScrollView';
 import { ImageEnlargerModal } from '../components/ImageEnlargerModal';
+import { CartItem, clearCart, loadCart, setInCart } from '../services/cart';
+import { useFeature } from '../services/features';
 import { errorOf } from '../services/orders';
+import { AskSheet } from '../components/orders/OrderParts';
+import { PausedNotice } from '../components/PausedNotice';
+import { ListSkeleton } from '../components/ui/Skeleton';
+import { BOTTOM } from '../utils/insets';
 
 /** What useUserLocation says while it does not know the name of the place. No driver finds these. */
 const PLACEHOLDERS = ['Detecting location...', 'GPS Disabled', 'Your Location', 'Nearby'];
 const ADDRESS_HISTORY_KEY = '@citylinks_saved_delivery_addresses';
 
-export interface CartItemProduct {
-  id: string;
-  name: string;
-  description?: string | null;
-  price: number;
-  unit: string;
-  stock: number;
-  imageUrl?: string | null;
-  shop?: {
-    id: string;
-    name: string;
-    location: string;
-    category: string;
-    phone?: string | null;
-  };
-}
+/** What the cart holds of one shop. Each shop gets its own order. */
+interface Parcel { shopId: string; shopName: string; items: CartItem[]; subtotal: number }
+interface Quote { fee: number | null; distanceKm: number | null; rule: string; problem: string }
+interface PlacedOrder { id: string; shopName: string; otp?: string; totalAmount: number }
 
-export interface CartItemRecord {
-  id: string;
-  productId: string;
-  quantity: number;
-  product: CartItemProduct;
-  itemTotal: number;
-}
+const rupees = (amount: number) => Math.round(amount * 100) / 100;
 
 export default function CartScreen() {
+  const { bottom } = useSafeAreaInsets(); // the buttons of Android lie over the app
   const { userToken, isAppReady, userData, refreshCartCount } = useApp();
   const { showSuccess, showError } = useToast();
   const { coords: mobileCoords, isLiveGPS, locality, refreshLocation } = useUserLocation();
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [items, setItems] = useState<CartItemRecord[]>([]);
+  const [items, setItems] = useState<CartItem[]>([]);
   const [selectedItemIds, setSelectedItemIds] = useState<{ [id: string]: boolean }>({});
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
   const [enlargedImage, setEnlargedImage] = useState<{ url: string; title: string } | null>(null);
@@ -104,34 +85,24 @@ export default function CartScreen() {
   // How the customer gets the order, and whether the phone is at the delivery address right now
   const [pickup, setPickup] = useState(false);
   const [atAddress, setAtAddress] = useState(true);
-  const [quote, setQuote] = useState<{ key: string; fee: number | null; distanceKm: number | null; rule: string; problem: string } | null>(null);
+  const [quotes, setQuotes] = useState<{ key: string; of: Record<string, Quote> } | null>(null);
+  const [clearing, setClearing] = useState(false);
+  const ordersOn = useFeature('store_orders');
   const [quoteRound, setQuoteRound] = useState(0);
 
   // Order Success Modal State
   const [successModalVisible, setSuccessModalVisible] = useState(false);
-  const [placedOrderDetails, setPlacedOrderDetails] = useState<any>(null);
+  const [placedOrders, setPlacedOrders] = useState<PlacedOrder[]>([]);
 
   const fetchCart = async (isRefresh = false) => {
     try {
       if (!isRefresh) setLoading(true);
-      const res = await apiClient.get('/cart');
-      if (res.data) {
-        const fetchedItems: CartItemRecord[] = res.data.items || [];
-        setItems(fetchedItems);
-
-        // By default, select all items in cart if not already set
-        setSelectedItemIds((prev) => {
-          const next = { ...prev };
-          fetchedItems.forEach((i) => {
-            if (next[i.id] === undefined) {
-              next[i.id] = true;
-            }
-          });
-          return next;
-        });
-      }
+      const fetchedItems = await loadCart();
+      setItems(fetchedItems);
+      // Everything is chosen, until it is taken out
+      setSelectedItemIds((prev) => Object.fromEntries(fetchedItems.map((i) => [i.id, prev[i.id] ?? true])));
     } catch (err) {
-      console.error('Error fetching cart:', err);
+      showError(errorOf(err, 'Could not load your cart. Pull down to try again.'));
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -141,11 +112,6 @@ export default function CartScreen() {
   useEffect(() => {
     // The saved login is read a moment after a cold start.
     if (!isAppReady) return;
-    if (!userToken) {
-      showError('Please sign in to view your cart', 'Sign In Required');
-      router.replace('/auth' as any);
-      return;
-    }
     fetchCart();
   }, [isAppReady, userToken]);
 
@@ -197,96 +163,76 @@ export default function CartScreen() {
     );
   }, [selectedItems]);
 
+  const parcels = useMemo<Parcel[]>(() => {
+    const byShop = new Map<string, Parcel>();
+    for (const item of selectedItems) {
+      const { id = '', name = 'Shop' } = item.product.shop ?? {};
+      if (!byShop.has(id)) byShop.set(id, { shopId: id, shopName: name, items: [], subtotal: 0 });
+      const parcel = byShop.get(id)!;
+      parcel.items.push(item);
+      parcel.subtotal = rupees(parcel.subtotal + item.product.price * item.quantity);
+    }
+    return [...byShop.values()];
+  }, [selectedItems]);
+
   // About 100 m, so that a phone that moves a little does not ask for the fee again and again.
   const near = (degrees: number) => Math.round(degrees * 1000) / 1000;
   const place = atAddress && isLiveGPS && !pickup ? { latitude: near(mobileCoords.latitude), longitude: near(mobileCoords.longitude) } : null;
   const [latitude, longitude] = [place?.latitude ?? null, place?.longitude ?? null];
-  const quoteShopId = selectedItems[0]?.product.shop?.id;
-  const quoteKey = [quoteShopId, selectedSubtotal, latitude, longitude, quoteRound].join('|');
+  const quoteKey = [...parcels.map(({ shopId, subtotal }) => `${shopId}:${subtotal}`), latitude, longitude, quoteRound].join('|');
 
   useEffect(() => {
-    if (!quoteShopId) return;
+    if (!parcels.length) return;
     let current = true;
-    apiClient.post('/orders/quote', { shopId: quoteShopId, subtotal: selectedSubtotal, latitude, longitude }).then(
-      ({ data }) => {
-        if (current) setQuote({ key: quoteKey, fee: data.error ? null : data.deliveryFee, distanceKm: data.distanceKm, rule: data.rule, problem: data.closedNote || data.error || '' });
-      },
-      (err) => {
-        if (current) setQuote({ key: quoteKey, fee: null, distanceKm: null, rule: '', problem: errorOf(err, 'Could not work out the delivery fee') });
+    const ask = async ({ shopId, subtotal }: Parcel): Promise<[string, Quote]> => {
+      try {
+        const { data } = await apiClient.post('/orders/quote', { shopId, subtotal, latitude, longitude });
+        return [shopId, { fee: data.error ? null : data.deliveryFee, distanceKm: data.distanceKm, rule: data.rule, problem: data.closedNote || data.error || '' }];
+      } catch (err) {
+        return [shopId, { fee: null, distanceKm: null, rule: '', problem: errorOf(err, 'Could not work out the delivery fee') }];
       }
-    );
+    };
+    void Promise.all(parcels.map(ask)).then((all) => { if (current) setQuotes({ key: quoteKey, of: Object.fromEntries(all) }); });
     return () => { current = false; };
-  }, [quoteKey, quoteShopId, selectedSubtotal, latitude, longitude]);
+  }, [quoteKey]); // eslint-disable-line react-hooks/exhaustive-deps -- the key holds everything the fee depends on
 
-  // Null until the fee for exactly this cart and place has arrived
-  const fee = quote?.key === quoteKey ? quote : null;
-  const deliveryFee = pickup || !selectedItems.length ? 0 : fee?.fee ?? null;
-  const grandTotal = Math.round((selectedSubtotal + (deliveryFee ?? 0)) * 100) / 100;
-  const canOrder = selectedItems.length > 0 && deliveryFee !== null && !(fee?.fee != null && fee.problem);
-  const feeText = deliveryFee === null ? (fee ? 'Not known' : '…') : deliveryFee === 0 ? 'FREE' : `₹${deliveryFee}`;
-
-  const handleUpdateQuantity = async (itemId: string, newQty: number) => {
-    try {
-      setActionLoadingId(itemId);
-      const res = await apiClient.patch(`/cart/items/${itemId}`, { quantity: newQty });
-      if (res.data?.removed) {
-        setItems((prev) => prev.filter((i) => i.id !== itemId));
-        showSuccess('Item removed from cart', 'Cart Updated');
-      } else {
-        setItems((prev) =>
-          prev.map((i) =>
-            i.id === itemId
-              ? {
-                  ...i,
-                  quantity: newQty,
-                  itemTotal: (i.product.price || 0) * newQty,
-                }
-              : i
-          )
-        );
-      }
-      await refreshCartCount();
-      await fetchCart(true);
-    } catch (err: any) {
-      showError(err.response?.data?.error || 'Failed to update quantity', 'Error');
-    } finally {
-      setActionLoadingId(null);
-    }
+  // Empty until the fees for exactly this cart and place have arrived
+  const quoteOf = (shopId: string) => (quotes?.key === quoteKey ? quotes.of[shopId] : undefined);
+  const feeOf = (shopId: string) => (pickup ? 0 : quoteOf(shopId)?.fee ?? null);
+  /** Closed, too far away or not known. For a pickup the distance does not matter. */
+  const problemOf = (shopId: string) => {
+    const quote = quoteOf(shopId);
+    return quote?.problem && (!pickup || quote.fee !== null) ? quote.problem : '';
   };
+  const deliveryFee = parcels.some(({ shopId }) => feeOf(shopId) === null) ? null : parcels.reduce((sum, { shopId }) => sum + feeOf(shopId)!, 0);
+  const grandTotal = rupees(selectedSubtotal + (deliveryFee ?? 0));
+  const canOrder = parcels.length > 0 && deliveryFee !== null && ordersOn && !parcels.some(({ shopId }) => problemOf(shopId));
+  const feeText = (fee: number | null, known: boolean) => (fee === null ? (known ? 'Not known' : '…') : fee === 0 ? 'FREE' : `₹${fee}`);
+  const shopNames = parcels.map(({ shopName }) => shopName).join(', ');
 
-  const handleRemoveItem = async (itemId: string, productName: string) => {
+  const setQuantity = async (item: CartItem, quantity: number) => {
+    if (quantity > item.quantity && quantity > item.product.stock) return showError(`Only ${item.product.stock} of "${item.product.name}" left`);
     try {
-      setActionLoadingId(itemId);
-      await apiClient.delete(`/cart/items/${itemId}`);
-      setItems((prev) => prev.filter((i) => i.id !== itemId));
-      showSuccess(`Removed ${productName} from cart`, 'Item Removed');
-      await refreshCartCount();
-      await fetchCart(true);
+      setActionLoadingId(item.id);
+      await setInCart(item.product, quantity);
+      if (quantity <= 0) showSuccess(`Removed ${item.product.name} from cart`, 'Item Removed');
+      await Promise.all([refreshCartCount(), fetchCart(true)]);
     } catch (err: any) {
-      showError(err.response?.data?.error || 'Failed to remove item', 'Error');
+      showError(errorOf(err, 'Failed to update the cart'), 'Error');
     } finally {
       setActionLoadingId(null);
     }
   };
 
   const handleClearCart = async () => {
-    Alert.alert('Clear Cart', 'Are you sure you want to remove all items from your cart?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Clear All',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await apiClient.delete('/cart/clear');
-            setItems([]);
-            showSuccess('Cart cleared', 'Empty Cart');
-            await refreshCartCount();
-          } catch (err: any) {
-            showError('Failed to clear cart', 'Error');
-          }
-        },
-      },
-    ]);
+    try {
+      await clearCart();
+      setItems([]);
+      showSuccess('Your cart is empty now');
+      await refreshCartCount();
+    } catch (err: any) {
+      showError(errorOf(err, 'Failed to clear cart'), 'Error');
+    }
   };
 
   // Load saved delivery addresses from persistent history
@@ -360,7 +306,7 @@ export default function CartScreen() {
   // Open Checkout Address & Review Sheet
   const handleProceedToCheckout = () => {
     if (!userToken) {
-      showError('Please sign in to proceed with checkout', 'Sign In Required');
+      showError('Sign in to order. Your cart is kept.', 'Sign In Required');
       router.push('/auth');
       return;
     }
@@ -376,69 +322,57 @@ export default function CartScreen() {
     setCheckoutModalVisible(true);
   };
 
-  // Place Order directly with 4-digit Delivery OTP (no payment gateway)
+  // The same order keeps its reference until it has worked: sent again after a lost answer, the server makes no second one.
+  const references = useRef<Record<string, string>>({});
+
+  /** One order per shop. What worked leaves the cart; the rest stays in it and can be sent again. */
   const handleConfirmOrderBooking = async () => {
-    if (deliveryFee === null || isProcessingOrder) return;
-    try {
-      setIsProcessingOrder(true);
-      const primaryShop = selectedItems[0]?.product.shop;
-      const shopId = primaryShop?.id || 'shop-general';
-      const shopName = primaryShop?.name || 'Local Store';
-
-      const finalAddress = selectedAddress;
-
-      const userLoc = {
-        address: finalAddress,
-        latitude,
-        longitude,
-      };
-
-      const payload = {
-        shopId,
-        shopName,
-        items: selectedItems.map((i) => ({
-          productId: i.productId,
-          productName: i.product.name,
-          quantity: i.quantity,
-          price: i.product.price,
-          unit: i.product.unit,
-          imageUrl: i.product.imageUrl || null,
-          itemTotal: (i.product.price || 0) * i.quantity,
-        })),
-        subtotal: selectedSubtotal,
-        deliveryMode: pickup ? 'PICKUP' : 'DELIVERY',
-        deliveryFee,
-        feeByDistance: true,
-        totalAmount: grandTotal,
-        paymentMethod: 'PAY_ON_DELIVERY',
-        paymentStatus: 'PENDING',
-        userLocation: userLoc,
-      };
-
-      const res = await apiClient.post('/orders', payload);
-
-      if (res.data?.success && res.data?.order) {
-        setCheckoutModalVisible(false);
-        setPlacedOrderDetails({
-          ...res.data.order,
+    if (!canOrder || isProcessingOrder) return;
+    setIsProcessingOrder(true);
+    const placed: PlacedOrder[] = [];
+    for (const { shopId, shopName, items: lines, subtotal } of parcels) {
+      const fee = feeOf(shopId) ?? 0;
+      const sent = JSON.stringify([shopId, pickup, pickup ? '' : selectedAddress, lines.map((line) => [line.productId, line.quantity])]);
+      const transactionRef = (references.current[sent] ??= `app-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`);
+      try {
+        const { data } = await apiClient.post('/orders', {
+          shopId,
           shopName,
-          itemsCount: selectedCount,
-          deliveryAddress: pickup ? `Pickup at ${shopName}` : finalAddress,
-          paymentMethod: pickup ? 'Cash at the shop' : 'Cash on delivery',
+          items: lines.map((i) => ({
+            productId: i.productId,
+            productName: i.product.name,
+            quantity: i.quantity,
+            price: i.product.price,
+            unit: i.product.unit,
+            imageUrl: i.product.imageUrl || null,
+            itemTotal: rupees(i.product.price * i.quantity),
+          })),
+          subtotal,
+          deliveryMode: pickup ? 'PICKUP' : 'DELIVERY',
+          deliveryFee: fee,
+          feeByDistance: true,
+          totalAmount: rupees(subtotal + fee),
+          paymentMethod: 'PAY_ON_DELIVERY',
+          paymentStatus: 'PENDING',
+          transactionRef,
+          userLocation: { address: selectedAddress, latitude, longitude },
         });
-        setSuccessModalVisible(true);
-        await refreshCartCount();
-        await fetchCart(true);
-      } else {
-        showError(res.data?.error || 'Failed to place order', 'Order Error');
+        placed.push({ ...data.order, shopName });
+        delete references.current[sent];
+      } catch (err: any) {
+        const reason = errorOf(err, 'Could not place the order. Please try again.');
+        showError(parcels.length > 1 ? `${shopName}: ${reason}${placed.length ? ' Your other order was placed.' : ''}` : reason, 'Order Error');
+        setQuoteRound((round) => round + 1); // the fee or the opening hours may have changed
+        break;
       }
-    } catch (err: any) {
-      console.error('Order booking error:', err);
-      showError(errorOf(err, 'Could not place order. Please try again.'), 'Order Error');
-      setQuoteRound((round) => round + 1); // the fee or the opening hours may have changed
-    } finally {
-      setIsProcessingOrder(false);
     }
+    if (placed.length) {
+      setCheckoutModalVisible(false);
+      setPlacedOrders(placed);
+      setSuccessModalVisible(true);
+      await Promise.all([refreshCartCount(), fetchCart(true)]);
+    }
+    setIsProcessingOrder(false);
   };
 
   return (
@@ -467,7 +401,7 @@ export default function CartScreen() {
           {items.length > 0 ? (
             <TouchableOpacity
               activeOpacity={0.7}
-              onPress={handleClearCart}
+              onPress={() => setClearing(true)}
               className="p-1"
             >
               <Text className="text-xs font-semibold text-red-500">Clear</Text>
@@ -481,10 +415,7 @@ export default function CartScreen() {
       {/* Content */}
       <SafeAreaView edges={['bottom']} className="flex-1">
         {loading ? (
-          <View className="flex-1 items-center justify-center">
-            <ActivityIndicator size="large" color="#2563eb" />
-            <Text className="text-xs text-slate-500 mt-3 font-medium">Loading your cart...</Text>
-          </View>
+          <View className="px-4 pt-3"><ListSkeleton /></View>
         ) : items.length === 0 ? (
           <View className="flex-1 items-center justify-center px-6">
             <View className="w-20 h-20 rounded-full bg-blue-50 items-center justify-center mb-4 border border-blue-100">
@@ -506,13 +437,14 @@ export default function CartScreen() {
             </TouchableOpacity>
           </View>
         ) : (
-          <ScrollView
+          <ScrollView keyboardShouldPersistTaps="handled"
             className="flex-1 px-4 pt-3"
-            contentContainerStyle={{ paddingBottom: 120 }}
+            contentContainerStyle={{ paddingBottom: 130 }}
             refreshControl={
               <AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
             }
           >
+            <PausedNotice feature="store_orders" />
             {/* Select All Toggle Strip */}
             <View className="bg-white border border-slate-200/90 rounded-2xl p-3 mb-3 flex-row items-center justify-between shadow-2xs">
               <TouchableOpacity
@@ -542,7 +474,8 @@ export default function CartScreen() {
               <View className="flex-row items-center flex-1 mr-2">
                 <Tag size={15} color="#2563eb" />
                 <Text className="text-xs font-semibold text-blue-800 ml-2">
-                  {pickup ? 'You pick the order up, so there is no delivery fee.' : fee?.rule || 'The delivery fee depends on the distance.'}
+                  {pickup ? 'You pick the order up, so there is no delivery fee.' : quoteOf(parcels[0]?.shopId)?.rule || 'The delivery fee depends on the distance.'}
+                  {parcels.length > 1 ? ` Your cart holds ${parcels.length} shops, so it becomes ${parcels.length} orders.` : ''}
                 </Text>
               </View>
               <CheckCircle2 size={16} color="#2563eb" />
@@ -626,9 +559,10 @@ export default function CartScreen() {
                       {/* Remove Button */}
                       <TouchableOpacity
                         activeOpacity={0.7}
-                        onPress={() => handleRemoveItem(item.id, item.product.name)}
+                        accessibilityLabel={`Remove ${item.product.name}`}
+                        onPress={() => setQuantity(item, 0)}
                         disabled={isItemBusy}
-                        className="p-1.5 rounded-lg bg-slate-50 border border-slate-100 self-start"
+                        className="w-11 h-11 rounded-xl bg-slate-50 border border-slate-100 items-center justify-center self-start"
                       >
                         <Trash2 size={15} color="#ef4444" />
                       </TouchableOpacity>
@@ -641,8 +575,9 @@ export default function CartScreen() {
                         <TouchableOpacity
                           activeOpacity={0.7}
                           disabled={isItemBusy}
-                          onPress={() => handleUpdateQuantity(item.id, item.quantity - 1)}
-                          className="w-6 h-6 rounded-lg items-center justify-center bg-white border border-slate-200"
+                          accessibilityLabel={`One less ${item.product.name}`}
+                          onPress={() => setQuantity(item, item.quantity - 1)}
+                          className="w-10 h-10 rounded-lg items-center justify-center bg-white border border-slate-200"
                         >
                           <Minus size={12} color="#1e293b" />
                         </TouchableOpacity>
@@ -654,8 +589,9 @@ export default function CartScreen() {
                         <TouchableOpacity
                           activeOpacity={0.7}
                           disabled={isItemBusy}
-                          onPress={() => handleUpdateQuantity(item.id, item.quantity + 1)}
-                          className="w-6 h-6 rounded-lg items-center justify-center bg-white border border-slate-200"
+                          accessibilityLabel={`One more ${item.product.name}`}
+                          onPress={() => setQuantity(item, item.quantity + 1)}
+                          className="w-10 h-10 rounded-lg items-center justify-center bg-white border border-slate-200"
                         >
                           <Plus size={12} color="#1e293b" />
                         </TouchableOpacity>
@@ -686,12 +622,12 @@ export default function CartScreen() {
               ))}
             </View>
 
-            {!!fee?.problem && (!pickup || fee.fee !== null) && (
-              <View className="bg-amber-50 border border-amber-200 rounded-2xl p-3 mb-3">
-                <Text className="text-xs text-slate-800 leading-4">{fee.problem}</Text>
+            {parcels.map(({ shopId, shopName }) => problemOf(shopId) ? (
+              <View key={shopId} className="bg-amber-50 border border-amber-200 rounded-2xl p-3 mb-3">
+                <Text className="text-xs text-slate-800 leading-4">{parcels.length > 1 ? `${shopName}: ` : ''}{problemOf(shopId)}</Text>
                 <TouchableOpacity onPress={() => setQuoteRound((round) => round + 1)} className="py-2 self-start"><Text className="text-xs font-bold text-blue-700">Check Again</Text></TouchableOpacity>
               </View>
-            )}
+            ) : null)}
 
             {/* Delivery Address & Location Selection Card */}
             {!pickup && <View className="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-2xs mb-3">
@@ -746,10 +682,20 @@ export default function CartScreen() {
                 <Text className="text-xs font-bold text-slate-800">₹{selectedSubtotal}</Text>
               </View>
 
-              <View className="flex-row justify-between items-center mb-2">
-                <Text className="text-xs text-slate-500">{pickup ? 'Pickup at the shop' : `Delivery Fee${fee?.distanceKm != null ? ` (${fee.distanceKm} km)` : ''}`}</Text>
-                <Text className={`text-xs font-bold ${deliveryFee === 0 ? 'text-emerald-600' : 'text-slate-800'}`}>{feeText}</Text>
-              </View>
+              {pickup ? (
+                <View className="flex-row justify-between items-center mb-2">
+                  <Text className="text-xs text-slate-600">Pickup at the shop</Text>
+                  <Text className="text-xs font-bold text-emerald-700">FREE</Text>
+                </View>
+              ) : parcels.map(({ shopId, shopName }) => {
+                const quote = quoteOf(shopId);
+                return (
+                  <View key={shopId} className="flex-row justify-between items-center mb-2">
+                    <Text className="flex-1 mr-3 text-xs text-slate-600">Delivery{parcels.length > 1 ? ` from ${shopName}` : ''}{quote?.distanceKm != null ? ` (${quote.distanceKm} km)` : ''}</Text>
+                    <Text className={`text-xs font-bold ${quote?.fee === 0 ? 'text-emerald-700' : 'text-slate-800'}`}>{feeText(feeOf(shopId), !!quote)}</Text>
+                  </View>
+                );
+              })}
 
               <View className="flex-row justify-between items-center mb-2.5">
                 <Text className="text-xs text-slate-500">Platform Handling</Text>
@@ -777,7 +723,7 @@ export default function CartScreen() {
 
       {/* Floating Bottom Checkout Bar */}
       {items.length > 0 && (
-        <View className="absolute bottom-0 left-0 right-0 bg-white border-t border-slate-200 px-4 py-3 flex-row items-center justify-between shadow-lg">
+        <View style={{ paddingBottom: bottom + 12 }} className="absolute bottom-0 left-0 right-0 bg-white border-t border-slate-200 px-4 py-3 flex-row items-center justify-between shadow-lg">
           <View>
             <Text className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
               Total to Pay
@@ -812,7 +758,7 @@ export default function CartScreen() {
         onRequestClose={() => setAddressModalVisible(false)}
       >
         <View style={{ flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.65)', justifyContent: 'flex-end' }}>
-          <View className="bg-white rounded-t-3xl p-5 shadow-2xl max-h-[85%]">
+          <View style={{ paddingBottom: 20 + BOTTOM }} className="bg-white rounded-t-3xl p-5 shadow-2xl max-h-[85%]">
             {/* Header */}
             <View className="flex-row items-center justify-between pb-3 border-b border-slate-100">
               <View className="flex-row items-center">
@@ -826,7 +772,7 @@ export default function CartScreen() {
               </TouchableOpacity>
             </View>
 
-            <ScrollView showsVerticalScrollIndicator={false} className="mt-3">
+            <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} className="mt-3">
               {/* Option 1: Live GPS Auto Fetch Button */}
               <TouchableOpacity
                 activeOpacity={0.8}
@@ -947,7 +893,7 @@ export default function CartScreen() {
         onRequestClose={() => setCheckoutModalVisible(false)}
       >
         <View style={{ flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.65)', justifyContent: 'flex-end' }}>
-          <View className="bg-white rounded-t-3xl p-5 shadow-2xl">
+          <View style={{ paddingBottom: 20 + BOTTOM }} className="bg-white rounded-t-3xl p-5 shadow-2xl">
             {/* Header */}
             <View className="flex-row items-center justify-between pb-3 border-b border-slate-100">
               <View className="flex-row items-center">
@@ -964,10 +910,8 @@ export default function CartScreen() {
             {/* Bill Summary in Sheet */}
             <View className="bg-slate-50 border border-slate-200/90 rounded-2xl p-3.5 my-3">
               <View className="flex-row items-center justify-between mb-1.5">
-                <Text className="text-xs text-slate-600 font-medium">Shop:</Text>
-                <Text className="text-xs font-bold text-slate-900">
-                  {selectedItems[0]?.product.shop?.name || 'Local Storefront'}
-                </Text>
+                <Text className="text-xs text-slate-600 font-medium">{parcels.length > 1 ? `${parcels.length} shops, one order each:` : 'Shop:'}</Text>
+                <Text className="flex-1 ml-3 text-right text-xs font-bold text-slate-900">{shopNames}</Text>
               </View>
 
               <View className="flex-row items-center justify-between mb-1.5">
@@ -998,7 +942,7 @@ export default function CartScreen() {
                 <View className="ml-2 flex-1">
                   <Text className="text-[10px] font-bold text-slate-500 uppercase">{pickup ? 'Pick up at:' : 'Deliver To:'}</Text>
                   <Text className="text-xs text-slate-800 font-bold" numberOfLines={1}>
-                    {pickup ? selectedItems[0]?.product.shop?.name || 'the shop' : selectedAddress}
+                    {pickup ? shopNames : selectedAddress}
                   </Text>
                 </View>
               </View>
@@ -1018,7 +962,7 @@ export default function CartScreen() {
                 <>
                   <ShieldCheck size={18} color="#ffffff" />
                   <Text className="text-white font-black text-sm ml-2">
-                    Confirm Order • ₹{grandTotal}
+                    {parcels.length > 1 ? `Confirm ${parcels.length} Orders` : 'Confirm Order'} • ₹{grandTotal}
                   </Text>
                 </>
               )}
@@ -1048,52 +992,23 @@ export default function CartScreen() {
             </View>
 
             <Text className="text-xl font-black text-slate-900 text-center mb-1">
-              Order Placed Successfully!
+              {placedOrders.length > 1 ? `${placedOrders.length} Orders Placed!` : 'Order Placed!'}
             </Text>
 
             <Text className="text-xs text-slate-500 text-center mb-4 leading-relaxed">
-              Your order went to the shop. Give this code to whoever hands you the order, after you have checked your items.
+              Give the code to whoever hands you the order, after you have checked your items.
             </Text>
 
-            {placedOrderDetails?.otp && (
-              <View className="w-full bg-blue-50 border border-blue-200 rounded-2xl p-3 mb-4 items-center">
-                <Text className="text-[10px] font-bold text-blue-600 uppercase tracking-wider mb-1">
-                  Your 4-Digit Code
-                </Text>
-                <Text className="text-3xl font-black text-blue-700 tracking-[8px]">
-                  {placedOrderDetails.otp}
-                </Text>
+            {placedOrders.map((order) => (
+              <View key={order.id} className="w-full bg-blue-50 border border-blue-200 rounded-2xl p-3 mb-3 flex-row items-center justify-between">
+                <View className="flex-1 mr-3">
+                  <Text className="text-xs font-extrabold text-slate-900">{order.shopName}</Text>
+                  <Text className="text-[11px] text-slate-600 mt-0.5">#{order.id}</Text>
+                  <Text className="text-[11px] text-slate-600">₹{order.totalAmount}, {pickup ? 'cash at the shop' : 'cash on delivery'}</Text>
+                </View>
+                {!!order.otp && <Text className="text-2xl font-black text-blue-800 tracking-widest">{order.otp}</Text>}
               </View>
-            )}
-
-            {placedOrderDetails && (
-              <View className="w-full bg-slate-50 border border-slate-200/90 rounded-2xl p-3.5 mb-4">
-                <View className="flex-row justify-between items-center mb-1.5">
-                  <Text className="text-[11px] text-slate-500">Order ID:</Text>
-                  <Text className="text-[11px] font-bold text-slate-800">{placedOrderDetails.id}</Text>
-                </View>
-                <View className="flex-row justify-between items-center mb-1.5">
-                  <Text className="text-[11px] text-slate-500">Store Name:</Text>
-                  <Text className="text-[11px] font-bold text-slate-800">{placedOrderDetails.shopName}</Text>
-                </View>
-                <View className="flex-row justify-between items-center mb-1.5">
-                  <Text className="text-[11px] text-slate-500">To Pay:</Text>
-                  <Text className="text-[11px] font-extrabold text-emerald-700">₹{placedOrderDetails.totalAmount}</Text>
-                </View>
-                <View className="flex-row justify-between items-center mb-1.5">
-                  <Text className="text-[11px] text-slate-500">Delivery Address:</Text>
-                  <Text className="text-[11px] font-bold text-slate-800" numberOfLines={1}>
-                    {placedOrderDetails.deliveryAddress}
-                  </Text>
-                </View>
-                <View className="flex-row justify-between items-center">
-                  <Text className="text-[11px] text-slate-500">Payment Mode:</Text>
-                  <Text className="text-[11px] font-bold text-emerald-700">
-                    {placedOrderDetails.paymentMethod}
-                  </Text>
-                </View>
-              </View>
-            )}
+            ))}
 
             <View className="w-full gap-2">
               <TouchableOpacity
@@ -1121,6 +1036,12 @@ export default function CartScreen() {
           </View>
         </View>
       </Modal>
+
+      {clearing && (
+        <AskSheet onClose={() => setClearing(false)} question={{
+          title: 'Empty your cart?', message: 'All items are taken out.', yes: 'Empty Cart', no: 'Keep Them', onYes: () => { void handleClearCart(); },
+        }} />
+      )}
 
       {/* Image Enlarger Lightbox */}
       <ImageEnlargerModal

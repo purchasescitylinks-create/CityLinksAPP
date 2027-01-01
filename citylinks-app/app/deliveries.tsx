@@ -94,7 +94,7 @@ export default function DeliveriesScreen() {
           <Text className="text-[11px] text-slate-600">Pick up at the shop, then bring the order to the customer</Text>
         </View>
       </View>
-      <RefreshableScrollView refreshing={refreshing} onRefresh={refresh} contentContainerStyle={{ flexGrow: 1, paddingBottom: 40 }} className="flex-1 bg-[#f8fafc] px-4 pt-3.5">
+      <RefreshableScrollView keyboardShouldPersistTaps="handled" refreshing={refreshing} onRefresh={refresh} contentContainerStyle={{ flexGrow: 1, paddingBottom: 40 }} className="flex-1 bg-[#f8fafc] px-4 pt-3.5">
         {loading ? <ActivityIndicator size="large" color="#2563eb" style={{ marginTop: 60 }} /> : orders.length === 0 ? (
           <View className="items-center py-16 px-6">
             <Truck size={40} color="#94a3b8" />

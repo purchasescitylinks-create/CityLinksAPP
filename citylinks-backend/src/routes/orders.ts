@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import { Order, Prisma } from '@prisma/client';
 import { authenticateToken, AuthenticatedRequest } from '../middleware/auth';
 import { allowAttempt, clearAttempts, limitTo, TOO_MANY } from '../middleware/limit';
+import { requireFeature } from '../services/features';
 import { refreshDriverRating, refreshShopRating, reviewOf } from '../services/ratings';
 import { mayChange, myShop } from '../services/ownership';
 import { FEE_RULE, flatFee, quote } from '../services/fees';
@@ -82,7 +83,7 @@ router.post('/quote', async (req, res) => {
  * With feeByDistance the caller also sends the deliveryFee it showed, and is refused when that is not the fee any more.
  */
 // Every order rings a shop's phone.
-router.post('/', authenticateToken, limitTo('order-new', 30, 60), async (req: AuthenticatedRequest, res) => {
+router.post('/', requireFeature('store_orders'), authenticateToken, limitTo('order-new', 30, 60), async (req: AuthenticatedRequest, res) => {
   try {
     const userId = req.user!.id;
     const { shopId, transactionRef, userLocation } = req.body;

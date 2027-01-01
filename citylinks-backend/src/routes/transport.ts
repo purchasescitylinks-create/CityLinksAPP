@@ -6,6 +6,7 @@ import { SAMPLE_DATA } from '../lib/sampleData';
 import { Prisma, RideBooking } from '@prisma/client';
 import { authenticateToken, isAdmin, AuthenticatedRequest, SignedInUser } from '../middleware/auth';
 import { allowAttempt, clearAttempts, limitTo, TOO_MANY } from '../middleware/limit';
+import { requireFeature } from '../services/features';
 import { holdsRole } from '../services/ownership';
 import { createAndSendNotification } from '../services/notificationService';
 import { assignDriversSoon, busyDriverIds, kmBetween, lockDrivers, RUNNING_RIDES } from '../services/deliveries';
@@ -564,7 +565,7 @@ async function ownRide(req: AuthenticatedRequest, res: express.Response, needed?
 
 // POST /api/transport/book
 // Passenger requests a ride with a driver (sets status to REQUESTED, notifies driver, OTP kept hidden until approved)
-router.post('/book', authenticateToken, async (req: AuthenticatedRequest, res) => {
+router.post('/book', requireFeature('transport_booking'), authenticateToken, async (req: AuthenticatedRequest, res) => {
   try {
     const user = req.user!;
     const {
@@ -877,7 +878,7 @@ router.post('/bookings/:id/complete', authenticateToken, async (req: Authenticat
       updated, 'ride_completed', '🎉 Trip Completed!',
       `Trip to ${updated.destinationAddress} with ${updated.userName || 'Passenger'} completed successfully!`
     );
-    await notifyPassenger(updated, 'ride_completed', '🎉 Ride Completed!', `Ride completed successfully! Thank you for riding with Linkbek.`);
+    await notifyPassenger(updated, 'ride_completed', '🎉 Ride Completed!', `Ride completed successfully! Thank you for riding with CityLinks.`);
 
     res.json({
       success: true,

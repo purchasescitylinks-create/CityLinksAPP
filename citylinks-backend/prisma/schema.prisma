@@ -29,6 +29,7 @@ model User {
   notificationStates UserNotificationState[]
   deviceTokens       UserDeviceToken[]
   joinRequests       JoinRequest[]
+  workerProfile      WorkerProfile?
   createdAt          DateTime                @default(now())
   updatedAt          DateTime                @updatedAt
 }
@@ -285,6 +286,52 @@ model RideMessage {
   @@index([bookingId])
   @@index([expiresAt])
   @@index([createdAt])
+}
+
+/// When and from where someone who does home services works. Without hours they take no bookings.
+model WorkerProfile {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  hours     Json? // Seven days from Sunday, like Shop.openingHours
+  latitude  Float?
+  longitude Float?
+  updatedAt DateTime @default(now()) @updatedAt
+}
+
+/// One hour of a worker, asked for by a customer. An open booking has its hour alone: see "ServiceBooking_slot_key" in services/ownership.ts
+model ServiceBooking {
+  id           String    @id @default(uuid())
+  userId       String
+  userName     String
+  userPhone    String
+  workerId     String // User who does the work
+  workerName   String
+  workerPhone  String?
+  serviceId    String
+  serviceTitle String
+  category     String // The skill
+  priceLabel   String
+  address      String
+  latitude     Float
+  longitude    Float
+  distanceKm   Float
+  note         String? // What the customer wrote about the work
+  startsAt     DateTime
+  answerBy     DateTime // Without an answer the request ends then
+  status       String // REQUESTED, ACCEPTED, STARTED, COMPLETED, CANCELLED
+  startOtp     String // Both codes are for the customer only, who tells them to the worker
+  finishOtp    String
+  acceptedAt   DateTime?
+  startedAt    DateTime?
+  endedAt      DateTime?
+  endReason    String? // Why it was cancelled, or closed without the finish code
+  rating       Int?
+  feedback     String?
+  createdAt    DateTime  @default(now())
+
+  @@index([userId])
+  @@index([workerId, startsAt])
+  @@index([status])
 }
 
 model Deal {

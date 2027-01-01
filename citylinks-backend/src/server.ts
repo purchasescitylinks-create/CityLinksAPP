@@ -17,6 +17,7 @@ import authRoutes from './routes/auth';
 import marketplaceRoutes from './routes/marketplace';
 import shopRoutes from './routes/shops';
 import serviceRoutes from './routes/services';
+import serviceBookingRoutes from './routes/serviceBookings';
 import transportRoutes from './routes/transport';
 import dealRoutes from './routes/deals';
 import cartRoutes from './routes/cart';
@@ -31,6 +32,7 @@ import { SAMPLE_DATA } from './lib/sampleData';
 import { deduplicateDatabase } from './services/deduplicationService';
 import { prepareDatabase } from './services/ownership';
 import { assignDriversSoon, cancelUnaccepted, endWaiting } from './services/deliveries';
+import { endForgottenBookings } from './services/bookings';
 import { businessNumbers, jobWorked } from './services/numbers';
 import { endUnansweredRides } from './services/rides';
 import { remindLicences } from './services/shopReview';
@@ -49,6 +51,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/marketplace', marketplaceRoutes);
 app.use('/api/shops', shopRoutes);
 app.use('/api/services', serviceRoutes);
+app.use('/api/service-bookings', serviceBookingRoutes);
 app.use('/api/transport', transportRoutes);
 app.use('/api/deals', dealRoutes);
 app.use('/api/cart', cartRoutes);
@@ -155,8 +158,8 @@ function startJobs() {
   // Background job: orders that found no free delivery partner try again
   setInterval(assignDriversSoon, 30 * 1000);
 
-  // Background jobs: orders and rides that would wait for ever
-  for (const [name, job] of Object.entries({ cancelUnaccepted, endWaiting, endUnansweredRides })) {
+  // Background jobs: orders, rides and bookings that would wait for ever
+  for (const [name, job] of Object.entries({ cancelUnaccepted, endWaiting, endUnansweredRides, endForgottenBookings: () => endForgottenBookings() })) {
     setInterval(() => job().then(() => jobWorked(name)).catch((err) => console.error(`[Jobs] ${name} failed:`, err)), 30 * 1000);
   }
 }

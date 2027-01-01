@@ -110,6 +110,22 @@ export async function prepareDatabase() {
   }
   await prisma.$executeRawUnsafe(`ALTER TABLE "Shop" ADD COLUMN IF NOT EXISTS "suspendReason" TEXT, ADD COLUMN IF NOT EXISTS "licenceReminded" TEXT, ADD COLUMN IF NOT EXISTS "pendingChange" JSONB`);
   await prisma.$executeRawUnsafe(`ALTER TABLE "Product" ADD COLUMN IF NOT EXISTS "reviewReason" TEXT`);
+  await prisma.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS "WorkerProfile" (
+    "userId" TEXT PRIMARY KEY REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    "hours" JSONB, "latitude" DOUBLE PRECISION, "longitude" DOUBLE PRECISION, "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP)`);
+  await prisma.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS "ServiceBooking" (
+    "id" TEXT PRIMARY KEY, "userId" TEXT NOT NULL, "userName" TEXT NOT NULL, "userPhone" TEXT NOT NULL,
+    "workerId" TEXT NOT NULL, "workerName" TEXT NOT NULL, "workerPhone" TEXT,
+    "serviceId" TEXT NOT NULL, "serviceTitle" TEXT NOT NULL, "category" TEXT NOT NULL, "priceLabel" TEXT NOT NULL,
+    "address" TEXT NOT NULL, "latitude" DOUBLE PRECISION NOT NULL, "longitude" DOUBLE PRECISION NOT NULL, "distanceKm" DOUBLE PRECISION NOT NULL, "note" TEXT,
+    "startsAt" TIMESTAMP(3) NOT NULL, "answerBy" TIMESTAMP(3) NOT NULL, "status" TEXT NOT NULL, "startOtp" TEXT NOT NULL, "finishOtp" TEXT NOT NULL,
+    "acceptedAt" TIMESTAMP(3), "startedAt" TIMESTAMP(3), "endedAt" TIMESTAMP(3), "endReason" TEXT, "rating" INTEGER, "feedback" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP)`);
+  await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "ServiceBooking_userId_idx" ON "ServiceBooking" ("userId")`);
+  await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "ServiceBooking_workerId_startsAt_idx" ON "ServiceBooking" ("workerId", "startsAt")`);
+  await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "ServiceBooking_status_idx" ON "ServiceBooking" ("status")`);
+  // The database itself keeps two customers from getting the same hour of a worker. Prisma's schema cannot say this.
+  await prisma.$executeRawUnsafe(`CREATE UNIQUE INDEX IF NOT EXISTS "ServiceBooking_slot_key" ON "ServiceBooking" ("workerId", "startsAt") WHERE "status" IN ('REQUESTED', 'ACCEPTED', 'STARTED')`);
   await sealAadhaarNumbers();
   await dropInventedRatings();
   const done: any[] = await prisma.$queryRawUnsafe(`SELECT 1 FROM "SystemSetting" WHERE "key" = 'OWNERS_LINKED'`);

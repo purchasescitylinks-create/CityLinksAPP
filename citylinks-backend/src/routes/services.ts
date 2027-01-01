@@ -6,6 +6,8 @@ import { createAndSendNotification } from '../services/notificationService';
 import { deleteCloudflareImage, handleImageReplacement } from '../utils/cloudflareImages';
 import { authenticateToken, isAdmin, requireAdmin, AuthenticatedRequest } from '../middleware/auth';
 import { allowAttempt, TOO_MANY } from '../middleware/limit';
+import { bookableWorkers } from '../services/bookings';
+import { refreshWorkerRating } from '../services/ratings';
 import { holdsRole, mayChange, nameIsTaken } from '../services/ownership';
 import { refusal } from '../services/shopRules';
 
@@ -188,6 +190,7 @@ router.get('/', cacheResponse(120), async (req, res) => {
 
     const services = await prisma.service.findMany({
       where: whereCondition,
+      omit: { ownerId: false },
       orderBy: { createdAt: 'desc' },
     });
 
@@ -202,7 +205,8 @@ router.get('/', cacheResponse(120), async (req, res) => {
       }
     }
 
-    res.json(uniqueServices);
+    const bookable = await bookableWorkers(uniqueServices.map((s) => s.ownerId));
+    res.json(uniqueServices.map(({ ownerId, ...s }) => ({ ...s, takesBookings: ownerId !== null && bookable.has(ownerId) })));
   } catch (err: any) {
     res.status(500).json({ error: err.message || 'Failed to fetch services' });
   }
@@ -260,6 +264,7 @@ router.post('/', authenticateToken, async (req: AuthenticatedRequest, res) => {
       },
     });
 
+    if (!isAdmin(user)) await refreshWorkerRating(user.id);
     invalidateCache();
 
     // Broadcast push notification to all citizens

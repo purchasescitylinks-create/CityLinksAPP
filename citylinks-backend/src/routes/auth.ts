@@ -831,7 +831,7 @@ router.delete('/role-account', authenticateToken, async (req: any, res) => {
       return res.status(400).json({ error: 'Customer accounts do not have a specialized role to delete.' });
     }
 
-    const open = await openPartnerWork(ownerId, { shop: targetRole === 'MERCHANT', driver: targetRole === 'TRANSPORT' });
+    const open = await openPartnerWork(ownerId, { shop: targetRole === 'MERCHANT', driver: targetRole === 'TRANSPORT', worker: targetRole === 'MANUAL_SERVICE_PROVIDER' });
     if (open) return res.status(409).json({ error: open });
 
     // Only records that belong to this account. A matching name, phone or e-mail is no proof.
@@ -858,6 +858,7 @@ router.delete('/role-account', authenticateToken, async (req: any, res) => {
       prisma.deal.deleteMany({ where: { id: ids(deals) } }),
       prisma.shop.deleteMany({ where: { id: ids(shops) } }), // takes its products and their cart lines along
       prisma.service.deleteMany({ where: { id: ids(services) } }),
+      ...(targetRole === 'MANUAL_SERVICE_PROVIDER' ? [prisma.workerProfile.deleteMany({ where: { userId: ownerId } })] : []),
       prisma.digitalServiceProvider.deleteMany({ where: { id: ids(digital) } }),
       prisma.transportProvider.deleteMany({ where: { id: ids(drivers) } }), // takes its vehicles along
       prisma.joinRequest.deleteMany({ where: { userId: ownerId, role: targetRole } }),

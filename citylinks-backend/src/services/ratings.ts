@@ -22,3 +22,9 @@ export const refreshDriverRating = (driverId: string) => prisma.$executeRaw`
     SELECT "driverRating" AS stars FROM "Order" WHERE "driverId" = ${driverId}
     UNION ALL SELECT "rating" FROM "RideBooking" WHERE "driverId" = ${driverId}) s) r
   WHERE "id" = ${driverId} AND r.average IS NOT NULL`;
+
+/** A worker has the same stars on all services, because customers rate the person. */
+export const refreshWorkerRating = (workerId: string) => prisma.$executeRaw`
+  UPDATE "Service" SET "rating" = r.average, "reviewCount" = r.number
+  FROM (SELECT ROUND(AVG("rating"), 1)::float8 AS average, COUNT("rating")::int AS number FROM "ServiceBooking" WHERE "workerId" = ${workerId}) r
+  WHERE "ownerId" = ${workerId} AND r.number > 0`;

@@ -18,6 +18,7 @@ interface Review {
   products: (ProductItem & { shop: { id: string; name: string } })[];
   suspended: ShopItem[];
   withoutLicence: ShopItem[];
+  waiting: (ShopItem & { ownerEmail: string })[];
 }
 
 const REASON = 'Reason (the shop sees this)';
@@ -120,6 +121,14 @@ export default function ShopReviewScreen() {
                   <Text className="text-xs font-bold text-amber-800 mt-1.5">
                     {shop.foodLicenceExpiry && daysLeft(shop.foodLicenceExpiry) < 0 ? `Expired on ${dayOf(shop.foodLicenceExpiry)}` : 'No licence sent yet'}
                   </Text>
+                </Card>
+              ))}
+            </Section>
+            <Section title="Waiting for Their Owner" hint="Shops that staff added. They take orders once the owner has signed in with this e-mail address.">
+              {data.waiting.map((shop) => (
+                <Card key={shop.id}>
+                  <Text className="text-sm font-extrabold text-slate-900">{shop.name}</Text>
+                  <Text className="text-xs text-slate-600 mt-0.5">{shop.ownerEmail}{shop.phone ? `, ${shop.phone}` : ''}</Text>
                 </Card>
               ))}
             </Section>

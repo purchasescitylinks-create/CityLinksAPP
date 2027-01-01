@@ -2,6 +2,7 @@ import { Role } from '@prisma/client';
 import { SEALED, seal, unseal } from '../lib/identity';
 import { prisma } from '../lib/prisma';
 import { isAdmin, SignedInUser } from '../middleware/auth';
+import { addFirstHomeServices } from './homeServices';
 
 export type PartnerRole = 'MERCHANT' | 'MANUAL_SERVICE_PROVIDER' | 'DIGITAL_SERVICE_PROVIDER' | 'TRANSPORT';
 export const PARTNER_ROLES: PartnerRole[] = ['MERCHANT', 'MANUAL_SERVICE_PROVIDER', 'DIGITAL_SERVICE_PROVIDER', 'TRANSPORT'];
@@ -126,6 +127,19 @@ export async function prepareDatabase() {
   await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "ServiceBooking_status_idx" ON "ServiceBooking" ("status")`);
   // The database itself keeps two customers from getting the same hour of a worker. Prisma's schema cannot say this.
   await prisma.$executeRawUnsafe(`CREATE UNIQUE INDEX IF NOT EXISTS "ServiceBooking_slot_key" ON "ServiceBooking" ("workerId", "startsAt") WHERE "status" IN ('REQUESTED', 'ACCEPTED', 'STARTED')`);
+  await prisma.$executeRawUnsafe(`ALTER TABLE "ServiceBooking"
+    ADD COLUMN IF NOT EXISTS "workerRating" DOUBLE PRECISION,
+    ADD COLUMN IF NOT EXISTS "asked" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    ADD COLUMN IF NOT EXISTS "homeServiceId" TEXT,
+    ADD COLUMN IF NOT EXISTS "hours" INTEGER NOT NULL DEFAULT 1`);
+  // Two taps on "Book" at once must not send two workers.
+  await prisma.$executeRawUnsafe(`CREATE UNIQUE INDEX IF NOT EXISTS "ServiceBooking_same_key" ON "ServiceBooking" ("userId", "homeServiceId", "startsAt") WHERE "status" IN ('REQUESTED', 'ACCEPTED', 'STARTED')`);
+  await prisma.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS "HomeService" (
+    "id" TEXT PRIMARY KEY, "skill" TEXT NOT NULL, "name" TEXT NOT NULL, "description" TEXT NOT NULL, "price" INTEGER NOT NULL, "priceFrom" BOOLEAN NOT NULL DEFAULT false,
+    "hours" INTEGER NOT NULL DEFAULT 1, "isActive" BOOLEAN NOT NULL DEFAULT true, "sortOrder" INTEGER NOT NULL DEFAULT 0,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP)`);
+  await prisma.$executeRawUnsafe(`ALTER TABLE "Shop" ADD COLUMN IF NOT EXISTS "ownerEmail" TEXT`);
+  await addFirstHomeServices();
   await sealAadhaarNumbers();
   await dropInventedRatings();
   const done: any[] = await prisma.$queryRawUnsafe(`SELECT 1 FROM "SystemSetting" WHERE "key" = 'OWNERS_LINKED'`);

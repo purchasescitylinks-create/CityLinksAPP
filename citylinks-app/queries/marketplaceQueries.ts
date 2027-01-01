@@ -1,3 +1,4 @@
+import { HomeService } from '../services/bookings';
 import { useMemo, useCallback } from 'react';
 import { useApiQuery } from '../hooks/useApiQuery';
 import { useDebounce } from '../hooks/useDebounce';
@@ -205,57 +206,12 @@ export interface ServiceItem {
   reviewCount?: number | null;
 }
 
-export function useServices(category: string = 'All', rawQuery: string = '') {
-  const debouncedQuery = useDebounce(rawQuery.trim(), 350);
-
-  const params = useMemo(() => {
-    const p: Record<string, any> = {};
-    if (category && category !== 'All') p.category = category;
-    if (debouncedQuery) p.q = debouncedQuery;
-    return Object.keys(p).length > 0 ? p : undefined;
-  }, [category, debouncedQuery]);
-
-  const query = useApiQuery<ServiceItem[]>('/services', {
-    params,
-    ttlMs: 120_000,
-    persist: true,
-  });
-
-  const categoriesQuery = useApiQuery<string[]>('/services/categories', {
-    ttlMs: 300_000,
-    persist: true,
-  });
-
-  const refetch = async (opts?: { force?: boolean }) => {
-    await Promise.all([
-      query.refetch(opts),
-      categoriesQuery.refetch(opts),
-    ]);
-  };
-
-  const rawServices = query.data || [];
-  const services = useMemo(() => {
-    const unique: ServiceItem[] = [];
-    const seen = new Set<string>();
-    for (const s of rawServices) {
-      const key = `${s.title.trim().toLowerCase()}:${(s.providerName || '').trim().toLowerCase()}`;
-      if (key && !seen.has(key)) {
-        seen.add(key);
-        unique.push(s);
-      }
-    }
-    return unique;
-  }, [rawServices]);
-
-  return {
-    services,
-    categories: categoriesQuery.data || ['All', 'Plumbing', 'Electrician', 'Cleaning', 'Painting', 'Salon', 'Carpentry', 'General', 'Others'],
-    loading: query.loading || categoriesQuery.loading,
-    refreshing: query.refreshing || categoriesQuery.refreshing,
-    error: query.error || categoriesQuery.error,
-    refetch,
-  };
+/** The price list: what customers can book at home */
+export function useHomeServices() {
+  const { data, loading, refreshing, error, refetch } = useApiQuery<{ services: HomeService[] }>('/service-bookings/services', { ttlMs: 60_000, persist: true });
+  return { services: data?.services ?? NO_SERVICES, loading, refreshing, error, refetch };
 }
+const NO_SERVICES: HomeService[] = [];
 
 // ----------------- Transport Hook -----------------
 export interface TransportProviderItem {
@@ -497,28 +453,6 @@ export interface CategoryTileItem {
   iconName: string;
 }
 
-export interface FeaturedServiceItem {
-  id: string;
-  title?: string;
-  name: string;
-  category?: string;
-  providerName?: string;
-  provider: string;
-  phone?: string | null;
-  rating: number;
-  reviewCount?: number;
-  reviews: number;
-  priceLabel?: string;
-  price: string;
-  location?: string;
-  description?: string | null;
-  isFeatured?: boolean;
-  isPopular?: boolean;
-  isSponsored?: boolean;
-  tag: string;
-  emoji: string;
-}
-
 const POPULAR_QUERY_PARAMS = { limit: 20 };
 
 export function useMarketplaceHome(preloadedPopular: PopularItem[] = []) {
@@ -537,11 +471,6 @@ export function useMarketplaceHome(preloadedPopular: PopularItem[] = []) {
   const tilesQuery = useApiQuery<CategoryTileItem[]>('/marketplace/category-tiles', {
     ttlMs: 300_000, // 5 min TTL
     persist: true,
-  });
-
-  const featuredQuery = useApiQuery<FeaturedServiceItem[]>('/marketplace/featured-services', {
-    ttlMs: 5_000,
-    persist: false,
   });
 
   const rawPopular = popularQuery.data !== null ? popularQuery.data : preloadedPopular;
@@ -603,44 +532,25 @@ export function useMarketplaceHome(preloadedPopular: PopularItem[] = []) {
     return unique;
   }, [tiles]);
 
-  const rawFeatured = featuredQuery.data || [];
-  const featuredServices = useMemo(() => {
-    const unique: FeaturedServiceItem[] = [];
-    const seen = new Set<string>();
-    for (const item of rawFeatured) {
-      const name = (item.name || item.title || '').trim().toLowerCase();
-      const prov = (item.provider || item.providerName || '').trim().toLowerCase();
-      const key = `${name}:${prov}`;
-      if (key !== ':' && !seen.has(key)) {
-        seen.add(key);
-        unique.push(item);
-      }
-    }
-    return unique;
-  }, [rawFeatured]);
-
   const { refetch: refetchPopular } = popularQuery;
   const { refetch: refetchDigital } = digitalQuery;
   const { refetch: refetchTiles } = tilesQuery;
-  const { refetch: refetchFeatured } = featuredQuery;
 
   const refetch = useCallback(async (opts?: { force?: boolean }) => {
     await Promise.all([
       refetchPopular(opts),
       refetchDigital(opts),
       refetchTiles(opts),
-      refetchFeatured(opts),
     ]);
-  }, [refetchPopular, refetchDigital, refetchTiles, refetchFeatured]);
+  }, [refetchPopular, refetchDigital, refetchTiles]);
 
   return {
     popularItems,
     digitalServices,
     serviceTiles,
     shopCategories,
-    featuredServices,
     loading: popularQuery.loading && (preloadedPopular.length === 0),
-    refreshing: popularQuery.refreshing || digitalQuery.refreshing || tilesQuery.refreshing || featuredQuery.refreshing,
+    refreshing: popularQuery.refreshing || digitalQuery.refreshing || tilesQuery.refreshing,
     refetch,
   };
 }

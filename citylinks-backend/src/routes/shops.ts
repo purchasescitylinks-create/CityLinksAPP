@@ -10,7 +10,7 @@ import { mayChange, myShop, nameIsTaken } from '../services/ownership';
 import { shopOpenOrders } from '../services/openWork';
 import { readHours, withOpenState } from '../services/hours';
 import { forSale } from '../services/stock';
-import { addCategory, decideChange, decideProduct, endApproval, Refused, reviewList, suspend, tellStaff } from '../services/shopReview';
+import { addCategory, addShop, decideChange, decideProduct, endApproval, Refused, reviewList, suspend, tellStaff } from '../services/shopReview';
 import { doubt, isExpired, LICENCE_MISSING, LISTED, needsFoodLicence, PendingChange, pendingOf, PRIVATE, readLicence, refusal, SUSPENDED } from '../services/shopRules';
 
 const router = express.Router();
@@ -194,6 +194,17 @@ router.get('/review', authenticateToken, requireAdmin, async (_req, res) => {
   } catch (err) {
     console.error('Error fetching the shop review:', err);
     res.status(500).json({ error: 'Failed to fetch what is open' });
+  }
+});
+
+// POST /api/shops - Staff add a shop for an owner who did not apply
+router.post('/', authenticateToken, requireAdmin, async (req, res) => {
+  try {
+    res.status(201).json(await addShop(req.body));
+  } catch (err) {
+    if (err instanceof Refused) return res.status(err.status).json({ error: err.message });
+    console.error('Error adding a shop:', err);
+    res.status(500).json({ error: 'The shop could not be saved' });
   }
 });
 

@@ -16,7 +16,7 @@ export function CustomerBookings({ bookings, reload }: { bookings: ServiceBookin
   const [question, setQuestion] = useState<Question | null>(null);
 
   const cancel = (booking: ServiceBooking) => setQuestion({
-    title: 'Cancel this booking?', message: `${booking.serviceTitle} with ${booking.workerName}. Cancelling is free, but cannot be undone.`,
+    title: 'Cancel this booking?', message: `${booking.serviceTitle}${booking.searching ? '' : ` with ${booking.workerName}`}. Cancelling is free, but cannot be undone.`,
     yes: 'Cancel Booking', no: 'Keep Booking', reasons: CANCEL_REASONS,
     onYes: (reason) => { void step.send(booking, 'cancel', 'Your booking is cancelled', { reason }); },
   });
@@ -36,9 +36,10 @@ export function CustomerBookings({ bookings, reload }: { bookings: ServiceBookin
         const busy = step.busy === booking.id;
         return (
           <View key={booking.id} className="bg-white rounded-2xl p-4 border border-slate-200">
-            <BookingTop booking={booking} who={`${booking.workerName} • ${booking.category}`} extra={booking.priceLabel} />
+            <BookingTop booking={booking} who={booking.searching ? booking.category : `${booking.workerName}${booking.workerRating ? ` (${booking.workerRating} stars)` : ''} • ${booking.category}`} extra={booking.priceLabel} />
+            {booking.status === 'REQUESTED' && booking.searching && <Notice>We are finding the best free worker near you. You get a message as soon as one accepts.</Notice>}
             {booking.status === 'REQUESTED' && !!booking.answerBy && (
-              <Notice>{`Waiting for ${booking.workerName} to accept. If they do not by ${dayTimeOf(booking.answerBy)}, the request ends and you can choose another worker.`}</Notice>
+              <Notice>{`Waiting for ${booking.workerName} to accept. If they do not by ${dayTimeOf(booking.answerBy)}, the request ends and you can book again.`}</Notice>
             )}
             {booking.status === 'CANCELLED' && <Notice tone="red">{`Cancelled: ${booking.endReason}. You pay nothing.`}</Notice>}
             {booking.status === 'COMPLETED' && !!booking.endReason && <Notice>{`${booking.workerName}'s work was ${booking.endReason}.`}</Notice>}
@@ -55,9 +56,7 @@ export function CustomerBookings({ bookings, reload }: { bookings: ServiceBookin
                 <ActionButton kind="plain" icon={Phone} label="Call" onPress={() => { void call(booking.workerPhone); }} />
               )}
               {bookingClosed(booking) && canBook && (
-                <ActionButton kind="plain" label="Book Again" onPress={() => router.push({
-                  pathname: '/book-service', params: { category: booking.category, ...(booking.status === 'COMPLETED' && booking.serviceId ? { service: booking.serviceId } : {}) },
-                } as any)} />
+                <ActionButton kind="plain" label="Book Again" onPress={() => router.push((booking.homeServiceId ? { pathname: '/book-service', params: { service: booking.homeServiceId } } : '/services') as any)} />
               )}
             </View>
           </View>

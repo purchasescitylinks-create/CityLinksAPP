@@ -71,6 +71,7 @@ import { useProfile, useJoinRequests, JoinRequestItem } from '../queries/marketp
 import { apiClient } from '../api/apiClient';
 import { queryCache } from '../utils/queryCache';
 import { AppRefreshControl } from '../components/ui/RefreshableScrollView';
+import { StaffLinks } from '../components/StaffLinks';
 import { getManualServiceCoverImage, getDigitalServiceCoverImage } from '../utils/serviceImages';
 import { compressBanner } from '../utils/imageCompressor';
 import { uploadImageToCloudflare } from '../services/imageUpload';
@@ -1516,6 +1517,8 @@ export default function DashboardScreen() {
               <ArrowRight size={18} color="#d97706" />
             </TouchableOpacity>
 
+            <StaffLinks />
+
             {/* Quick Actions Row: Sponsored Shops & Services Manager */}
             <TouchableOpacity
               activeOpacity={0.8}
@@ -2936,6 +2939,8 @@ export default function DashboardScreen() {
 
                 <ArrowRight size={18} color="#d97706" />
               </TouchableOpacity>
+
+              <StaffLinks onLeave={() => setAdminMenuOpen(false)} />
 
               {/* 5. DEALS & OFFERS MANAGER */}
               <TouchableOpacity

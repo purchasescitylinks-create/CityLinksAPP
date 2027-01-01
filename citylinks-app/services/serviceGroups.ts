@@ -38,3 +38,6 @@ export const SERVICE_GROUPS = ['salon', 'cleaning', 'electrician', 'plumber-carp
 /** By the name of the service first: an AC repair stays an AC repair when an electrician does it. */
 export const groupOf = (service: { title: string; category: string }) =>
   GROUPS.find(({ has }) => has.test(service.title)) ?? GROUPS.find(({ has }) => has.test(service.category)) ?? MORE;
+
+/** The tile of a service from the price list */
+export const tileOf = ({ group }: { group: string }) => SERVICE_GROUPS.find(({ id }) => id === group) ?? MORE;

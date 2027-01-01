@@ -1631,3 +1631,164 @@ test('a request waits for the working time of the worker, and no booking stays o
   assert.equal(await prisma.workerProfile.count({ where: { userId: w.id } }), 0);
   await want(403, w.token, 'PUT', '/service-bookings/availability', { hours: WEEK('09:00', '17:00'), ...HOME });
 });
+
+// --- Services with a fixed price and the worker who is sent ---
+
+/** A kind of work that nobody else in these tests does, far from the other workers */
+const SOUTH = { latitude: 12.3, longitude: 76.6 };
+const homeService = async (more: object = {}) => (await want(201, admin.token, 'POST', '/service-bookings/services', { skill: 'carpenter', name: `Work ${run} ${n++}`, description: 'x', price: 199, ...more })).service;
+async function carpenter(name: string, rating: number | null, hours: unknown = WEEK('09:00', '17:00'), title = 'Carpenter') {
+  const p = await partner(name, 'MANUAL_SERVICE_PROVIDER', 'Carpentry');
+  const { service } = await want(201, p.token, 'POST', '/services', { title, category: 'Carpentry', providerName: p.business, phone: p.phone, priceLabel: '₹200' });
+  await want(200, p.token, 'PUT', '/service-bookings/availability', { hours, ...SOUTH });
+  await prisma.service.update({ where: { id: service.id }, data: { rating } });
+  return p;
+}
+const order = (service: { id: string; price: number }, startsAt: string, more: object = {}) => ({ homeServiceId: service.id, price: service.price, startsAt, address: '5 Lake Road', ...SOUTH, ...more });
+const asked = (who: Person) => want(200, who.token, 'GET', '/service-bookings?as=worker').then((r) => r.bookings as any[]);
+const mine = (who: Person, id: string) => want(200, who.token, 'GET', '/service-bookings').then((r) => r.bookings.find((b: any) => b.id === id));
+const timesOf = (service: { id: string }, day: number, at: object = SOUTH) =>
+  want(200, null, 'GET', `/service-bookings/times?${new URLSearchParams({ homeServiceId: service.id, date: inDays(day), ...(at as any) })}`).then((r) => r.times as string[]);
+
+test('staff look after the services and their prices, customers only read them', async () => {
+  await prisma.workerProfile.deleteMany({ where: { latitude: SOUTH.latitude } }); // of an earlier run with this database
+  const list = (await want(200, null, 'GET', '/service-bookings/services')).services as any[];
+  const tap = list.find((s) => s.name === 'Tap repair');
+  assert.deepEqual([tap.priceLabel, tap.group, tap.skillName, tap.workers], ['From ₹129', 'plumber-carpenter', 'Plumber', undefined]);
+  assert.equal(new Set(list.map((s) => s.name)).size, list.length);
+  const good = { skill: 'plumber', name: `Pump ${run}`, description: '', price: 1250, priceFrom: false, hours: 2 };
+  for (const p of [customer, shop, worker]) {
+    await want(403, p.token, 'GET', '/service-bookings/services/all');
+    await want(403, p.token, 'POST', '/service-bookings/services', good);
+    await want(403, p.token, 'PATCH', `/service-bookings/services/${tap.id}`, { price: 1 });
+  }
+  await want(401, null, 'PATCH', `/service-bookings/services/${tap.id}`, { price: 1 });
+  for (const bad of [{ price: 0 }, { price: '99' }, { price: 99.5 }, { price: undefined }, { skill: 'pilot' }, { name: ' ' }, { hours: 11 }, { priceFrom: 'yes' }, { name: 'Whisky shop' }]) await want(400, admin.token, 'POST', '/service-bookings/services', { ...good, ...bad });
+  const { service } = await want(201, admin.token, 'POST', '/service-bookings/services', good);
+  assert.equal(service.priceLabel, '₹1,250');
+  await want(409, admin.token, 'POST', '/service-bookings/services', { ...good, name: good.name.toUpperCase() });
+  await want(404, admin.token, 'PATCH', '/service-bookings/services/nope', { price: 5 });
+  await want(400, admin.token, 'PATCH', `/service-bookings/services/${service.id}`, {});
+  const changed = (await want(200, admin.token, 'PATCH', `/service-bookings/services/${service.id}`, { price: 1300, isActive: false })).service;
+  assert.deepEqual([changed.price, changed.isActive, changed.name, changed.hours], [1300, false, good.name, 2]);
+  assert.ok(!(await want(200, null, 'GET', '/service-bookings/services')).services.some((s: any) => s.id === service.id));
+  assert.ok((await want(200, admin.token, 'GET', '/service-bookings/services/all')).services.some((s: any) => s.id === service.id));
+  await want(404, customer.token, 'POST', '/service-bookings', order(changed, slotAt(1, '10:00')));
+});
+
+test('what a worker offers says which services they get', async () => {
+  const { skillsOf } = await import('../src/services/homeServices');
+  const of = (title: string, category = '') => skillsOf({ title, category }).sort().join();
+  assert.deepEqual([
+    of('AC repair and cleaning', 'Electrician'), of('Ramesh Works', 'Plumbing'), of('Handyman & General Appliance Maintenance', 'General'), of('Full house cleaning and pest control', 'Cleaning'),
+    of('Gents salon', 'Salon'), of('Bridal make-up', 'Salon'), of('Men & Women Grooming', 'Salon'), of('Something', 'Others'), of('RO water purifier'), of('Water leak repair', 'Plumber'),
+  ], ['ac', 'plumber', 'appliance', 'cleaning,pest', 'salon-men', 'salon-women', 'salon-men,salon-women', '', 'purifier', 'plumber']);
+});
+
+test('the best rated free worker gets the request, and the next one when they decline or do not answer', async () => {
+  const { endForgottenBookings } = await import('../src/services/bookings');
+  const customer = await person('Assigned');
+  const service = await homeService();
+  const [third, best, second] = [await carpenter('Third', null), await carpenter('Best1', 4.9), await carpenter('Second', 4.5)];
+  const startsAt = slotAt(1, '10:00');
+  assert.ok((await timesOf(service, 1)).includes(startsAt));
+  assert.deepEqual(await timesOf(service, 1, HOME), []); // everybody is too far away
+
+  const made = (await want(201, customer.token, 'POST', '/service-bookings', order(service, startsAt))).booking;
+  // The customer does not learn who was asked.
+  assert.deepEqual([made.status, made.searching, made.workerName, made.workerPhone, made.answerBy, made.priceLabel], ['REQUESTED', true, 'Finding a worker', null, null, '₹199']);
+  assert.ok(!/asked|workerId/.test(JSON.stringify(made)) && !JSON.stringify(made).includes('Best1'));
+  assert.deepEqual([(await asked(best)).length, (await asked(second)).length], [1, 0]);
+
+  const gone = await step(200, best, made.id, 'decline', { reason: 'Ill' });
+  assert.deepEqual([gone.status, gone.endReason, gone.address], ['CANCELLED', 'you passed it on: Ill', null]);
+  assert.deepEqual([(await asked(best)).length, (await asked(second)).length], [0, 1]);
+  await step(404, best, made.id, 'accept');
+  const taken = await step(200, second, made.id, 'accept');
+  assert.equal(taken.address, '5 Lake Road');
+  const seen = await mine(customer, made.id);
+  assert.deepEqual([seen.workerName, seen.workerRating, seen.searching], [second.business, 4.5, false]);
+
+  // Something comes up after accepting: the next one, with another start code.
+  await step(200, second, made.id, 'decline');
+  const again = await mine(customer, made.id);
+  assert.deepEqual([again.status, again.workerName, again.startOtp], ['REQUESTED', 'Finding a worker', null]);
+  assert.equal(await prisma.notification.count({ where: { userId: customer.id, title: '🔄 We are finding another worker' } }), 1);
+  // Nobody is left after the last one stays silent.
+  assert.equal((await asked(third)).length, 1);
+  await prisma.serviceBooking.update({ where: { id: made.id }, data: { answerBy: new Date(Date.now() - 1000) } });
+  await step(409, third, made.id, 'accept');
+  await Promise.all([endForgottenBookings(), endForgottenBookings()]);
+  const ended = await mine(customer, made.id);
+  assert.deepEqual([ended.status, ended.endReason, ended.workerName], ['CANCELLED', 'no worker is free at that time', 'No worker']);
+  assert.equal(await prisma.notification.count({ where: { userId: customer.id, title: '❌ No worker is free' } }), 1);
+
+  // A request nobody answers goes on by itself, also with two clean-ups at once.
+  const silent = (await want(201, customer.token, 'POST', '/service-bookings', order(service, slotAt(1, '12:00')))).booking;
+  await prisma.serviceBooking.update({ where: { id: silent.id }, data: { answerBy: new Date(Date.now() - 1000) } });
+  await Promise.all([endForgottenBookings(), endForgottenBookings()]);
+  const row = await codes(silent.id);
+  assert.deepEqual([row.status, row.workerId, row.asked], ['REQUESTED', second.id, [best.id]]);
+  await step(200, customer, silent.id, 'cancel');
+  assert.equal((await asked(second))[0].status, 'CANCELLED');
+  for (const p of [third, best, second]) await want(200, p.token, 'PUT', '/service-bookings/availability', { hours: null });
+});
+
+test('many customers at once get different workers, and nobody is sent to two places', async () => {
+  const [one, two] = [await carpenter('Busy1', 5), await carpenter('Busy2', 4.8)];
+  const long = await homeService({ hours: 3, price: 900 });
+  const short = await homeService();
+  const people = await Promise.all(['Many1', 'Many2', 'Many3'].map(person));
+  const startsAt = slotAt(2, '10:00');
+  const tries = await Promise.all([...people, ...people].map((p) => call(p.token, 'POST', '/service-bookings', order(long, startsAt))));
+  const open = await prisma.serviceBooking.findMany({ where: { homeServiceId: long.id } });
+  assert.deepEqual(open.map((b) => b.workerId).sort(), [one.id, two.id].sort());
+  assert.equal(new Set(open.map((b) => b.userId)).size, 2); // two taps, one booking
+  for (const r of tries) assert.ok(r.status === 409 || (r.status === 201 && open.some((b) => b.id === r.data.booking.id)), JSON.stringify(r.data));
+  // Three hours of work block three hours, also for the app that books a certain worker.
+  const free = await timesOf(short, 2);
+  assert.deepEqual(['09:00', '10:00', '11:00', '12:00', '13:00'].map((t) => free.includes(slotAt(2, t))), [true, false, false, false, true]);
+  assert.deepEqual((await timesOf(long, 2)).map((t) => t), [slotAt(2, '13:00'), slotAt(2, '14:00')]);
+  const listing = await prisma.service.findFirstOrThrow({ where: { ownerId: one.id } });
+  const late = await person('Late');
+  await want(409, late.token, 'POST', '/service-bookings', { serviceId: listing.id, startsAt: slotAt(2, '11:00'), address: 'x', ...SOUTH });
+  await want(409, late.token, 'POST', '/service-bookings', order(short, slotAt(2, '12:00')));
+  // The price on the page has to be the price now.
+  await want(409, late.token, 'POST', '/service-bookings', order({ ...short, price: 1 }, slotAt(2, '13:00')));
+  await want(409, late.token, 'POST', '/service-bookings', order(short, slotAt(2, '10:30')));
+  // Workers never get their own request.
+  const own = (await want(201, one.token, 'POST', '/service-bookings', order(short, slotAt(2, '14:00')))).booking;
+  assert.equal((await codes(own.id)).workerId, two.id);
+});
+
+test('staff add a shop, and its owner gets it', async () => {
+  const owner = await person('Owner');
+  const body = (more: object = {}) => ({ name: `Hardware ${run} ${n++}`, category: 'Hardware', address: 'Main Road, Haveri', phone: '98450 12345', ownerEmail: owner.email.toUpperCase(), ...more });
+  for (const p of [customer, shop, worker]) await want(403, p.token, 'POST', '/shops', body());
+  await want(401, null, 'POST', '/shops', body());
+  for (const bad of [{ name: '' }, { phone: '123' }, { ownerEmail: 'x' }, { category: 'Liquor shop' }, { category: 'Grocery' }, { imageUrl: 'x' }, { latitude: 95, longitude: 3 }]) await want(400, admin.token, 'POST', '/shops', body(bad));
+  await want(409, admin.token, 'POST', '/shops', body({ ownerEmail: admin.email }));
+  await want(409, admin.token, 'POST', '/shops', body({ ownerEmail: shop.email }));
+  await want(409, admin.token, 'POST', '/shops', body({ name: shop.business }));
+
+  const { shop: made, hasOwner } = await want(201, admin.token, 'POST', '/shops', body());
+  assert.equal(hasOwner, true);
+  const own = (await want(200, owner.token, 'GET', '/shops/my-shop')).shop;
+  assert.deepEqual([own.id, own.isPaused, own.ownerEmail], [made.id, false, undefined]);
+  await want(201, owner.token, 'POST', '/shops/my-shop/products', { name: 'Hammer', price: 200, stock: 5 });
+  await want(409, admin.token, 'POST', '/shops', body());
+
+  // Without an account it is closed until somebody proves the address.
+  const email = `later.${run}@example.test`;
+  const food = body({ name: `Bakery ${run}`, category: 'Bakery', ownerEmail: email, ...licence() });
+  const waiting = await want(201, admin.token, 'POST', '/shops', food);
+  assert.equal(waiting.hasOwner, false);
+  await want(409, admin.token, 'POST', '/shops', body({ ownerEmail: email }));
+  const publicly = await want(200, null, 'GET', `/shops/${waiting.shop.id}`);
+  assert.equal(publicly.isOpen, false);
+  assert.ok(!JSON.stringify(publicly).includes('ownerEmail'));
+  const later = await person('Later');
+  const row = await prisma.shop.findUniqueOrThrow({ where: { id: waiting.shop.id }, omit: { ownerId: false, ownerEmail: false } });
+  assert.deepEqual([row.ownerId, row.ownerEmail, row.isPaused], [later.id, null, false]);
+  assert.equal((await want(200, later.token, 'GET', '/auth/profile')).role, 'MERCHANT');
+});

@@ -61,7 +61,7 @@ import { useUserLocation } from "../hooks/useUserLocation";
 import { computeShopDistance } from "../utils/distance";
 import { getShopCoverImage } from "./shop-detail";
 import { ImageEnlargeModal } from "../components/ui/ImageEnlargeModal";
-import { getManualServiceCoverImage } from "../utils/serviceImages";
+import { FeaturedHomeServices, HomeServiceRow } from "../components/services/FeaturedHomeServices";
 import { UserAvatar } from "../components/ui/UserAvatar";
 import { LazyImage } from "../components/ui/LazyImage";
 
@@ -100,13 +100,13 @@ const ICON_MAP: Record<string, any> = {
 };
 
 import {
+  useHomeServices,
   useMarketplaceHome,
   useShops,
   ShopItem,
   PopularItem,
   DigitalServiceItem,
-  CategoryTileItem,
-  FeaturedServiceItem
+  CategoryTileItem
 } from "../queries/marketplaceQueries";
 
 export default function Index() {
@@ -134,7 +134,6 @@ export default function Index() {
     digitalServices: allDigitalServices,
     serviceTiles,
     shopCategories,
-    featuredServices,
     loading,
     refreshing: queryRefreshing,
     refetch,
@@ -142,6 +141,7 @@ export default function Index() {
   const digitalServices = showDigital ? allDigitalServices : [];
 
   const { shops: allShops } = useShops();
+  const { services: homeServices, refetch: refetchServices } = useHomeServices();
   const { coords: mobileCoords } = useUserLocation();
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -160,21 +160,11 @@ export default function Index() {
     price?: string;
   } | null>(null);
 
-  // Pagination for Featured (4 at a time) and Popular near you (4 at a time)
-  const [featuredPage, setFeaturedPage] = useState(1);
+  // Pagination for Popular near you (4 at a time)
   const [popularPage, setPopularPage] = useState(1);
-
-  const totalFeaturedPages = Math.max(1, Math.ceil(featuredServices.length / 4));
-  const currentFeatured = featuredServices.slice((featuredPage - 1) * 4, featuredPage * 4);
 
   const totalPopularPages = Math.max(1, Math.ceil(popularItems.length / 4));
   const currentPopular = popularItems.slice((popularPage - 1) * 4, popularPage * 4);
-
-  useEffect(() => {
-    if (featuredPage > totalFeaturedPages) {
-      setFeaturedPage(totalFeaturedPages);
-    }
-  }, [totalFeaturedPages, featuredPage]);
 
   useEffect(() => {
     if (popularPage > totalPopularPages) {
@@ -194,13 +184,14 @@ export default function Index() {
       await Promise.all([
         refreshAuth(),
         refetch({ force: true }),
+        refetchServices({ force: true }),
       ]);
     } catch (error) {
       console.log("Error refreshing home:", error);
     } finally {
       setRefreshing(false);
     }
-  }, [refreshAuth, refetch]);
+  }, [refreshAuth, refetch, refetchServices]);
 
   const refreshAuthRef = useRef(refreshAuth);
   refreshAuthRef.current = refreshAuth;
@@ -272,11 +263,7 @@ export default function Index() {
     item.badge?.toLowerCase().includes(q)
   );
 
-  const filteredFeaturedServices = featuredServices.filter(item =>
-    item.name?.toLowerCase().includes(q) ||
-    item.provider?.toLowerCase().includes(q) ||
-    item.tag?.toLowerCase().includes(q)
-  );
+  const foundServices = canBookService ? homeServices.filter((item) => item.canBook && `${item.name} ${item.skillName}`.toLowerCase().includes(q)) : [];
 
   const filteredServiceTiles = serviceTiles.filter(item =>
     item.name?.toLowerCase().includes(q)
@@ -293,7 +280,7 @@ export default function Index() {
 
   const totalResultsCount =
     (selectedFilter === "all" || selectedFilter === "products" ? filteredPopular.length : 0) +
-    (selectedFilter === "all" || selectedFilter === "services" ? filteredFeaturedServices.length + filteredServiceTiles.length : 0) +
+    (selectedFilter === "all" || selectedFilter === "services" ? foundServices.length + filteredServiceTiles.length : 0) +
     (selectedFilter === "all" || selectedFilter === "digital" ? filteredDigitalServices.length : 0) +
     (selectedFilter === "all" || selectedFilter === "shops" ? filteredShopCategories.length : 0);
 
@@ -853,29 +840,8 @@ export default function Index() {
                     </TouchableOpacity>
                   ))}
 
-                  {/* Matching Featured Services */}
-                  {(selectedFilter === "all" || selectedFilter === "services") && filteredFeaturedServices.map((service) => (
-                    <TouchableOpacity
-                      key={`search-serv-${service.id}`}
-                      onPress={() => handleProtectedAction()}
-                      className="w-full bg-white rounded-2xl p-4 shadow-sm border border-[#e2e8f0]"
-                    >
-                      <View className="flex-row items-center justify-between mb-1.5">
-                        <View className="flex-row items-center gap-2">
-                          <Text className="text-2xl">{service.emoji}</Text>
-                          <View>
-                            <Text className="font-bold text-base text-foreground">{service.name}</Text>
-                            <Text className="text-xs text-muted-foreground">{service.provider}</Text>
-                          </View>
-                        </View>
-                        <Text className="text-primary font-bold text-base">{service.price}</Text>
-                      </View>
-                      <View className="flex-row items-center justify-between mt-2 pt-2 border-t border-slate-100">
-                        <Text className="text-xs font-semibold text-slate-600">{service.provider}</Text>
-                        <Text className="text-[10px] bg-slate-100 px-2 py-0.5 rounded font-medium text-slate-600">{service.tag}</Text>
-                      </View>
-                    </TouchableOpacity>
-                  ))}
+                  {/* Matching home services */}
+                  {(selectedFilter === "all" || selectedFilter === "services") && foundServices.map((service) => <HomeServiceRow key={`search-serv-${service.id}`} service={service} />)}
 
                   {/* Matching Digital Services */}
                   {(selectedFilter === "all" || selectedFilter === "digital") && filteredDigitalServices.map((digital, i) => {
@@ -1573,198 +1539,7 @@ export default function Index() {
                 )}
               </View>
 
-              {/* Featured Services */}
-              {canBookService && (
-              <View className="mb-10">
-                <View className="flex-row items-center justify-between mb-4">
-                  <View className="flex-1 mr-2">
-                    <View className="flex-row items-center">
-                      <Sparkles size={20} color="#2563eb" />
-                      <Text className="text-lg font-bold ml-2 text-slate-900">Featured Services</Text>
-                    </View>
-                    <Text className="text-xs text-slate-500 mt-0.5">
-                      Verified local service professionals for your home & business
-                    </Text>
-                  </View>
-                  <TouchableOpacity
-                    activeOpacity={0.7}
-                    onPress={() => router.push('/services' as any)}
-                    className="flex-row items-center py-1.5 px-3 rounded-full bg-blue-50 border border-blue-200 flex-shrink-0"
-                  >
-                    <Text className="text-xs font-bold text-primary mr-1">See all</Text>
-                    <ArrowRight size={13} color="#2563eb" />
-                  </TouchableOpacity>
-                </View>
-
-                <View className="gap-y-4">
-                  {currentFeatured.length === 0 ? (
-                    <View className="bg-white rounded-2xl p-6 items-center justify-center border border-slate-200">
-                      <Sparkles size={28} color="#94a3b8" />
-                      <Text className="text-sm font-bold text-slate-700 mt-2">
-                        No featured services yet
-                      </Text>
-                      <Text className="text-xs text-slate-400 text-center mt-1">
-                        Explore all services in the Services section.
-                      </Text>
-                    </View>
-                  ) : (
-                    currentFeatured.map((service) => {
-                      const isTopRated = (service.rating && service.rating >= 4.85);
-                      const coverUrl = getManualServiceCoverImage({
-                        category: service.category || service.tag,
-                        title: service.title || service.name,
-                      });
-
-                      return (
-                        <TouchableOpacity
-                          key={service.id}
-                          activeOpacity={0.85}
-                          onPress={() =>
-                            router.push({
-                              pathname: '/services',
-                              params: {
-                                category: service.category || service.tag,
-                                service: service.title || service.name,
-                              },
-                            } as any)
-                          }
-                          className="bg-white rounded-2xl p-4 shadow-sm border border-[#e2e8f0]"
-                        >
-                          {/* Service Cover Photo with Tap to Enlarge */}
-                          <TouchableOpacity
-                            activeOpacity={0.9}
-                            onPress={(e) => {
-                              e.stopPropagation();
-                              setEnlargedImage({
-                                url: coverUrl,
-                                title: service.title || service.name,
-                                subtitle: `By ${service.providerName || service.provider}${service.location ? ` • ${service.location}` : ''}`,
-                                badge: service.category || service.tag || 'Service',
-                                price: service.priceLabel || service.price || '',
-                              });
-                            }}
-                            className="relative rounded-xl overflow-hidden mb-3 border border-slate-200/80"
-                          >
-                            <LazyImage
-                              source={{ uri: coverUrl }}
-                              style={{ width: '100%', height: 115 }}
-                              contentFit="cover"
-                              loaderColor="#2563eb"
-                            />
-                            <View className="absolute top-2 right-2 bg-black/60 px-2 py-0.5 rounded-full flex-row items-center gap-1 border border-white/20">
-                              <Maximize2 size={10} color="#ffffff" />
-                              <Text className="text-[10px] font-bold text-white">Tap to Enlarge</Text>
-                            </View>
-                            <View className="absolute bottom-2 left-2 bg-blue-600/90 px-2 py-0.5 rounded-full">
-                              <Text className="text-[10px] font-bold text-white">{service.category || service.tag}</Text>
-                            </View>
-                          </TouchableOpacity>
-
-                          <View className="flex-row items-start justify-between mb-1.5">
-                            <View className="flex-1 mr-2">
-                              <Text className="font-bold text-base text-slate-900" numberOfLines={1}>
-                                {service.title || service.name}
-                              </Text>
-                              <Text className="text-xs text-slate-500 mt-0.5">
-                                {service.providerName || service.provider}
-                                {service.location ? ` · ${service.location}` : ''}
-                              </Text>
-                            </View>
-                            <Text className="text-primary font-bold text-base">
-                              {service.priceLabel || service.price}
-                            </Text>
-                          </View>
-
-                          <View className="flex-row items-center justify-between pt-2.5 mt-1 border-t border-slate-100">
-                            <View className="flex-row items-center">
-                              <Text className="text-xs text-slate-500">Verified Professional</Text>
-                            </View>
-                            <View className="flex-row items-center">
-                              <Text className="text-xs font-bold text-primary mr-1">Book / View</Text>
-                              <ArrowRight size={14} color="#2563eb" />
-                            </View>
-                          </View>
-                        </TouchableOpacity>
-                      );
-                    })
-                )}
-                </View>
-
-                {totalFeaturedPages > 1 && (
-                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 16, paddingHorizontal: 6, paddingVertical: 8, backgroundColor: '#f8fafc', borderRadius: 16, borderWidth: 1, borderColor: '#e2e8f0' }}>
-                    <TouchableOpacity
-                      disabled={featuredPage <= 1}
-                      onPress={() => setFeaturedPage((p) => Math.max(1, p - 1))}
-                      activeOpacity={0.7}
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        paddingHorizontal: 12,
-                        paddingVertical: 6,
-                        borderRadius: 12,
-                        borderWidth: 1,
-                        borderColor: '#e2e8f0',
-                        backgroundColor: featuredPage <= 1 ? '#f1f5f9' : '#ffffff',
-                        opacity: featuredPage <= 1 ? 0.4 : 1,
-                      }}
-                    >
-                      <ChevronLeft size={16} color={featuredPage <= 1 ? '#94a3b8' : '#1e293b'} />
-                      <Text style={{ fontSize: 12, fontWeight: '600', marginLeft: 4, color: featuredPage <= 1 ? '#94a3b8' : '#334155' }}>
-                        Prev
-                      </Text>
-                    </TouchableOpacity>
-
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                      {Array.from({ length: totalFeaturedPages }).map((_, idx) => {
-                        const pageNum = idx + 1;
-                        const isActive = featuredPage === pageNum;
-                        return (
-                          <TouchableOpacity
-                            key={pageNum}
-                            onPress={() => setFeaturedPage(pageNum)}
-                            activeOpacity={0.7}
-                            style={{
-                              width: 28,
-                              height: 28,
-                              borderRadius: 14,
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              backgroundColor: isActive ? '#2563eb' : 'transparent',
-                            }}
-                          >
-                            <Text style={{ fontSize: 12, fontWeight: '700', color: isActive ? '#ffffff' : '#475569' }}>
-                              {pageNum}
-                            </Text>
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </View>
-
-                    <TouchableOpacity
-                      disabled={featuredPage >= totalFeaturedPages}
-                      onPress={() => setFeaturedPage((p) => Math.min(totalFeaturedPages, p + 1))}
-                      activeOpacity={0.7}
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        paddingHorizontal: 12,
-                        paddingVertical: 6,
-                        borderRadius: 12,
-                        borderWidth: 1,
-                        borderColor: '#e2e8f0',
-                        backgroundColor: featuredPage >= totalFeaturedPages ? '#f1f5f9' : '#ffffff',
-                        opacity: featuredPage >= totalFeaturedPages ? 0.4 : 1,
-                      }}
-                    >
-                      <Text style={{ fontSize: 12, fontWeight: '600', marginRight: 4, color: featuredPage >= totalFeaturedPages ? '#94a3b8' : '#334155' }}>
-                        Next
-                      </Text>
-                      <ChevronRight size={16} color={featuredPage >= totalFeaturedPages ? '#94a3b8' : '#1e293b'} />
-                    </TouchableOpacity>
-                  </View>
-                )}
-              </View>
-              )}
+              {canBookService && <FeaturedHomeServices services={homeServices} />}
 
               {/* Sponsored Shops near you */}
               <View className="mb-8">

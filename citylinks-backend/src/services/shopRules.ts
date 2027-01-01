@@ -90,4 +90,4 @@ export const LISTED = { status: { not: SUSPENDED } } satisfies Prisma.ShopWhereI
 export type PendingChange = { name?: string; category?: string; sentAt: string } & Partial<Licence>;
 export const pendingOf = (shop: { pendingChange: Prisma.JsonValue }) => shop.pendingChange as unknown as PendingChange | null;
 /** The fields that only the owner and staff read */
-export const PRIVATE = { ownerId: false, foodLicencePhoto: false, pendingChange: false, suspendReason: false } as const;
+export const PRIVATE = { ownerId: false, ownerEmail: false, foodLicencePhoto: false, pendingChange: false, suspendReason: false } as const;

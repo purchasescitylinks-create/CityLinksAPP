@@ -15,6 +15,7 @@ import { holdsRole, PartnerRole, PARTNER_ROLES } from '../services/ownership';
 import { openPartnerWork, openWork } from '../services/openWork';
 import { pendingOf, PRIVATE } from '../services/shopRules';
 import { verifyGoogleToken, upsertGoogleUser } from '../services/googleAuthService';
+import { handOver } from '../services/shopReview';
 import { deleteMultipleCloudflareImages, handleImageReplacement } from '../utils/cloudflareImages';
 
 const router = express.Router();
@@ -296,6 +297,7 @@ router.post('/verify-otp', async (req, res) => {
       where: { email },
       data: { isVerified: true, otp: null, otpExpiresAt: null },
     });
+    const owner = await handOver(user);
 
     // Check if user has already completed profile setup
     const isProfileComplete = Boolean(user.firstName || user.phone);
@@ -305,7 +307,7 @@ router.post('/verify-otp', async (req, res) => {
       message: 'Verification successful', 
       token, 
       isProfileComplete,
-      user: publicUser(user),
+      user: publicUser(owner),
     });
   } catch (err: any) {
     res.status(500).json({ error: err.message || 'Internal server error' });
@@ -347,7 +349,7 @@ router.post('/login', async (req, res) => {
       message: 'Login successful',
       token,
       isProfileComplete,
-      user: publicUser(user),
+      user: publicUser(await handOver(user)),
     });
   } catch (err: any) {
     res.status(500).json({ error: err.message || 'Internal server error' });

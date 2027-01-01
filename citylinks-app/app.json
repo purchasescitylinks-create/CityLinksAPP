@@ -2,7 +2,7 @@
   "expo": {
     "name": "CityLinks",
     "slug": "linkbek",
-    "version": "1.2.3",
+    "version": "1.2.4",
     "orientation": "portrait",
     "icon": "./assets/images/logo.png",
     "scheme": "citylinksapp",
@@ -18,7 +18,7 @@
     },
     "android": {
       "package": "com.citylinks.app",
-      "versionCode": 5,
+      "versionCode": 6,
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#ffffff",

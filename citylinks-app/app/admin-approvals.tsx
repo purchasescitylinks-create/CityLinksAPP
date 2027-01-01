@@ -29,6 +29,7 @@ import {
 import { useToast } from '../context/ToastContext';
 import { useJoinRequests, JoinRequestItem } from '../queries/marketplaceQueries';
 import { apiClient } from '../api/apiClient';
+import { StaffLinks } from '../components/StaffLinks';
 import { ActionButton, AskSheet, Notice, Question } from '../components/orders/OrderParts';
 import { dayOf } from '../services/licence';
 import { AppRefreshControl } from '../components/ui/RefreshableScrollView';
@@ -139,6 +140,7 @@ export default function AdminApprovalsScreen() {
         </View>
 
         <View className="mb-4"><ActionButton kind="plain" label="Shop Review: Changes, Products, Licences" onPress={() => router.push('/shop-review' as any)} /></View>
+        <View className="mb-4 gap-y-3"><StaffLinks /></View>
 
         {/* Filter Tabs */}
         <View

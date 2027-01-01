@@ -1,10 +1,12 @@
 import express, { NextFunction, Response } from 'express';
 import { prisma } from '../lib/prisma';
-import { authenticateToken, AuthenticatedRequest } from '../middleware/auth';
+import { authenticateToken, AuthenticatedRequest, requireAdmin } from '../middleware/auth';
 import { invalidateCache } from '../middleware/cache';
 import { allowAttempt, clearAttempts, limitTo, TOO_MANY } from '../middleware/limit';
 import { requireFeature } from '../services/features';
-import { accept, availabilityOf, book, bookingFor, cancel, decline, findWorkers, listBookings, NotPossible, rate, saveAvailability, useCode } from '../services/bookings';
+import { accept, availabilityOf, book, bookingFor, cancel, decline, findTimes, findWorkers, listBookings, rate, saveAvailability, useCode } from '../services/bookings';
+import { addHomeService, changeHomeService, listHomeServices, SKILLS } from '../services/homeServices';
+import { NotPossible } from '../services/notPossible';
 import { holdsRole } from '../services/ownership';
 import { reviewOf } from '../services/ratings';
 
@@ -24,7 +26,18 @@ const answer = (run: (req: AuthenticatedRequest) => Promise<object>, status = 20
 // GET /api/service-bookings/workers?category=Plumber&date=2027-01-02&latitude=…&longitude=… - Who can come on that day
 router.get('/workers', limitTo('workers', 300, 10), answer(async (req) => ({ workers: await findWorkers(req.query) })));
 
+// GET /api/service-bookings/times?homeServiceId=…&date=2027-01-02&latitude=…&longitude=… - When somebody is free for it
+router.get('/times', limitTo('workers', 300, 10), answer(async (req) => ({ times: await findTimes(req.query) })));
+
+// What can be booked, with the price of each
+router.get('/services', limitTo('home-services', 300, 10), answer(async () => ({ services: await listHomeServices(false) })));
+
 router.use(authenticateToken);
+
+// Staff look after the list and the prices.
+router.get('/services/all', requireAdmin, answer(async () => ({ services: await listHomeServices(true), skills: SKILLS.map(({ id, name }) => ({ id, name })) })));
+router.post('/services', requireAdmin, answer(async (req) => ({ service: await addHomeService(req.body) }), 201));
+router.patch('/services/:id', requireAdmin, answer(async (req) => ({ service: await changeHomeService(String(req.params.id), req.body) })));
 
 const workerOnly = async (req: AuthenticatedRequest) => {
   if (!(await holdsRole(req.user!, 'MANUAL_SERVICE_PROVIDER'))) throw new NotPossible(403, 'Only approved service providers can do this.');

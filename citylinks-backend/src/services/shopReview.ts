@@ -1,10 +1,10 @@
-import { Prisma } from '@prisma/client';
+import { Prisma, Role } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { invalidateCache } from '../middleware/cache';
 import { deleteMultipleCloudflareImages } from '../utils/cloudflareImages';
 import { createAndSendNotification } from './notificationService';
 import { nameIsTaken } from './ownership';
-import { daysLeft, isExpired, LISTED, needsFoodLicence, pendingOf, PRIVATE, refusal, SUSPENDED } from './shopRules';
+import { daysLeft, isExpired, LICENCE_MISSING, LISTED, needsFoodLicence, pendingOf, PRIVATE, readLicence, refusal, SUSPENDED } from './shopRules';
 
 /** What staff decide about shops that are already approved: changes, doubtful products and suspensions. */
 
@@ -24,6 +24,92 @@ export async function addCategory(name: string) {
   if (!known) await prisma.categoryTile.create({ data: { name, type: 'shop_category', color: '#ea580c', iconName: 'Store' } });
 }
 
+// --- Shops that staff add themselves ---
+
+/**
+ * For owners who did not apply. The shop belongs to the account with their e-mail address. Without such an account it
+ * waits, closed for orders, until somebody proves the address by signing in with it.
+ */
+export async function addShop(body: any) {
+  const text = (value: unknown, name: string, max: number) => {
+    const clean = typeof value === 'string' ? value.trim() : '';
+    if (!clean || clean.length > max) throw new Refused(400, clean ? `${name} is too long` : `${name} is missing`);
+    return clean;
+  };
+  const name = text(body?.name, 'The name of the shop', 100);
+  const category = text(body.category, 'The category', 60);
+  const address = text(body.address, 'The address', 300);
+  const phone = text(body.phone, 'The phone number', 20).replace(/[\s()-]/g, '').replace(/^(\+?91|0)(?=\d{10}$)/, '');
+  const email = text(body.ownerEmail, 'The e-mail address of the owner', 200).toLowerCase();
+  if (!/^[6-9]\d{9}$/.test(phone)) throw new Refused(400, 'Enter a valid 10-digit mobile number');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Refused(400, 'Enter a valid e-mail address of the owner');
+  const imageUrl = body.imageUrl ? text(body.imageUrl, 'The photo', 1000) : null;
+  if (imageUrl && !/^https?:\/\/\S+$/.test(imageUrl)) throw new Refused(400, 'The photo must be a link');
+  const [latitude, longitude] = [body.latitude ?? null, body.longitude ?? null];
+  const onMap = typeof latitude === 'number' && Math.abs(latitude) <= 90 && typeof longitude === 'number' && Math.abs(longitude) <= 180;
+  if (!onMap && (latitude !== null || longitude !== null)) throw new Refused(400, 'The place on the map is not valid');
+
+  const refused = refusal(name, category);
+  if (refused) throw new Refused(400, refused);
+  const licence = readLicence(body);
+  if (typeof licence === 'string') throw new Refused(400, licence);
+  if (!licence && needsFoodLicence(category, name)) throw new Refused(400, LICENCE_MISSING);
+
+  const same = { equals: name, mode: 'insensitive' as const };
+  const [named, applied, waiting] = await Promise.all([
+    nameIsTaken(name, ''), prisma.joinRequest.count({ where: { shopName: same, role: 'MERCHANT', status: 'PENDING' } }), prisma.shop.count({ where: { ownerEmail: email } }),
+  ]);
+  if (named) throw new Refused(409, 'Another business already uses this name.');
+  if (applied) throw new Refused(409, 'This shop has applied already. Approve its application instead.');
+  if (waiting) throw new Refused(409, 'Another shop waits for the same owner already.');
+
+  const owner = await prisma.user.findFirst({ where: { email: { equals: email, mode: 'insensitive' }, isVerified: true } });
+  if (owner) await mayOwn(owner);
+  const shop = await prisma.shop.create({
+    data: { name, category, address, location: address, phone, email, ownerEmail: email, imageUrl, latitude, longitude, status: 'Approved', isPaused: true, ...(licence ?? {}) }, omit: PRIVATE,
+  });
+  await addCategory(category);
+  if (owner) await handOver(owner);
+  invalidateCache();
+  return { shop: { id: shop.id, name }, hasOwner: !!owner };
+}
+
+/** Each person has one shop, and a new role would lock staff out. */
+async function mayOwn(user: { id: string; role: Role }) {
+  if (user.role === 'SUPER_ADMIN' || user.role === 'DEVELOPER') throw new Refused(409, 'This e-mail address belongs to staff. The owner needs their own account.');
+  const has = (await prisma.shop.count({ where: { ownerId: user.id } })) + (await prisma.joinRequest.count({ where: { userId: user.id, role: 'MERCHANT', status: { in: ['PENDING', 'APPROVED'] } } }));
+  if (has) throw new Refused(409, 'The person with this e-mail address already has a shop or has applied for one.');
+}
+
+/** Gives a shop that staff added to its owner, who has just proved the address. Returns the person with the role they have now. */
+export async function handOver<T extends { id: string; email: string; role: Role; phone: string | null }>(user: T): Promise<T> {
+  const shop = await prisma.shop.findFirst({ where: { ownerEmail: user.email.toLowerCase(), ownerId: null }, omit: PRIVATE });
+  if (!shop) return user;
+  try {
+    await mayOwn(user);
+  } catch (err) {
+    if (err instanceof Refused) return user; // staff see the shop without an owner
+    throw err;
+  }
+  const { foodLicence, foodLicenceExpiry, foodLicencePhoto, imageUrl, category, phone, name } = shop;
+  const given = await prisma.$transaction(async (tx) => {
+    const { count } = await tx.shop.updateMany({ where: { id: shop.id, ownerId: null, ownerEmail: shop.ownerEmail }, data: { ownerId: user.id, ownerEmail: null, isPaused: false } });
+    if (!count) return false; // another sign-in at the same moment
+    await tx.joinRequest.create({
+      data: {
+        userId: user.id, shopName: name, description: 'Added by our team', role: 'MERCHANT', serviceType: category, location: shop.address || shop.location, phone, email: user.email, imageUrl,
+        foodLicence, foodLicenceExpiry, foodLicencePhoto, status: 'APPROVED', approvedAt: new Date(),
+      },
+    });
+    await tx.user.update({ where: { id: user.id }, data: { role: 'MERCHANT', ...(user.phone ? {} : { phone }) } });
+    return true;
+  });
+  if (!given) return user;
+  invalidateCache();
+  await tellOwner(user.id, '🎉 Your shop is ready', `Our team added ${name} for you. Add your products and opening hours, and customers can order.`);
+  return { ...user, role: 'MERCHANT', phone: user.phone || phone };
+}
+
 const find = async (id: string) => {
   const shop = await prisma.shop.findUnique({ where: { id }, omit: PRIVATE });
   if (!shop) throw new Refused(404, 'Shop not found');
@@ -39,6 +125,7 @@ export async function reviewList() {
     changes: shops.filter((s) => s.pendingChange),
     products,
     suspended: shops.filter((s) => s.status === SUSPENDED),
+    waiting: shops.filter((s) => s.ownerEmail && !s.ownerId), // added by staff, and the owner has not signed in yet
     withoutLicence: shops.filter((s) => s.status !== SUSPENDED && needsFoodLicence(s.category, s.name) && (!s.foodLicence || isExpired(s.foodLicenceExpiry))),
   };
 }

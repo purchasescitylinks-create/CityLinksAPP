@@ -1,3 +1,4 @@
+import { handOver } from './shopReview';
 import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import { OAuth2Client } from 'google-auth-library';
@@ -105,5 +106,5 @@ export async function upsertGoogleUser(profile: VerifiedGoogleProfile, forWebsit
 
   const token = signToken(user.id, forWebsite);
 
-  return { user, token, isProfileComplete };
+  return { user: await handOver(user), token, isProfileComplete };
 }

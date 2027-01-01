@@ -1,12 +1,15 @@
 /** A booked home service as citylinks-backend sends it. Each side gets only what it may see: the codes only the customer, the address the worker after accepting. */
 export interface ServiceBooking {
   id: string;
-  serviceId: string | null;
+  homeServiceId: string | null;
   serviceTitle: string;
   category: string;
   priceLabel: string;
   workerName: string;
   workerPhone?: string | null;
+  workerRating?: number | null;
+  /** No worker has accepted yet. The customer does not learn who is asked. */
+  searching?: boolean;
   userName: string | null;
   userPhone?: string | null;
   address?: string | null;
@@ -25,11 +28,24 @@ export interface ServiceBooking {
   feedback: string | null;
 }
 
-/** Somebody who can come, with the free hours of the chosen day */
-export interface Worker {
-  service: { id: string; title: string; providerName: string; rating: number | null; reviewCount?: number | null; priceLabel: string; location: string | null; category: string };
-  distanceKm: number | null;
-  slots: string[];
+/** What customers book, with the same price for every worker. Staff look after the list. */
+export interface HomeService {
+  id: string;
+  skill: string;
+  skillName: string;
+  /** The tile it belongs to, see serviceGroups.ts */
+  group: string;
+  name: string;
+  description: string;
+  price: number;
+  priceFrom: boolean;
+  priceLabel: string;
+  hours: number;
+  isActive: boolean;
+  /** A worker with this skill takes bookings. */
+  canBook?: boolean;
+  /** How many of them, for staff */
+  workers?: number;
 }
 
 export const BOOKING_STEPS = [['REQUESTED', 'Requested'], ['ACCEPTED', 'Accepted'], ['STARTED', 'Working'], ['COMPLETED', 'Done']];

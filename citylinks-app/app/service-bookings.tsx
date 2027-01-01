@@ -27,7 +27,7 @@ export default function ServiceBookingsScreen() {
     const customer = booking.userName || 'The customer';
     setQuestion({
       title: accepted ? 'Cancel this work?' : 'Decline this work?',
-      message: `${accepted ? `Call ${customer} first. ` : ''}${customer} has to find another worker. This cannot be undone.`,
+      message: `${accepted ? `Call ${customer} first. ` : ''}The work goes to another worker. This cannot be undone.`,
       yes: accepted ? 'Cancel Work' : 'Decline', no: accepted ? 'Keep Work' : 'Back', reasons: DECLINE_REASONS,
       onYes: (reason) => { void step.send(booking, 'decline', accepted ? 'You cancelled the work' : 'You declined the work', { reason }); },
     });
@@ -44,7 +44,7 @@ export default function ServiceBookingsScreen() {
           <View className="items-center py-16 px-6">
             <Clock size={40} color="#94a3b8" />
             <Text className="text-base font-bold text-slate-800 mt-3">No bookings yet</Text>
-            <Text className="text-xs text-slate-600 mt-1 text-center">Customers can book you in your working hours.</Text>
+            <Text className="text-xs text-slate-600 mt-1 text-center">You get requests in your working hours.</Text>
           </View>
         ) : bookings.map((booking) => {
           const busy = step.busy === booking.id;
@@ -52,7 +52,7 @@ export default function ServiceBookingsScreen() {
             <View key={booking.id} className="bg-white rounded-2xl p-4 border border-slate-200 mb-3.5">
               <BookingTop booking={booking} who={`${booking.userName ?? 'Customer'} • ${booking.priceLabel}`} extra={`${booking.distanceKm} km away`} />
               {booking.status === 'REQUESTED' && !!booking.answerBy && (
-                <Notice>{`Answer by ${dayTimeOf(booking.answerBy)}, or the request ends. You see the address and phone number after you accept.`}</Notice>
+                <Notice>{`Answer by ${dayTimeOf(booking.answerBy)}, or the request goes to another worker. You see the address and phone number after you accept.`}</Notice>
               )}
               {bookingClosed(booking) && !!booking.endReason && <Notice tone={booking.status === 'CANCELLED' ? 'red' : 'amber'}>{`${booking.status === 'CANCELLED' ? 'Cancelled' : 'Done'}: ${booking.endReason}.`}</Notice>}
               <Facts rows={[['Address', booking.address], ['Note', booking.note], ['Rating', booking.rating ? `${booking.rating} of 5${booking.feedback ? `: ${booking.feedback}` : ''}` : null]]} />

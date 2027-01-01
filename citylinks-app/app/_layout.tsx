@@ -87,6 +87,8 @@ function RootContent() {
         <Stack.Screen name="working-hours" options={{ title: 'Working Hours' }} />
         <Stack.Screen name="earnings" options={{ title: 'Earnings' }} />
         <Stack.Screen name="shop-review" options={{ title: 'Shops to Check' }} />
+        <Stack.Screen name="service-prices" options={{ title: 'Service Prices' }} />
+        <Stack.Screen name="add-shop" options={{ title: 'Add Shop' }} />
         <Stack.Screen name="oauthredirect" options={{ headerShown: false }} />
         <Stack.Screen name="+not-found" options={{ headerShown: false }} />
       </Stack>

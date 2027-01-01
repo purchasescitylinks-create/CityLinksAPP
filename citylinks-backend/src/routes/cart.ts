@@ -3,6 +3,7 @@ import { authenticateToken, optionalAuthToken, AuthenticatedRequest } from '../m
 import { prisma } from '../lib/prisma';
 import { getShopPhoneDisplayEnabled } from './admin';
 import { forSale } from '../services/stock';
+import { SUSPENDED } from '../services/shopRules';
 
 const router = express.Router();
 
@@ -178,8 +179,11 @@ router.post('/items', authenticateToken, async (req: AuthenticatedRequest, res) 
     // Verify product exists
     const product = await prisma.product.findUnique({
       where: { id: productId },
+      include: { shop: { select: { status: true } } },
     });
-    if (!product) {
+    // Taking less or nothing stays possible.
+    const withdrawn = product && (product.reviewReason || product.shop.status === SUSPENDED) && Number(quantity) > 0;
+    if (!product || withdrawn) {
       return res.status(404).json({ error: 'Product not found' });
     }
 

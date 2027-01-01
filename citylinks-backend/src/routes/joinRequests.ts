@@ -5,6 +5,8 @@ import { limitTo } from '../middleware/limit';
 import { Role } from '@prisma/client';
 import { createAndSendNotification } from '../services/notificationService';
 import { deleteMultipleCloudflareImages } from '../utils/cloudflareImages';
+import { addCategory } from '../services/shopReview';
+import { doubt, isExpired, LICENCE_MISSING, needsFoodLicence, readLicence, refusal } from '../services/shopRules';
 
 const router = Router();
 
@@ -102,6 +104,12 @@ router.post('/', authenticateToken, limitTo('apply', 20, 60), async (req: Authen
     const roleEnum = role as Role;
     const roleName = getRoleDisplayName(roleEnum);
 
+    const refused = refusal(shopName, serviceType, customService);
+    if (refused) return res.status(400).json({ error: refused });
+    const licence = role === Role.MERCHANT ? readLicence(req.body) : null;
+    if (typeof licence === 'string') return res.status(400).json({ error: licence });
+    if (role === Role.MERCHANT && !licence && needsFoodLicence(customService || serviceType, shopName)) return res.status(400).json({ error: LICENCE_MISSING });
+
     // 1. Check if user is already verified/active in this role
     const currentUser = await prisma.user.findUnique({ where: { id: userId } });
     if (!currentUser) {
@@ -175,30 +183,8 @@ router.post('/', authenticateToken, limitTo('apply', 20, 60), async (req: Authen
       });
     }
 
-    // If Shop Keeper (MERCHANT), validate and register category
+    // A new category gets into the filters when staff approve the shop.
     const finalCategory = (serviceType || 'Retail').trim();
-    if (role === Role.MERCHANT) {
-      if (customService && customService.trim()) {
-        const customCat = customService.trim();
-        // Register custom category in CategoryTile if not exists
-        const existingTile = await prisma.categoryTile.findFirst({
-          where: {
-            name: { equals: customCat, mode: 'insensitive' },
-            type: 'shop_category',
-          },
-        });
-        if (!existingTile) {
-          await prisma.categoryTile.create({
-            data: {
-              name: customCat,
-              type: 'shop_category',
-              color: '#ea580c',
-              iconName: 'Store',
-            },
-          });
-        }
-      }
-    }
 
     // Process transport multi-vehicle data if applicable
     const parseSafeFloat = (val: any): number | null => {
@@ -251,6 +237,7 @@ router.post('/', authenticateToken, limitTo('apply', 20, 60), async (req: Authen
         phone: phone.trim(),
         email: email.trim(),
         imageUrl: imageUrl ? imageUrl.trim() : null,
+        ...licence,
         drivingLicense: drivingLicense ? String(drivingLicense).trim().toUpperCase() : null,
         drivingLicensePhoto: drivingLicensePhoto ? String(drivingLicensePhoto).trim() : null,
         aadhaarNumber: aadhaarNumber ? String(aadhaarNumber).trim() : null,
@@ -364,7 +351,17 @@ router.get('/', authenticateToken, requireAdmin, async (req: AuthenticatedReques
       orderBy: { createdAt: 'desc' },
     });
 
-    return res.json(requests);
+    // What staff should look at before they approve
+    const warningsOf = (r: (typeof requests)[number]) => {
+      const word = refusal(r.shopName, r.serviceType) ?? doubt(`${r.shopName} ${r.serviceType ?? ''}`, r.description);
+      const food = r.role === Role.MERCHANT && !r.foodLicence && needsFoodLicence(r.serviceType, r.shopName, r.description);
+      return [
+        ...(word ? [refusal(r.shopName, r.serviceType) ? word : `Mentions "${word}". Check that nothing forbidden is sold.`] : []),
+        ...(food ? ['Seems to sell food, but sent no FSSAI licence.'] : []),
+        ...(isExpired(r.foodLicenceExpiry) ? ['The FSSAI licence has expired.'] : []),
+      ];
+    };
+    return res.json(requests.map((r) => ({ ...r, warnings: r.status === 'PENDING' ? warningsOf(r) : [] })));
   } catch (error: any) {
     console.error('Error fetching join requests:', error);
     return res.status(500).json({ error: 'Failed to fetch join requests.' });
@@ -405,6 +402,16 @@ router.patch('/:id/approve', authenticateToken, requireAdmin, async (req: Authen
       return res.status(409).json({ error: 'This applicant is staff. They need a separate account for a business.' });
     }
 
+    // Also for applications from before these rules
+    const refused = refusal(request.shopName, request.serviceType);
+    if (refused) return res.status(409).json({ error: refused });
+    if (request.role === Role.MERCHANT && needsFoodLicence(request.serviceType, request.shopName) && !request.foodLicence) {
+      return res.status(409).json({ error: 'This shop sells food but sent no FSSAI licence. Reject it and ask them to apply again with the licence.' });
+    }
+    if (isExpired(request.foodLicenceExpiry)) return res.status(409).json({ error: 'The FSSAI licence has expired. Reject the application and ask for the new one.' });
+    const { foodLicence, foodLicenceExpiry, foodLicencePhoto } = request;
+    const licence = foodLicence ? { foodLicence, foodLicenceExpiry, foodLicencePhoto, licenceReminded: null } : {};
+
     // 1. Update JoinRequest status
     const updatedRequest = await prisma.joinRequest.update({
       where: { id },
@@ -426,23 +433,7 @@ router.patch('/:id/approve', authenticateToken, requireAdmin, async (req: Authen
     if (request.role === Role.MERCHANT) {
       const shopCategory = request.serviceType || 'Retail';
 
-      // Also ensure CategoryTile exists so it appears in filters
-      const existingTile = await prisma.categoryTile.findFirst({
-        where: {
-          name: { equals: shopCategory, mode: 'insensitive' },
-          type: 'shop_category',
-        },
-      });
-      if (!existingTile) {
-        await prisma.categoryTile.create({
-          data: {
-            name: shopCategory,
-            type: 'shop_category',
-            color: '#ea580c',
-            iconName: 'Store',
-          },
-        });
-      }
+      await addCategory(shopCategory);
 
       if (!existingShop) {
         await prisma.shop.create({
@@ -458,6 +449,7 @@ router.patch('/:id/approve', authenticateToken, requireAdmin, async (req: Authen
             imageUrl: request.imageUrl || null,
             isPopular: true,
             isFeatured: false,
+            ...licence,
           },
         });
       } else {
@@ -471,6 +463,8 @@ router.patch('/:id/approve', authenticateToken, requireAdmin, async (req: Authen
             phone: request.phone,
             email: request.email,
             status: 'Approved',
+            suspendReason: null,
+            ...licence,
             imageUrl: request.imageUrl || existingShop.imageUrl,
           },
         });
@@ -733,6 +727,7 @@ router.delete('/:id', authenticateToken, async (req: AuthenticatedRequest, res: 
     const imagesToDelete: (string | null | undefined)[] = [
       request.imageUrl,
       request.drivingLicensePhoto,
+      request.foodLicencePhoto,
       request.aadhaarPhoto,
     ];
     await prisma.joinRequest.delete({ where: { id } });

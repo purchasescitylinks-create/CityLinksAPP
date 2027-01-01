@@ -33,6 +33,7 @@ import { prepareDatabase } from './services/ownership';
 import { assignDriversSoon, cancelUnaccepted, endWaiting } from './services/deliveries';
 import { businessNumbers, jobWorked } from './services/numbers';
 import { endUnansweredRides } from './services/rides';
+import { remindLicences } from './services/shopReview';
 import { listenForNews } from './lib/shared';
 import { invalidateCache } from './middleware/cache';
 import { forgetOldAttempts } from './middleware/limit';
@@ -92,11 +93,13 @@ app.use(answerErrors);
 
 /** With several processes, only the first one runs these. */
 function startJobs() {
+  remindLicences().catch((err) => console.error('[Jobs] remindLicences failed:', err)); // then every hour, below
   // Background job: Delete unverified users older than 1 hour and notifications older than 24 hours
   // Runs every hour
   setInterval(async () => {
     try {
       await forgetOldAttempts();
+      await remindLicences();
       const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
       const result = await prisma.user.deleteMany({
         where: {

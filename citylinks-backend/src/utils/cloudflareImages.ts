@@ -11,13 +11,13 @@ export async function imageInUse(imageId: string): Promise<boolean> {
   const imageUrl = { contains: imageId };
   const counts = await Promise.all([
     prisma.user.count({ where: { avatarUrl: imageUrl } }),
-    prisma.shop.count({ where: { imageUrl } }),
+    prisma.shop.count({ where: { OR: [{ imageUrl }, { foodLicencePhoto: imageUrl }, { pendingChange: { path: ['foodLicencePhoto'], string_contains: imageId } }] } }),
     prisma.product.count({ where: { imageUrl } }),
     prisma.service.count({ where: { imageUrl } }),
     prisma.digitalServiceProvider.count({ where: { imageUrl } }),
     prisma.deal.count({ where: { imageUrl } }),
     prisma.transportProvider.count({ where: { OR: [{ drivingLicensePhoto: imageUrl }, { aadhaarPhoto: imageUrl }] } }),
-    prisma.joinRequest.count({ where: { OR: [{ imageUrl }, { drivingLicensePhoto: imageUrl }, { aadhaarPhoto: imageUrl }] } }),
+    prisma.joinRequest.count({ where: { OR: [{ imageUrl }, { drivingLicensePhoto: imageUrl }, { aadhaarPhoto: imageUrl }, { foodLicencePhoto: imageUrl }] } }),
   ]);
   return counts.some((n) => n > 0);
 }

@@ -7,6 +7,7 @@ import { deleteCloudflareImage, handleImageReplacement } from '../utils/cloudfla
 import { authenticateToken, isAdmin, requireAdmin, AuthenticatedRequest } from '../middleware/auth';
 import { allowAttempt, TOO_MANY } from '../middleware/limit';
 import { holdsRole, mayChange, nameIsTaken } from '../services/ownership';
+import { LISTED, refusal } from '../services/shopRules';
 import { deduplicateDatabase } from '../services/deduplicationService';
 import { getShopPhoneDisplayEnabled } from './admin';
 
@@ -91,8 +92,8 @@ const seedMarketplaceIfEmpty = async () => {
         {
           entity_type: "shop",
           entity_id: "shop-2",
-          title: "Apollo Pharmacy & Healthcare",
-          subtitle: "Medicines, baby care & wellness essentials nearby",
+          title: "Little Steps Baby & Home Care",
+          subtitle: "Baby care, hygiene & home essentials nearby",
           link_url: "/shops",
           badge: "24x7",
           price_label: null,
@@ -342,6 +343,7 @@ router.get('/popular', async (req, res) => {
     const shops = await prisma.shop.findMany({
       where: {
         isSponsored: true,
+        ...LISTED,
       },
       include: {
         _count: { select: { products: true } },
@@ -455,7 +457,7 @@ router.get('/category-tiles', cacheResponse(300), async (req, res) => {
       }
     }
 
-    res.json(uniqueTiles);
+    res.json(uniqueTiles.filter((t) => !refusal(t.name)));
   } catch (err: any) {
     res.status(500).json({ error: err.message || 'Failed to fetch category tiles' });
   }
@@ -591,6 +593,8 @@ router.post('/digital-providers', authenticateToken, async (req: AuthenticatedRe
       return res.status(400).json({ error: 'Digital service domain / category is required' });
     }
 
+    const refused = refusal(name, serviceType);
+    if (refused) return res.status(400).json({ error: refused });
     if (!isAdmin(user) && (await nameIsTaken(name, user.id))) {
       return res.status(409).json({ error: 'Another business already uses this name.' });
     }
@@ -695,6 +699,8 @@ router.put('/digital-providers/:id', authenticateToken, async (req: Authenticate
 
     const existing = await changeableProvider(req, res);
     if (!existing) return;
+    const refused = refusal(name, serviceType);
+    if (refused) return res.status(400).json({ error: refused });
     if (name && !isAdmin(req.user) && (await nameIsTaken(name, req.user!.id))) {
       return res.status(409).json({ error: 'Another business already uses this name.' });
     }

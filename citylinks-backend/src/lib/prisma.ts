@@ -18,7 +18,7 @@ const client = new PrismaClient({
   adapter,
   // Internal: read them only where a route asks for them, so they never slip into an answer.
   omit: {
-    shop: { ownerId: true },
+    shop: { ownerId: true, foodLicencePhoto: true, pendingChange: true, suspendReason: true, licenceReminded: true },
     service: { ownerId: true },
     digitalServiceProvider: { ownerId: true },
     deal: { ownerId: true },

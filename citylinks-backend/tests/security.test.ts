@@ -57,13 +57,17 @@ async function partner(name: string, role: string, serviceType = 'Grocery'): Pro
   const p = await person(name);
   const business = `${name} Business ${run}`;
   const { joinRequest } = await want(201, p.token, 'POST', '/join-requests', {
-    shopName: business, description: 'x', role, location: 'Haveri', phone: p.phone, email: p.email, serviceType,
+    shopName: business, description: 'x', role, location: 'Haveri', phone: p.phone, email: p.email, serviceType, ...(role === 'MERCHANT' ? licence() : {}),
     ...(role === 'TRANSPORT' ? { aadhaarNumber: '234123412346', drivingLicense: 'KA01', vehicles: [{ vehicleType: 'Car', modelName: 'Swift', plateNumber: `KA${n}`, ratePerKm: 10, baseFare: 20 }] } : {}),
   });
   await want(403, p.token, 'PATCH', `/join-requests/${joinRequest.id}/approve`);
   await want(200, admin.token, 'PATCH', `/join-requests/${joinRequest.id}/approve`);
   return { ...p, business };
 }
+
+/** A food licence that is valid for another `days` */
+const inDays = (days: number) => new Date(Date.now() + 330 * 60_000 + days * 86_400_000).toISOString().slice(0, 10);
+const licence = (days = 400, number = '11223344556677') => ({ foodLicence: number, foodLicenceExpiry: inDays(days), foodLicencePhoto: 'https://photos.example.test/fssai.jpg' });
 
 /** Makes two equal orders two orders */
 const ref = () => ({ transactionRef: `T-${run}-${n++}` });
@@ -166,6 +170,8 @@ test('staff pages answer only staff', async () => {
     ['GET', '/join-requests'], ['POST', '/notifications/admin/send', { title: 'x', message: 'y' }], ['GET', '/notifications/test-firebase'],
     ['POST', '/marketplace/cleanup-duplicates'], ['POST', '/shops/categories', { name: 'x' }], ['PATCH', `/shops/${shopId}/toggle-sponsored`],
     ['PATCH', `/shops/${shopId}/toggle-featured`], ['PATCH', `/shops/${shopId}/toggle-popular`],
+    ['GET', '/shops/review'], ['PATCH', `/shops/${shopId}/suspend`, { suspended: true, reason: 'x' }], ['PATCH', `/shops/${shopId}/change`, { approve: true }],
+    ['PATCH', `/shops/${shopId}/products/${productId}/review`, { approve: true }],
   ];
   for (const [method, path, body] of staff) {
     await want(401, null, method, path, body);
@@ -1232,6 +1238,200 @@ test('nobody closes an account while others wait for it, and nothing is left beh
   assert.equal((await call(buyer.token, 'POST', '/orders', { shopId: own.id, items: [{ productId: item, quantity: 1 }] })).status, 404);
   assert.equal((await want(200, buyer.token, 'GET', '/orders/my-orders')).orders[0].shopName, seller.business); // the customer keeps the history
   await want(200, buyer.token, 'DELETE', '/auth/account');
+});
+
+// --- What may be sold, and who decides ---
+
+test('forbidden goods are found, and harmless things with similar words are not', async () => {
+  const { doubt, needsFoodLicence, readLicence, refusal } = await import('../src/services/shopRules');
+  for (const name of ['Ganja', 'GAN\u200bJA', 'Royal Wine Shop', 'Sri Medicals', 'City Pharmacy', 'Dolo 650', 'Cough_Syrup', 'Gold Flake cigarettes', 'e-cigarette', 'Diwali Crackers', 'Online betting', 'ಔಷಧಾಲಯ', 'पटाखे'])
+    assert.ok(refusal(name), name);
+  for (const name of ['Basmati Rice', 'Car cigarette lighter charger', 'Medicine box', 'Escorts tractor parts', 'Clay matka', 'Bar stool', 'Opiumless', 'ಮಧ್ಯಮ ಅಕ್ಕಿ', 'Sweet Home Furniture', 'Red chilli powder', ''])
+    assert.equal(refusal(name), null, name);
+  assert.deepEqual([doubt('Weed killer'), doubt('Toy gun'), doubt('Hand wash', 'Free of alcohol'), doubt('Kingfisher Beer'), doubt('Box', 'Keeps medicine box safe'), doubt('Soap', 'Not for cigarettes')], [null, 'gun', 'alcohol', 'beer', null, 'cigarettes']);
+  for (const name of ['Grocery', 'Groceries', 'Sri Ganesh Bakery', 'Fast Food', 'Hotel Ashoka', 'ಕಿರಾಣಿ ಅಂಗಡಿ']) assert.ok(needsFoodLicence(name), name);
+  for (const name of ['Hardware', 'Electronics', 'Price Point Mobiles', 'Retail']) assert.equal(needsFoodLicence(name), false, name);
+
+  assert.equal(readLicence({}), null);
+  assert.deepEqual(readLicence({ ...licence(0), foodLicence: '1122 3344 5566 77' }), licence(0)); // its last day still counts
+  for (const bad of [{ foodLicence: '123' }, { foodLicence: '91223344556677' }, { foodLicenceExpiry: inDays(-1) }, { foodLicenceExpiry: '2028-02-31' }, { foodLicenceExpiry: '2099-01-01' }, { foodLicencePhoto: '' }, { foodLicencePhoto: { not: 1 } }])
+    assert.equal(typeof readLicence({ ...licence(), ...bad }), 'string', JSON.stringify(bad));
+});
+
+test('a shop with forbidden goods cannot apply, and one with food needs a licence', async () => {
+  const p = await person('Applicant');
+  const form = { shopName: `Applicant Store ${run}`, description: 'x', role: 'MERCHANT', location: 'Haveri', phone: p.phone, email: p.email };
+  const apply = (status: number, more: object) => want(status, p.token, 'POST', '/join-requests', { ...form, ...more });
+  await apply(400, { serviceType: 'Others', customService: 'Medical Store' });
+  await apply(400, { serviceType: 'Retail', shopName: `Wine Shop ${run}` });
+  await want(400, p.token, 'POST', '/join-requests', { ...form, role: 'MANUAL_SERVICE_PROVIDER', serviceType: 'Escort service' });
+  assert.match((await apply(400, { serviceType: 'Groceries' })).error, /FSSAI/);
+  await apply(400, { serviceType: 'Groceries', ...licence(-1) });
+
+  const custom = `Kirana ${run}`;
+  const { joinRequest } = await apply(201, { serviceType: 'Others', customService: custom, ...licence(20), description: 'Also beer' });
+  const categories = () => want(200, null, 'GET', '/shops/categories');
+  assert.ok(!(await categories()).includes(custom)); // public only once staff agree
+  const seen = (await want(200, admin.token, 'GET', '/join-requests')).find((r: any) => r.id === joinRequest.id);
+  assert.match(seen.warnings.join(), /beer/);
+  await want(200, admin.token, 'PATCH', `/join-requests/${joinRequest.id}/approve`);
+  assert.ok((await categories()).includes(custom));
+  const own = (await want(200, p.token, 'GET', '/shops/my-shop')).shop;
+  assert.deepEqual([own.foodLicence, own.foodLicenceExpiry, own.needsFoodLicence, own.isOpen], ['11223344556677', inDays(20), true, true]);
+  const open = await want(200, null, 'GET', `/shops/${own.id}`);
+  for (const key of ['ownerId', 'foodLicencePhoto', 'pendingChange', 'suspendReason', 'licenceReminded']) assert.ok(!(key in open), key);
+
+  // Applications from before these rules
+  const old = (more: object) => prisma.joinRequest.create({ data: { userId: stranger.id, description: 'x', role: 'MERCHANT', location: 'x', phone: '1', email: 'x', shopName: `Old ${run}`, ...more } });
+  for (const row of [await old({ serviceType: 'Pharmacy' }), await old({ serviceType: 'Grocery' })]) {
+    await want(409, admin.token, 'PATCH', `/join-requests/${row.id}/approve`);
+    await want(200, admin.token, 'PATCH', `/join-requests/${row.id}/reject`, { reason: 'x' });
+  }
+  assert.equal((await want(200, stranger.token, 'GET', '/auth/profile')).role, 'CUSTOMER');
+});
+
+test('an approved shop changes its name, category and licence only with staff', async () => {
+  const seller = await partner('Changer', 'MERCHANT', 'Hardware');
+  const { id } = (await want(200, seller.token, 'GET', '/shops/my-shop')).shop;
+  const offer = (await want(201, seller.token, 'POST', '/deals', { title: 'Sale', discount: '5%', category: 'Shopping', merchantName: seller.business, broadcastNotification: false })).deal;
+  const save = (status: number, body: object) => want(status, seller.token, 'PUT', '/shops/my-shop', { id, ...body });
+  const mine = async () => (await want(200, seller.token, 'GET', '/shops/my-shop')).shop;
+  const decide = (status: number, body: object) => want(status, admin.token, 'PATCH', `/shops/${id}/change`, body);
+  const listed = async () => (await want(200, admin.token, 'GET', '/shops/review')).changes.some((s: any) => s.id === id);
+
+  await save(400, { category: 'Liquor' });
+  const same = await save(200, { name: seller.business, category: 'hardware', address: 'New Road' });
+  assert.deepEqual([same.waitsForStaff, same.shop.address, await listed()], [false, 'New Road', false]);
+  const name = `Renamed ${run}`;
+  assert.equal((await save(200, { name, phone: '9000000000' })).waitsForStaff, true);
+  await save(200, { category: 'Electronics', name: seller.business }); // added to the open change
+  assert.equal((await save(200, { category: 'Electronics' })).waitsForStaff, false); // the same again
+  let now = await mine();
+  assert.deepEqual([now.name, now.category, now.phone, now.pendingChange.name, now.pendingChange.category], [seller.business, 'Hardware', '9000000000', name, 'Electronics']);
+
+  await decide(409, { approve: true, sentAt: 'older' });
+  await decide(400, { approve: false, sentAt: now.pendingChange.sentAt });
+  await want(403, seller.token, 'PATCH', `/shops/${id}/change`, { approve: true, sentAt: now.pendingChange.sentAt });
+  const both = await Promise.all([1, 2].map(() => call(admin.token, 'PATCH', `/shops/${id}/change`, { approve: true, sentAt: now.pendingChange.sentAt })));
+  assert.deepEqual(both.map((r) => r.status).sort(), [200, 409]);
+  now = await mine(); // still found by its new name
+  assert.deepEqual([now.id, now.name, now.category, now.pendingChange], [id, name, 'Electronics', null]);
+  assert.equal((await prisma.deal.findUniqueOrThrow({ where: { id: offer.id } })).merchantName, name);
+
+  const renewed = licence(900, '21223344556677');
+  await save(200, renewed);
+  assert.equal((await mine()).foodLicence, '11223344556677');
+  await decide(200, { approve: false, sentAt: (await mine()).pendingChange.sentAt, reason: 'The photo is blurred' });
+  assert.equal(await prisma.notification.count({ where: { userId: seller.id, message: { contains: 'blurred' } } }), 1);
+  await save(200, renewed);
+  await decide(200, { approve: true, sentAt: (await mine()).pendingChange.sentAt });
+  assert.equal((await mine()).foodLicence, '21223344556677');
+
+  // To food without a licence
+  await prisma.shop.update({ where: { id }, data: { foodLicence: null, foodLicenceExpiry: null, foodLicencePhoto: null } });
+  assert.match((await save(400, { category: 'Bakery' })).error, /FSSAI/);
+  await save(200, { category: 'Bakery', ...licence() });
+  await want(200, admin.token, 'PUT', '/shops/my-shop', { id, name: seller.business }); // staff change it at once
+  assert.equal((await mine()).name, seller.business);
+});
+
+test('forbidden products are refused, and doubtful ones wait for staff', async () => {
+  const path = '/shops/my-shop/products';
+  await want(400, shop.token, 'POST', path, { name: 'Paracetamol 650', price: 10 });
+  await want(400, shop.token, 'PUT', `${path}/${productId}`, { name: 'Whisky' });
+  const add = async (name: string, description = '') => (await want(201, shop.token, 'POST', path, { name: `${name} ${run}`, price: 10, stock: 5, description })).product;
+  const visible = async (id: string) => [(await call(null, 'GET', `/shops/products/${id}`)).status === 200, (await want(200, null, 'GET', `/shops/${shopId}`)).products.some((p: any) => p.id === id)];
+  const review = (status: number, id: string, body: object) => want(status, admin.token, 'PATCH', `/shops/${shopId}/products/${id}/review`, body);
+
+  const toy = await add('Toy gun');
+  assert.deepEqual([toy.isActive, toy.reviewReason, await visible(toy.id)], [false, 'gun', [false, false]]);
+  await want(200, shop.token, 'PUT', `${path}/${toy.id}`, { isActive: true, price: 12 }); // the owner cannot open it
+  assert.deepEqual(await visible(toy.id), [false, false]);
+  await want(404, customer.token, 'POST', '/cart/items', { productId: toy.id, quantity: 1 });
+  await want(409, customer.token, 'POST', '/orders', { shopId, items: [{ productId: toy.id, quantity: 1 }], userLocation: { address: 'A' }, ...ref() });
+  assert.ok((await want(200, admin.token, 'GET', '/shops/review')).products.some((p: any) => p.id === toy.id && p.shop.id === shopId));
+  await review(200, toy.id, { approve: true });
+  await review(409, toy.id, { approve: true });
+  await want(200, shop.token, 'PUT', `${path}/${toy.id}`, { price: 15 });
+  assert.deepEqual(await visible(toy.id), [true, true]); // a new price needs no new look
+  await want(200, shop.token, 'PUT', `${path}/${toy.id}`, { description: 'Real bullets' });
+  assert.deepEqual(await visible(toy.id), [false, false]);
+  await want(200, shop.token, 'PUT', `${path}/${toy.id}`, { name: `Toy car ${run}`, description: 'Red' });
+  assert.deepEqual(await visible(toy.id), [true, true]);
+
+  const bad = await add('Drink', 'Like beer');
+  await review(400, bad.id, { approve: false });
+  await review(200, bad.id, { approve: false, reason: 'Alcohol' });
+  assert.equal(await prisma.product.count({ where: { id: bad.id } }), 0);
+  for (const [who, route, body] of [
+    [worker, '/services', { title: 'Hookah at home', category: 'Others', providerName: worker.business }],
+    [studio, '/marketplace/digital-providers', { name: studio.business, serviceType: 'Betting tips' }],
+    [shop, '/deals', { title: 'Free cigarettes', discount: '1', category: 'Shopping', merchantName: shop.business }],
+  ] as const) await want(400, who.token, 'POST', route, body);
+});
+
+test('a suspended shop is gone for customers, finishes its orders and cannot bring itself back', async () => {
+  await onlyOnline();
+  const placed = await newOrder();
+  const offer = (await want(201, shop.token, 'POST', '/deals', { title: `Hidden ${run}`, discount: '5%', category: 'Shopping', merchantName: shop.business, broadcastNotification: false })).deal;
+  const suspend = (status: number, body: object) => want(status, admin.token, 'PATCH', `/shops/${shopId}/suspend`, body);
+  const shown = async () => [
+    (await want(200, null, 'GET', '/shops')).some((s: any) => s.id === shopId), (await call(null, 'GET', `/shops/${shopId}`)).status === 200,
+    (await want(200, null, 'GET', `/shops/${shopId}/products`)).length > 0, (await call(null, 'GET', `/shops/products/${productId}`)).status === 200,
+    (await want(200, null, 'GET', '/marketplace/popular?limit=100')).some((s: any) => s.id === shopId), (await want(200, null, 'GET', `/deals?category=Shopping`)).some((d: any) => d.id === offer.id),
+  ];
+  await prisma.shop.update({ where: { id: shopId }, data: { isSponsored: true } });
+  assert.deepEqual(await shown(), Array(6).fill(true));
+  await suspend(400, { suspended: true });
+  await suspend(200, { suspended: true, reason: 'Sold fakes' });
+  await suspend(409, { suspended: true, reason: 'x' });
+  assert.deepEqual(await shown(), Array(6).fill(false));
+  await want(409, customer.token, 'POST', '/orders', { shopId, items: [{ productId, quantity: 1 }], userLocation: { address: 'A' }, ...ref() });
+  const own = (await want(200, shop.token, 'GET', '/shops/my-shop')).shop;
+  assert.deepEqual([own.status, own.suspendReason, own.isOpen], ['Suspended', 'Sold fakes', false]);
+  await byShop(200, placed.id, 'accept');
+  await byShop(200, placed.id, 'reject');
+  await want(403, shop.token, 'DELETE', `/shops/${shopId}`);
+  await want(403, shop.token, 'POST', '/deals', { title: 'x', discount: '5%', category: 'Shopping', merchantName: shop.business });
+  await want(200, shop.token, 'PUT', '/shops/my-shop', { id: shopId, isPaused: false, status: 'Approved' });
+  assert.equal((await want(200, shop.token, 'GET', '/shops/my-shop')).shop.status, 'Suspended');
+  assert.ok((await want(200, admin.token, 'GET', '/shops/review')).suspended.some((s: any) => s.id === shopId));
+  await suspend(200, { suspended: false });
+  assert.deepEqual(await shown(), Array(6).fill(true));
+  await want(200, shop.token, 'DELETE', `/deals/${offer.id}`);
+});
+
+test('a food licence that ends is announced, and after its last day the shop takes no orders', async () => {
+  const { remindLicences } = await import('../src/services/shopReview');
+  const set = (days: number) => prisma.shop.update({ where: { id: shopId }, data: { foodLicenceExpiry: inDays(days) } });
+  const notices = (title: RegExp) => prisma.notification.findMany({ where: { userId: shop.id } }).then((all) => all.filter((x) => title.test(x.title)).length);
+  const isOpen = async () => (await want(200, null, 'GET', `/shops/${shopId}`)).isOpen;
+  await set(31);
+  await remindLicences();
+  assert.equal(await notices(/Renew your food licence/), 0);
+  for (const [days, count] of [[30, 1], [7, 2], [0, 3]] as const) {
+    await set(days);
+    await Promise.all([remindLicences(), remindLicences()]);
+    await remindLicences();
+    assert.deepEqual([await notices(/Renew your food licence/), await isOpen()], [count, true], `${days} days`);
+  }
+  await set(-1);
+  await remindLicences();
+  assert.deepEqual([await notices(/licence expired/), await isOpen()], [1, false]);
+  await want(409, customer.token, 'POST', '/orders', { shopId, items: [{ productId, quantity: 1 }], userLocation: { address: 'A' }, ...ref() });
+  assert.ok((await want(200, admin.token, 'GET', '/shops/review')).withoutLicence.some((s: any) => s.id === shopId));
+  await set(400);
+  assert.equal(await isOpen(), true);
+});
+
+test('a shop that staff removed does not come back by itself', async () => {
+  const seller = await partner('Removed', 'MERCHANT', 'Hardware');
+  const { id } = (await want(200, seller.token, 'GET', '/shops/my-shop')).shop;
+  await want(200, admin.token, 'DELETE', `/shops/${id}`);
+  await want(404, seller.token, 'GET', '/shops/my-shop');
+  await want(403, seller.token, 'POST', '/auth/switch-role', { role: 'MERCHANT' });
+  assert.equal((await want(200, seller.token, 'GET', '/auth/profile')).role, 'CUSTOMER');
+  assert.equal(await prisma.shop.count({ where: { ownerId: seller.id } }), 0);
 });
 
 test('a live server adds no invented shops', async () => {

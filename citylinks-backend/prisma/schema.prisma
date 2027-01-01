@@ -61,28 +61,34 @@ model MarketplaceItem {
 }
 
 model Shop {
-  id           String    @id @default(uuid())
-  ownerId      String? // User who may change this record; empty: staff only
-  name         String
-  category     String    @default("Retail") // Retail, Grocery, Electronics, etc.
-  location     String // e.g. Haveri Region
-  phone        String // e.g. 9449084242
-  email        String?   @default("sachi.hvr@gmail.com")
-  status       String    @default("Approved") // Approved, Pending, etc.
-  latitude     Float?
-  longitude    Float?
-  address      String?
-  rating       Float?
-  reviewCount  Int?      @default(0)
-  isPopular    Boolean   @default(false)
-  isFeatured   Boolean   @default(false)
-  isSponsored  Boolean   @default(false)
-  imageUrl     String?
-  openingHours Json? // Seven days from Sunday, { open, close } or null for closed. Empty: always open
-  isPaused     Boolean   @default(false) // The owner takes no orders for now
-  products     Product[]
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  id                String    @id @default(uuid())
+  ownerId           String? // User who may change this record; empty: staff only
+  name              String
+  category          String    @default("Retail") // Retail, Grocery, Electronics, etc.
+  location          String // e.g. Haveri Region
+  phone             String // e.g. 9449084242
+  email             String?   @default("sachi.hvr@gmail.com")
+  status            String    @default("Approved") // Approved, ACTIVE or Suspended (hidden, takes no orders)
+  latitude          Float?
+  longitude         Float?
+  address           String?
+  rating            Float?
+  reviewCount       Int?      @default(0)
+  isPopular         Boolean   @default(false)
+  isFeatured        Boolean   @default(false)
+  isSponsored       Boolean   @default(false)
+  imageUrl          String?
+  openingHours      Json? // Seven days from Sunday, { open, close } or null for closed. Empty: always open
+  isPaused          Boolean   @default(false) // The owner takes no orders for now
+  suspendReason     String? // Why staff suspended it (status "Suspended")
+  foodLicence       String? // FSSAI number, for shops that sell food
+  foodLicenceExpiry String? // Last valid day, 2027-12-31. After it the shop takes no orders
+  foodLicencePhoto  String?
+  licenceReminded   String? // The last reminder that went out for the expiry
+  pendingChange     Json? // New name, category or licence that waits for staff, see services/shopRules.ts
+  products          Product[]
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
   @@index([category])
   @@index([status])
@@ -95,20 +101,21 @@ model Shop {
 }
 
 model Product {
-  id          String     @id @default(uuid())
-  shopId      String
-  shop        Shop       @relation(fields: [shopId], references: [id], onDelete: Cascade)
-  name        String // e.g. "Nut"
-  description String? // e.g. "Nut"
-  price       Float      @default(0)
-  unit        String     @default("piece") // piece, kg, pack, box, etc.
-  stock       Int        @default(100) // What the shop has, with what is held
-  heldStock   Int        @default(0) // Held for accepted orders that have not left the shop
-  imageUrl    String?
-  isActive    Boolean    @default(true)
-  cartItems   CartItem[]
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
+  id           String     @id @default(uuid())
+  shopId       String
+  shop         Shop       @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  name         String // e.g. "Nut"
+  description  String? // e.g. "Nut"
+  price        Float      @default(0)
+  unit         String     @default("piece") // piece, kg, pack, box, etc.
+  stock        Int        @default(100) // What the shop has, with what is held
+  heldStock    Int        @default(0) // Held for accepted orders that have not left the shop
+  imageUrl     String?
+  isActive     Boolean    @default(true)
+  reviewReason String? // The word staff have to check. Hidden from customers until then
+  cartItems    CartItem[]
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
 
   @@index([shopId])
   @@index([isActive])
@@ -453,6 +460,9 @@ model JoinRequest {
   drivingLicensePhoto String? // Optional photo of DL
   aadhaarNumber       String? // Encrypted, see src/lib/identity.ts
   aadhaarPhoto        String? // Optional photo of Aadhaar
+  foodLicence         String? // FSSAI number, for shops that sell food
+  foodLicenceExpiry   String? // 2027-12-31
+  foodLicencePhoto    String?
   vehiclePlate        String? // For Transport drivers (primary)
   vehicleModel        String? // For Transport drivers (primary)
   vehicleType         String? // Car, Bike, Auto, Taxi, Tempo, Truck, Other

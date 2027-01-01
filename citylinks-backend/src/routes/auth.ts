@@ -13,6 +13,7 @@ import { signToken } from '../lib/token';
 import { fromWebsite, visitorOf } from '../lib/visitor';
 import { holdsRole, PartnerRole, PARTNER_ROLES } from '../services/ownership';
 import { openPartnerWork, openWork } from '../services/openWork';
+import { pendingOf, PRIVATE } from '../services/shopRules';
 import { verifyGoogleToken, upsertGoogleUser } from '../services/googleAuthService';
 import { deleteMultipleCloudflareImages, handleImageReplacement } from '../utils/cloudflareImages';
 
@@ -835,7 +836,7 @@ router.delete('/role-account', authenticateToken, async (req: any, res) => {
 
     // Only records that belong to this account. A matching name, phone or e-mail is no proof.
     const requests = await prisma.joinRequest.findMany({ where: { userId: ownerId, role: targetRole } });
-    const shops = targetRole === 'MERCHANT' ? await prisma.shop.findMany({ where: { ownerId }, include: { products: true } }) : [];
+    const shops = targetRole === 'MERCHANT' ? await prisma.shop.findMany({ where: { ownerId }, include: { products: true }, omit: PRIVATE }) : [];
     const services = targetRole === 'MANUAL_SERVICE_PROVIDER' ? await prisma.service.findMany({ where: { ownerId } }) : [];
     const digital = targetRole === 'DIGITAL_SERVICE_PROVIDER' ? await prisma.digitalServiceProvider.findMany({ where: { ownerId } }) : [];
     const drivers = targetRole === 'TRANSPORT' ? await prisma.transportProvider.findMany({ where: { userId: ownerId } }) : [];
@@ -863,7 +864,8 @@ router.delete('/role-account', authenticateToken, async (req: any, res) => {
     ]);
 
     await deleteMultipleCloudflareImages([
-      ...requests.flatMap((r) => [r.imageUrl, r.aadhaarPhoto, r.drivingLicensePhoto]),
+      ...requests.flatMap((r) => [r.imageUrl, r.aadhaarPhoto, r.drivingLicensePhoto, r.foodLicencePhoto]),
+      ...shops.flatMap((s) => [s.foodLicencePhoto, pendingOf(s)?.foodLicencePhoto]),
       ...drivers.flatMap((d) => [d.aadhaarPhoto, d.drivingLicensePhoto]),
       ...[...shops, ...products, ...services, ...digital, ...deals].map((r) => r.imageUrl),
     ]);
@@ -895,7 +897,7 @@ router.delete('/account', authenticateToken, async (req: any, res) => {
     // Nobody could answer for these any more.
     const owned = { where: { ownerId: userId } };
     const [shops, services, digital, deals] = await Promise.all([
-      prisma.shop.findMany({ ...owned, include: { products: true } }), prisma.service.findMany(owned),
+      prisma.shop.findMany({ ...owned, include: { products: true }, omit: PRIVATE }), prisma.service.findMany(owned),
       prisma.digitalServiceProvider.findMany(owned), prisma.deal.findMany(owned),
     ]);
     const listed = [...shops, ...shops.flatMap((s) => s.products), ...services, ...digital];
@@ -916,7 +918,8 @@ router.delete('/account', authenticateToken, async (req: any, res) => {
 
     await deleteMultipleCloudflareImages([
       user.avatarUrl,
-      ...requests.flatMap((r) => [r.imageUrl, r.drivingLicensePhoto, r.aadhaarPhoto]),
+      ...requests.flatMap((r) => [r.imageUrl, r.drivingLicensePhoto, r.aadhaarPhoto, r.foodLicencePhoto]),
+      ...shops.flatMap((s) => [s.foodLicencePhoto, pendingOf(s)?.foodLicencePhoto]),
       ...drivers.flatMap((d) => [d.drivingLicensePhoto, d.aadhaarPhoto]),
       ...[...listed, ...deals].map((r) => r.imageUrl),
     ]);

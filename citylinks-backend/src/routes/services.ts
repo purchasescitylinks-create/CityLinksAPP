@@ -7,6 +7,7 @@ import { deleteCloudflareImage, handleImageReplacement } from '../utils/cloudfla
 import { authenticateToken, isAdmin, requireAdmin, AuthenticatedRequest } from '../middleware/auth';
 import { allowAttempt, TOO_MANY } from '../middleware/limit';
 import { holdsRole, mayChange, nameIsTaken } from '../services/ownership';
+import { refusal } from '../services/shopRules';
 
 const router = express.Router();
 
@@ -236,6 +237,8 @@ router.post('/', authenticateToken, async (req: AuthenticatedRequest, res) => {
       return res.status(400).json({ error: 'Provider name is required' });
     }
 
+    const refused = refusal(title, category);
+    if (refused) return res.status(400).json({ error: refused });
     if (!isAdmin(user) && (await nameIsTaken(providerName, user.id))) {
       return res.status(409).json({ error: 'Another business already uses this name.' });
     }
@@ -382,6 +385,8 @@ router.put('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => 
     const existing = await changeableService(req, res);
     if (!existing) return;
     const staff = isAdmin(req.user);
+    const refused = refusal(title);
+    if (refused) return res.status(400).json({ error: refused });
 
     const updated = await prisma.service.update({
       where: { id: existing.id },

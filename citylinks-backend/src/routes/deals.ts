@@ -7,6 +7,7 @@ import { deleteCloudflareImage, handleImageReplacement } from '../utils/cloudfla
 import { authenticateToken, isAdmin, AuthenticatedRequest } from '../middleware/auth';
 import { allowAttempt, TOO_MANY } from '../middleware/limit';
 import { holdsAnyRole, mayChange, nameIsTaken } from '../services/ownership';
+import { refusal, SUSPENDED } from '../services/shopRules';
 
 const router = express.Router();
 
@@ -104,7 +105,10 @@ router.get('/', cacheResponse(60), async (req, res) => {
       orderBy: { createdAt: 'desc' },
     });
 
-    res.json(deals);
+    if (all === 'true') return res.json(deals);
+    const suspended = await prisma.shop.findMany({ where: { status: SUSPENDED }, select: { name: true } });
+    const hidden = new Set(suspended.map((s) => s.name.trim().toLowerCase()));
+    res.json(deals.filter((d) => !hidden.has(d.merchantName.trim().toLowerCase())));
   } catch (err: any) {
     res.status(500).json({ error: err.message || 'Failed to fetch deals' });
   }
@@ -144,6 +148,11 @@ router.post('/', authenticateToken, async (req: AuthenticatedRequest, res) => {
       return res.status(400).json({ error: 'Merchant / store name is required' });
     }
 
+    const refused = refusal(title, category);
+    if (refused) return res.status(400).json({ error: refused });
+    if (!isAdmin(user) && (await prisma.shop.count({ where: { ownerId: user.id, status: SUSPENDED, name: { equals: merchantName.trim(), mode: 'insensitive' } } }))) {
+      return res.status(403).json({ error: 'Your shop is suspended, so it cannot publish offers.' });
+    }
     if (!isAdmin(user) && (await nameIsTaken(merchantName, user.id))) {
       return res.status(409).json({ error: 'Another business already uses this name.' });
     }
@@ -278,6 +287,8 @@ router.put('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => 
 
     const existingDeal = await changeableDeal(req, res);
     if (!existingDeal) return;
+    const refused = refusal(title, category);
+    if (refused) return res.status(400).json({ error: refused });
 
     const updated = await prisma.deal.update({
       where: { id: existingDeal.id },

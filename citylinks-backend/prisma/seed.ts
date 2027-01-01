@@ -358,11 +358,11 @@ export async function seedAll() {
       ],
     },
     {
-      name: 'Apollo Pharmacy & Healthcare',
+      name: 'Little Steps Baby & Home Care',
       category: 'Retail',
       location: 'Haveri Town',
       phone: '9448112255',
-      email: 'apollo.haveri@gmail.com',
+      email: 'littlesteps.haveri@gmail.com',
       status: 'Approved',
       latitude: 14.7955,
       longitude: 75.4005,

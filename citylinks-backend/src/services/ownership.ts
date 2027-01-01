@@ -57,6 +57,9 @@ export async function myShop(user: SignedInUser) {
       email: request?.email || user.email,
       imageUrl: request?.imageUrl || null,
       status: 'ACTIVE',
+      foodLicence: request?.foodLicence,
+      foodLicenceExpiry: request?.foodLicenceExpiry,
+      foodLicencePhoto: request?.foodLicencePhoto,
     },
   });
 }
@@ -102,6 +105,11 @@ export async function prepareDatabase() {
   await prisma.$executeRawUnsafe(`CREATE UNLOGGED TABLE IF NOT EXISTS "Attempt" ("key" TEXT PRIMARY KEY, "count" INTEGER NOT NULL, "resetAt" TIMESTAMPTZ NOT NULL)`);
   await prisma.$executeRawUnsafe(`ALTER TABLE "Shop" ADD COLUMN IF NOT EXISTS "openingHours" JSONB, ADD COLUMN IF NOT EXISTS "isPaused" BOOLEAN NOT NULL DEFAULT false`);
   await prisma.$executeRawUnsafe(`ALTER TABLE "Order" ADD COLUMN IF NOT EXISTS "missing" JSONB`);
+  for (const table of ['Shop', 'JoinRequest']) {
+    await prisma.$executeRawUnsafe(`ALTER TABLE "${table}" ADD COLUMN IF NOT EXISTS "foodLicence" TEXT, ADD COLUMN IF NOT EXISTS "foodLicenceExpiry" TEXT, ADD COLUMN IF NOT EXISTS "foodLicencePhoto" TEXT`);
+  }
+  await prisma.$executeRawUnsafe(`ALTER TABLE "Shop" ADD COLUMN IF NOT EXISTS "suspendReason" TEXT, ADD COLUMN IF NOT EXISTS "licenceReminded" TEXT, ADD COLUMN IF NOT EXISTS "pendingChange" JSONB`);
+  await prisma.$executeRawUnsafe(`ALTER TABLE "Product" ADD COLUMN IF NOT EXISTS "reviewReason" TEXT`);
   await sealAadhaarNumbers();
   await dropInventedRatings();
   const done: any[] = await prisma.$queryRawUnsafe(`SELECT 1 FROM "SystemSetting" WHERE "key" = 'OWNERS_LINKED'`);

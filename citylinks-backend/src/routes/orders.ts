@@ -7,6 +7,7 @@ import { refreshDriverRating, refreshShopRating, reviewOf } from '../services/ra
 import { mayChange, myShop } from '../services/ownership';
 import { FEE_RULE, flatFee, quote } from '../services/fees';
 import { openState } from '../services/hours';
+import { LISTED } from '../services/shopRules';
 import { forSale, moveOrder, reduceOrder, ShortStock, stockWarnings } from '../services/stock';
 import { prisma } from '../lib/prisma';
 import {
@@ -115,10 +116,13 @@ router.post('/', authenticateToken, limitTo('order-new', 30, 60), async (req: Au
     if (!isOpen) return res.status(409).json({ error: `${shopName}: ${closedNote}.` });
 
     // shortcut: the app can put products of several shops into one order, so the shop is not compared here.
-    const products = await prisma.product.findMany({ where: { id: { in: [...wanted.keys()] }, isActive: true } });
+    const products = await prisma.product.findMany({ where: { id: { in: [...wanted.keys()] }, isActive: true, reviewReason: null, shop: LISTED } });
     if (products.length !== wanted.size) {
       return res.status(409).json({ error: 'A product in your cart is not sold any more. Please remove it' });
     }
+    // The database answers in any order. The order lists them like the cart.
+    const places = [...wanted.keys()];
+    products.sort((a, b) => places.indexOf(a.id) - places.indexOf(b.id));
     const short = products.find((p) => forSale(p).stock < wanted.get(p.id)!);
     if (short) {
       const left = forSale(short).stock;

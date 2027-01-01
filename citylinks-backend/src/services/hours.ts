@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma/client';
+import { isExpired, SUSPENDED } from './shopRules';
 
 /** "09:00" to "21:00". A day that closes at or before it opens closes on the next day. */
 type Day = { open: string; close: string } | null; // null: closed all day
@@ -20,8 +21,8 @@ export function readHours(value: unknown): Hours | null | undefined {
 }
 
 /** Whether a shop takes orders at this moment, and what to tell customers when it does not. */
-export function openState(shop: { isPaused: boolean; openingHours: Prisma.JsonValue }, now = new Date()): { isOpen: boolean; closedNote: string | null } {
-  if (shop.isPaused) return { isOpen: false, closedNote: 'The shop takes no orders right now' };
+export function openState(shop: { isPaused: boolean; openingHours: Prisma.JsonValue; status?: string; foodLicenceExpiry?: string | null }, now = new Date()): { isOpen: boolean; closedNote: string | null } {
+  if (shop.isPaused || shop.status === SUSPENDED || isExpired(shop.foodLicenceExpiry, now)) return { isOpen: false, closedNote: 'The shop takes no orders right now' };
   const hours = readHours(shop.openingHours);
   if (!hours) return { isOpen: true, closedNote: null };
 

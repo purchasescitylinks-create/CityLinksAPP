@@ -2,7 +2,7 @@ import express from 'express';
 import { fromWebsite } from '../lib/visitor';
 import { allowAttempt, takeBack } from '../middleware/limit';
 
-/** Counts attempts for the website's middleware, whose copies on Vercel share no memory. */
+/** Counts attempts for the website's middleware, whose copies on other machines share no memory. */
 const router = express.Router();
 
 router.use((req, res, next) => {

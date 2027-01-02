@@ -7,13 +7,11 @@ import {
   ActivityIndicator,
   Animated,
   PanResponder,
-  Alert,
   Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
-import {
-  ArrowLeft, 
+import { 
   Bell,
   Sparkles,
   Package,
@@ -34,6 +32,7 @@ import { AppRefreshControl } from '../components/ui/RefreshableScrollView';
 import { triggerLocalNotification } from '../services/pushNotifications';
 import * as WebBrowser from 'expo-web-browser';
 import { useNotifications, NotificationItem } from '../queries/marketplaceQueries';
+import { HeaderButton, ScreenHeader } from '../components/ui/ScreenHeader';
 
 const isAppUpdate = (n: NotificationItem) => n.type === 'app_update' || /tap to update|new update/i.test(n.message);
 
@@ -140,7 +139,7 @@ const SwipeableNotificationCard: React.FC<SwipeableNotificationCardProps> = ({
           }}
         >
           <Trash2 size={20} color="#ffffff" />
-          <Text style={{ color: '#ffffff', fontSize: 10, fontWeight: '700', marginTop: 4 }}>
+          <Text style={{ color: '#ffffff', fontSize: 12, fontWeight: '700', marginTop: 4 }}>
             Delete
           </Text>
         </TouchableOpacity>
@@ -175,7 +174,7 @@ const SwipeableNotificationCard: React.FC<SwipeableNotificationCardProps> = ({
         >
           <View className="flex-row items-start">
             <View
-              className={`w-10 h-10 rounded-xl items-center justify-center border mr-3.5 flex-shrink-0 ${typeStyle.bg}`}
+              className={`w-10 h-10 rounded-xl items-center justify-center border mr-3 flex-shrink-0 ${typeStyle.bg}`}
             >
               {typeStyle.icon}
             </View>
@@ -195,7 +194,7 @@ const SwipeableNotificationCard: React.FC<SwipeableNotificationCardProps> = ({
               </View>
 
               <Text
-                className={`text-xs leading-5 mb-2.5 ${isUnread ? 'text-slate-700' : 'text-slate-500'
+                className={`text-xs leading-5 mb-2 ${isUnread ? 'text-slate-700' : 'text-slate-500'
                   }`}
               >
                 {notification.message}
@@ -216,12 +215,12 @@ const SwipeableNotificationCard: React.FC<SwipeableNotificationCardProps> = ({
                     flexDirection: 'row',
                     alignItems: 'center',
                     backgroundColor: '#7c3aed',
-                    paddingHorizontal: 14,
+                    paddingHorizontal: 16,
                     paddingVertical: 8,
                     borderRadius: 10,
                     alignSelf: 'flex-start',
-                    marginBottom: 10,
-                    gap: 6,
+                    marginBottom: 12,
+                    gap: 8,
                     shadowColor: '#7c3aed',
                     shadowOffset: { width: 0, height: 2 },
                     shadowOpacity: 0.25,
@@ -230,7 +229,7 @@ const SwipeableNotificationCard: React.FC<SwipeableNotificationCardProps> = ({
                   }}
                 >
                   <Rocket size={13} color="#ffffff" />
-                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#ffffff' }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#ffffff' }}>
                     Tap to Update App ➔
                   </Text>
                 </TouchableOpacity>
@@ -239,11 +238,11 @@ const SwipeableNotificationCard: React.FC<SwipeableNotificationCardProps> = ({
               <View className="flex-row items-center justify-between">
                 <View className="flex-row items-center">
                   <Clock size={11} color="#94a3b8" />
-                  <Text className="text-[11px] text-slate-400 font-medium ml-1">
+                  <Text className="text-xs text-slate-500 font-medium ml-1">
                     {formatRelativeTime(notification.createdAt)}
                   </Text>
-                  <Text className="text-slate-300 mx-1.5">·</Text>
-                  <Text className="text-[11px] font-semibold text-blue-600 capitalize">
+                  <Text className="text-slate-500 mx-2">·</Text>
+                  <Text className="text-xs font-semibold text-blue-600 capitalize">
                     {notification.type === 'app_update'
                       ? '🚀 App Update'
                       : notification.type === 'promo'
@@ -254,7 +253,7 @@ const SwipeableNotificationCard: React.FC<SwipeableNotificationCardProps> = ({
 
                 {/* Subtle swipe cue */}
                 <View className="flex-row items-center">
-                  <Text className="text-[9px] text-slate-300 font-medium mr-0.5">Swipe</Text>
+                  <Text className="text-xs text-slate-500 font-medium mr-1">Swipe</Text>
                   <ChevronLeft size={10} color="#cbd5e1" />
                 </View>
               </View>
@@ -568,50 +567,10 @@ export default function NotificationsScreen() {
     <View className="flex-1 bg-[#f8fafc]">
       {/* Header */}
       <SafeAreaView edges={['top']} className="bg-white border-b border-slate-200">
-        <View className="px-4 py-3 flex-row items-center justify-between">
-          <TouchableOpacity
-            activeOpacity={0.7}
-            onPress={() => router.back()}
-            className="flex-row items-center p-1"
-          >
-            <ArrowLeft size={20} color="#1e293b" />
-          </TouchableOpacity>
-
-          <View className="flex-row items-center">
-            <Bell size={20} color="#2563eb" />
-            <Text className="text-lg font-bold text-slate-900 ml-2">Notifications</Text>
-            {unreadCount > 0 && (
-              <View className="bg-red-500 rounded-full px-2 py-0.5 ml-2">
-                <Text className="text-xs font-bold text-white">{unreadCount}</Text>
-              </View>
-            )}
-          </View>
-
-          <View className="flex-row items-center gap-1.5">
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={handleSendTestNotification}
-              disabled={testingPush}
-              className="flex-row items-center bg-blue-50 border border-blue-200 rounded-full px-2.5 py-1"
-            >
-              <Sparkles size={13} color="#2563eb" />
-              <Text className="text-[11px] font-bold text-blue-600 ml-1">
-                {testingPush ? 'Testing...' : 'Test Alert'}
-              </Text>
-            </TouchableOpacity>
-
-            {unreadCount > 0 && (
-              <TouchableOpacity
-                activeOpacity={0.7}
-                onPress={handleMarkAllAsRead}
-                className="flex-row items-center p-1"
-              >
-                <CheckCheck size={15} color="#2563eb" />
-                <Text className="text-xs font-bold text-primary ml-1">Read all</Text>
-              </TouchableOpacity>
-            )}
-          </View>
-        </View>
+        <ScreenHeader title="Notifications" tag={unreadCount} right={<>
+              <HeaderButton label="Send a test alert" icon={Sparkles} busy={testingPush} onPress={handleSendTestNotification} />
+              {unreadCount > 0 && <HeaderButton label="Mark all as read" icon={CheckCheck} onPress={handleMarkAllAsRead} />}
+            </>} />
 
         {/* Tab Switcher & Swipe Hint */}
         <View className="flex-row items-center justify-between px-4 pt-1 pb-3">
@@ -619,7 +578,7 @@ export default function NotificationsScreen() {
             <TouchableOpacity
               activeOpacity={0.8}
               onPress={() => setActiveTab('all')}
-              className={`px-4 py-1.5 rounded-full border ${activeTab === 'all'
+              className={`px-4 py-2 rounded-full border ${activeTab === 'all'
                   ? 'bg-primary border-primary'
                   : 'bg-slate-50 border-slate-200'
                 }`}
@@ -635,7 +594,7 @@ export default function NotificationsScreen() {
             <TouchableOpacity
               activeOpacity={0.8}
               onPress={() => setActiveTab('unread')}
-              className={`px-4 py-1.5 rounded-full border ${activeTab === 'unread'
+              className={`px-4 py-2 rounded-full border ${activeTab === 'unread'
                   ? 'bg-primary border-primary'
                   : 'bg-slate-50 border-slate-200'
                 }`}
@@ -649,7 +608,7 @@ export default function NotificationsScreen() {
             </TouchableOpacity>
           </View>
 
-          <Text className="text-[10px] text-slate-400 font-medium">
+          <Text className="text-xs text-slate-500 font-medium">
             👈 Swipe left to clear
           </Text>
         </View>
@@ -669,7 +628,7 @@ export default function NotificationsScreen() {
             <View className="w-20 h-20 rounded-full bg-blue-50 items-center justify-center mb-4 border border-blue-100">
               <Inbox size={36} color="#3b82f6" />
             </View>
-            <Text className="text-xl font-bold text-slate-900 text-center mb-1.5">
+            <Text className="text-base font-bold text-slate-900 text-center mb-2">
               {activeTab === 'unread' ? 'No unread notifications' : 'No notifications yet'}
             </Text>
             <Text className="text-sm text-slate-500 text-center max-w-[280px] leading-5">
@@ -685,7 +644,7 @@ export default function NotificationsScreen() {
             initialNumToRender={6}
             maxToRenderPerBatch={4}
             windowSize={5}
-            contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 30 }}
+            contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 32 }}
             refreshControl={
               <AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
             }

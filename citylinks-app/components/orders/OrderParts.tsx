@@ -22,7 +22,7 @@ export function ActionButton({ label, onPress, kind = 'main', busy, disabled, ic
     >
       {busy ? <ActivityIndicator size="small" color={color} /> : Icon ? <Icon size={15} color={color} /> : null}
       {/* One line: Android rounds the width down and would drop the last word to a hidden second line */}
-      <Text numberOfLines={1} ellipsizeMode="clip" className={`text-xs font-extrabold ${text} ${busy || Icon ? 'ml-1.5' : ''}`}>{label}</Text>
+      <Text numberOfLines={1} ellipsizeMode="clip" className={`text-xs font-extrabold ${text} ${busy || Icon ? 'ml-2' : ''}`}>{label}</Text>
     </TouchableOpacity>
   );
 }
@@ -37,8 +37,8 @@ const TONES = {
 export function Badge({ label, tone }: { label: string; tone: keyof typeof TONES }) {
   const [box, text] = TONES[tone];
   return (
-    <View className={`px-2.5 py-1 rounded-full border self-start ${box}`}>
-      <Text className={`text-[11px] font-extrabold ${text}`}>{label}</Text>
+    <View className={`px-2 py-1 rounded-full border self-start ${box}`}>
+      <Text className={`text-xs font-extrabold ${text}`}>{label}</Text>
     </View>
   );
 }
@@ -65,7 +65,7 @@ export function ProgressLine({ steps: all, status: current }: { steps: string[][
             </View>
             <View className={`flex-1 h-1 ${i === steps.length - 1 ? 'bg-transparent' : i < now ? color : 'bg-slate-200'}`} />
           </View>
-          <Text className={`text-[10px] mt-1 ${i === now ? 'font-extrabold text-slate-900' : 'font-medium text-slate-500'}`}>{label}</Text>
+          <Text className={`text-xs mt-1 ${i === now ? 'font-extrabold text-slate-900' : 'font-medium text-slate-500'}`}>{label}</Text>
         </View>
       ))}
     </View>
@@ -76,20 +76,20 @@ export const OrderProgress = ({ order }: { order: AppOrder }) => <ProgressLine s
 
 export function Notice({ children, tone = 'amber' }: { children: React.ReactNode; tone?: 'amber' | 'blue' | 'green' | 'red' }) {
   const box = { amber: 'bg-amber-50 border-amber-200', blue: 'bg-blue-50 border-blue-200', green: 'bg-emerald-50 border-emerald-200', red: 'bg-rose-50 border-rose-200' }[tone];
-  return <View className={`rounded-xl border p-3 mb-2.5 ${box}`}>{typeof children === 'string' ? <Text className="text-xs text-slate-700 leading-4">{children}</Text> : children}</View>;
+  return <View className={`rounded-xl border p-3 mb-2 ${box}`}>{typeof children === 'string' ? <Text className="text-xs text-slate-700 leading-4">{children}</Text> : children}</View>;
 }
 
 /** The items with what is missing, and the sums */
 export function OrderItems({ order, onEnlarge }: { order: AppOrder; onEnlarge?: (image: { url: string; title: string }) => void }) {
   const items = Array.isArray(order.items) ? order.items : [];
   return (
-    <View className="mb-2.5">
+    <View className="mb-2">
       {items.map((item) => (
         <View key={item.productId} className="flex-row items-center py-2 border-b border-slate-100">
           <TouchableOpacity
             activeOpacity={0.7} disabled={!item.imageUrl || !onEnlarge} accessibilityLabel={`Photo of ${item.productName}`}
             onPress={() => item.imageUrl && onEnlarge?.({ url: item.imageUrl, title: item.productName })}
-            className="w-11 h-11 rounded-lg bg-slate-100 overflow-hidden mr-2.5 border border-slate-200 items-center justify-center"
+            className="w-11 h-11 rounded-lg bg-slate-100 overflow-hidden mr-2 border border-slate-200 items-center justify-center"
           >
             {item.imageUrl
               ? <LazyImage source={{ uri: item.imageUrl }} style={{ width: '100%', height: '100%' }} contentFit="cover" loaderColor="#2563eb" />
@@ -97,7 +97,7 @@ export function OrderItems({ order, onEnlarge }: { order: AppOrder; onEnlarge?: 
           </TouchableOpacity>
           <View className="flex-1 mr-2">
             <Text className="text-xs text-slate-900 font-bold">{item.productName}</Text>
-            <Text className="text-[11px] text-slate-600 mt-0.5">{item.quantity} × ₹{item.price}</Text>
+            <Text className="text-xs text-slate-600 mt-1">{item.quantity} × ₹{item.price}</Text>
           </View>
           <Text className="text-xs font-bold text-slate-900">₹{item.itemTotal}</Text>
         </View>
@@ -112,7 +112,7 @@ export function OrderItems({ order, onEnlarge }: { order: AppOrder; onEnlarge?: 
         <Text className="text-xs text-slate-600">Delivery</Text>
         <Text className="text-xs font-bold text-slate-800">{order.deliveryMode === 'PICKUP' ? 'Pickup at the shop' : order.deliveryFee ? `₹${order.deliveryFee}` : 'Free'}</Text>
       </View>
-      <View className="flex-row justify-between pt-1.5">
+      <View className="flex-row justify-between pt-2">
         <Text className="text-sm font-bold text-slate-900">Total</Text>
         <Text className="text-sm font-black text-slate-900">₹{order.totalAmount}</Text>
       </View>
@@ -123,7 +123,7 @@ export function OrderItems({ order, onEnlarge }: { order: AppOrder; onEnlarge?: 
 export function CodeEntry({ label, button, busy, onSubmit }: { label: string; button: string; busy: boolean; onSubmit: (code: string) => void }) {
   const [code, setCode] = useState('');
   return (
-    <View className="bg-slate-50 border border-slate-200 rounded-xl p-3 mb-2.5">
+    <View className="bg-slate-50 border border-slate-200 rounded-xl p-3 mb-2">
       <Text className="text-xs font-bold text-slate-700 mb-2">{label}</Text>
       <View className="flex-row items-center gap-2">
         <TextInput
@@ -144,7 +144,7 @@ export function CodeToShow({ code, title, hint }: { code: string; title: string;
       <View className="flex-row items-center justify-between">
         <View className="flex-1 mr-3">
           <Text className="text-xs font-extrabold text-blue-900">{title}</Text>
-          <Text className="text-[11px] text-slate-700 mt-0.5 leading-4">{hint}</Text>
+          <Text className="text-xs text-slate-700 mt-1 leading-4">{hint}</Text>
         </View>
         <Text selectable className="text-2xl font-black text-blue-800 tracking-widest">{code}</Text>
       </View>
@@ -156,7 +156,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.65)', justifyContent: 'flex-end' }}>
-        <View style={{ paddingBottom: 20 + BOTTOM }} className="bg-white rounded-t-3xl p-5 max-h-[85%]">
+        <View style={{ paddingBottom: 20 + BOTTOM }} className="bg-white rounded-t-3xl p-4 max-h-[85%]">
           <View className="flex-row items-center justify-between pb-3 border-b border-slate-100">
             <Text className="flex-1 text-base font-extrabold text-slate-900">{title}</Text>
             <TouchableOpacity accessibilityLabel="Close" onPress={onClose} className="p-2 -mr-2"><X size={20} color="#64748b" /></TouchableOpacity>
@@ -191,7 +191,7 @@ export function AskSheet({ question, onClose }: { question: Question; onClose: (
           key={text} accessibilityRole="radio" accessibilityState={{ checked: reason === text }} activeOpacity={0.8} onPress={() => setReason(text)}
           className={`flex-row items-center min-h-[44px] px-3 mb-2 rounded-xl border ${reason === text ? 'border-blue-600 bg-blue-50' : 'border-slate-200'}`}
         >
-          <View className={`w-4 h-4 rounded-full border-2 mr-2.5 ${reason === text ? 'border-blue-600 bg-blue-600' : 'border-slate-400'}`} />
+          <View className={`w-4 h-4 rounded-full border-2 mr-2 ${reason === text ? 'border-blue-600 bg-blue-600' : 'border-slate-400'}`} />
           <Text className="flex-1 text-sm font-semibold text-slate-800">{text}</Text>
         </TouchableOpacity>
       ))}
@@ -216,7 +216,7 @@ export function RateOrder({ name, rating, feedback, busy, onRate }: {
   const [stars, setStars] = useState(0);
   const [words, setWords] = useState('');
   if (rating) {
-    return <Text className="text-xs text-slate-700 mt-2.5">You gave <Text className="font-bold">{name}</Text> {rating} of 5 stars{feedback ? `: ${feedback}` : ''}</Text>;
+    return <Text className="text-xs text-slate-700 mt-2">You gave <Text className="font-bold">{name}</Text> {rating} of 5 stars{feedback ? `: ${feedback}` : ''}</Text>;
   }
   return (
     <View className="mt-3 pt-3 border-t border-slate-100">

@@ -10,12 +10,10 @@ import {
   Image,
   KeyboardAvoidingView,
   Platform,
-  Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import {
-  ChevronLeft,
   TrendingUp,
   Tag,
   Percent,
@@ -43,6 +41,7 @@ import { compressBanner } from '../utils/imageCompressor';
 import { LazyImage } from '../components/ui/LazyImage';
 import { uploadImageToCloudflare } from '../services/imageUpload';
 import { BOTTOM } from '../utils/insets';
+import { HeaderButton, ScreenHeader } from '../components/ui/ScreenHeader';
 
 export default function AdminDealsScreen() {
   const { showSuccess, showError } = useToast();
@@ -265,79 +264,16 @@ export default function AdminDealsScreen() {
     <View style={{ flex: 1, backgroundColor: '#f8fafc' }}>
       {/* Top Navbar */}
       <SafeAreaView edges={['top']} style={{ backgroundColor: '#ffffff' }}>
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            paddingHorizontal: 16,
-            paddingVertical: 14,
-            borderBottomWidth: 1,
-            borderBottomColor: '#f1f5f9',
-          }}
-        >
-          <TouchableOpacity
-            onPress={() => router.back()}
-            activeOpacity={0.7}
-            style={{
-              width: 38,
-              height: 38,
-              borderRadius: 19,
-              backgroundColor: '#f1f5f9',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <ChevronLeft size={20} color="#1e293b" />
-          </TouchableOpacity>
-
-          <View style={{ alignItems: 'center' }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Text style={{ fontSize: 16, fontWeight: '800', color: '#0f172a' }}>
-                Deals & Offers Manager
-              </Text>
-              <View
-                style={{
-                  backgroundColor: '#fef3c7',
-                  paddingHorizontal: 6,
-                  paddingVertical: 1,
-                  borderRadius: 8,
-                }}
-              >
-                <Text style={{ fontSize: 9, fontWeight: '800', color: '#d97706' }}>
-                  ADMIN
-                </Text>
-              </View>
-            </View>
-            <Text style={{ fontSize: 11, color: '#64748b' }}>
-              Publish platform deals & broadcast alerts
-            </Text>
-          </View>
-
-          <TouchableOpacity
-            onPress={onRefresh}
-            activeOpacity={0.7}
-            style={{
-              width: 38,
-              height: 38,
-              borderRadius: 19,
-              backgroundColor: '#f1f5f9',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <RefreshCw size={17} color="#64748b" />
-          </TouchableOpacity>
-        </View>
+        <ScreenHeader title="Deals & Offers Manager" tag="Admin" hint="Publish platform deals & broadcast alerts" right={<HeaderButton label="Refresh" icon={RefreshCw} onPress={onRefresh} />} />
 
         {/* Search bar */}
-        <View style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: 6 }}>
+        <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8 }}>
           <View
             style={{
               flexDirection: 'row',
               alignItems: 'center',
               backgroundColor: '#f1f5f9',
-              borderRadius: 14,
+              borderRadius: 12,
               paddingHorizontal: 12,
               height: 42,
             }}
@@ -349,7 +285,7 @@ export default function AdminDealsScreen() {
               maxLength={60}
               placeholder="Search deals, merchants, discount tags..."
               placeholderTextColor="#94a3b8"
-              style={{ flex: 1, marginLeft: 8, fontSize: 13, color: '#0f172a' }}
+              style={{ flex: 1, marginLeft: 8, fontSize: 14, color: '#0f172a' }}
             />
             {searchQuery.length > 0 && (
               <TouchableOpacity onPress={() => setSearchQuery('')}>
@@ -363,7 +299,7 @@ export default function AdminDealsScreen() {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 8, gap: 6 }}
+          contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 8, gap: 8 }}
         >
           {categoriesList.map((cat) => (
             <TouchableOpacity
@@ -373,9 +309,9 @@ export default function AdminDealsScreen() {
                 backgroundColor: selectedCategory === cat ? '#d97706' : '#ffffff',
                 borderColor: selectedCategory === cat ? '#d97706' : '#e2e8f0',
                 borderWidth: 1,
-                paddingHorizontal: 14,
-                paddingVertical: 6,
-                borderRadius: 10,
+                paddingHorizontal: 16,
+                paddingVertical: 8,
+                borderRadius: 12,
               }}
             >
               <Text
@@ -394,7 +330,7 @@ export default function AdminDealsScreen() {
 
       {/* Main Body */}
       <ScrollView keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
+        contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
@@ -404,7 +340,7 @@ export default function AdminDealsScreen() {
         <View
           style={{
             backgroundColor: '#fffbeb',
-            borderRadius: 20,
+            borderRadius: 16,
             padding: 16,
             borderWidth: 1.5,
             borderColor: '#fde68a',
@@ -415,13 +351,13 @@ export default function AdminDealsScreen() {
           }}
         >
           <View style={{ flex: 1, marginRight: 12 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 }}>
               <Megaphone size={18} color="#d97706" />
-              <Text style={{ fontSize: 15, fontWeight: '800', color: '#92400e' }}>
+              <Text style={{ fontSize: 16, fontWeight: '800', color: '#92400e' }}>
                 Citizen Promotions
               </Text>
             </View>
-            <Text style={{ fontSize: 11, color: '#b45309', lineHeight: 16 }}>
+            <Text style={{ fontSize: 12, color: '#b45309', lineHeight: 16 }}>
               Any deal published here is instantly shown to all users in the Deals & Offers tab and sent as an alert notification.
             </Text>
           </View>
@@ -431,8 +367,8 @@ export default function AdminDealsScreen() {
             onPress={() => setAddModalOpen(true)}
             style={{
               backgroundColor: '#d97706',
-              paddingHorizontal: 14,
-              paddingVertical: 10,
+              paddingHorizontal: 16,
+              paddingVertical: 12,
               borderRadius: 14,
               flexDirection: 'row',
               alignItems: 'center',
@@ -444,14 +380,14 @@ export default function AdminDealsScreen() {
             }}
           >
             <Plus size={16} color="#ffffff" strokeWidth={3} />
-            <Text style={{ fontSize: 13, fontWeight: '800', color: '#ffffff', marginLeft: 4 }}>
+            <Text style={{ fontSize: 14, fontWeight: '800', color: '#ffffff', marginLeft: 4 }}>
               Add Deal
             </Text>
           </TouchableOpacity>
         </View>
 
         {/* Overview Stats */}
-        <View style={{ flexDirection: 'row', gap: 10, marginBottom: 16 }}>
+        <View style={{ flexDirection: 'row', gap: 8, marginBottom: 16 }}>
           <View
             style={{
               flex: 1,
@@ -462,10 +398,10 @@ export default function AdminDealsScreen() {
               borderColor: '#e2e8f0',
             }}
           >
-            <Text style={{ fontSize: 11, fontWeight: '600', color: '#64748b' }}>
+            <Text style={{ fontSize: 12, fontWeight: '600', color: '#64748b' }}>
               Active Deals
             </Text>
-            <Text style={{ fontSize: 20, fontWeight: '900', color: '#0f172a', marginTop: 2 }}>
+            <Text style={{ fontSize: 24, fontWeight: '900', color: '#0f172a', marginTop: 4 }}>
               {deals.length}
             </Text>
           </View>
@@ -479,10 +415,10 @@ export default function AdminDealsScreen() {
               borderColor: '#e2e8f0',
             }}
           >
-            <Text style={{ fontSize: 11, fontWeight: '600', color: '#64748b' }}>
+            <Text style={{ fontSize: 12, fontWeight: '600', color: '#64748b' }}>
               Filtered
             </Text>
-            <Text style={{ fontSize: 20, fontWeight: '900', color: '#d97706', marginTop: 2 }}>
+            <Text style={{ fontSize: 24, fontWeight: '900', color: '#d97706', marginTop: 4 }}>
               {filteredDeals.length}
             </Text>
           </View>
@@ -496,10 +432,10 @@ export default function AdminDealsScreen() {
               borderColor: '#e2e8f0',
             }}
           >
-            <Text style={{ fontSize: 11, fontWeight: '600', color: '#64748b' }}>
+            <Text style={{ fontSize: 12, fontWeight: '600', color: '#64748b' }}>
               Broadcast
             </Text>
-            <Text style={{ fontSize: 20, fontWeight: '900', color: '#16a34a', marginTop: 2 }}>
+            <Text style={{ fontSize: 16, lineHeight: 32, fontWeight: '900', color: '#16a34a', marginTop: 4 }}>
               All Users
             </Text>
           </View>
@@ -507,7 +443,7 @@ export default function AdminDealsScreen() {
 
         {/* Deals Listing */}
         {loading ? (
-          <View style={{ padding: 40, alignItems: 'center' }}>
+          <View style={{ padding: 32, alignItems: 'center' }}>
             <ActivityIndicator size="large" color="#d97706" />
             <Text style={{ fontSize: 12, color: '#64748b', marginTop: 8 }}>Loading platform deals...</Text>
           </View>
@@ -515,8 +451,8 @@ export default function AdminDealsScreen() {
           <View
             style={{
               backgroundColor: '#ffffff',
-              borderRadius: 20,
-              padding: 30,
+              borderRadius: 16,
+              padding: 32,
               alignItems: 'center',
               borderWidth: 1,
               borderColor: '#e2e8f0',
@@ -547,15 +483,15 @@ export default function AdminDealsScreen() {
               onPress={() => setAddModalOpen(true)}
               style={{
                 backgroundColor: '#d97706',
-                paddingHorizontal: 18,
-                paddingVertical: 10,
+                paddingHorizontal: 16,
+                paddingVertical: 12,
                 borderRadius: 12,
                 flexDirection: 'row',
                 alignItems: 'center',
               }}
             >
               <Plus size={16} color="#ffffff" strokeWidth={3} />
-              <Text style={{ fontSize: 13, fontWeight: '800', color: '#ffffff', marginLeft: 6 }}>
+              <Text style={{ fontSize: 14, fontWeight: '800', color: '#ffffff', marginLeft: 8 }}>
                 Create Deal & Broadcast
               </Text>
             </TouchableOpacity>
@@ -587,12 +523,12 @@ export default function AdminDealsScreen() {
                     marginBottom: 8,
                   }}
                 >
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                     <View
                       style={{
                         backgroundColor: '#fef3c7',
                         paddingHorizontal: 8,
-                        paddingVertical: 3,
+                        paddingVertical: 4,
                         borderRadius: 8,
                         flexDirection: 'row',
                         alignItems: 'center',
@@ -600,7 +536,7 @@ export default function AdminDealsScreen() {
                       }}
                     >
                       <Tag size={12} color="#d97706" />
-                      <Text style={{ fontSize: 11, fontWeight: '800', color: '#d97706' }}>
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: '#d97706' }}>
                         {deal.discount}
                       </Text>
                     </View>
@@ -608,11 +544,11 @@ export default function AdminDealsScreen() {
                       style={{
                         backgroundColor: '#f1f5f9',
                         paddingHorizontal: 8,
-                        paddingVertical: 3,
+                        paddingVertical: 4,
                         borderRadius: 6,
                       }}
                     >
-                      <Text style={{ fontSize: 10, fontWeight: '700', color: '#475569' }}>
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: '#475569' }}>
                         {deal.category}
                       </Text>
                     </View>
@@ -625,7 +561,7 @@ export default function AdminDealsScreen() {
                     style={{
                       width: 32,
                       height: 32,
-                      borderRadius: 10,
+                      borderRadius: 12,
                       backgroundColor: '#fee2e2',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -645,9 +581,9 @@ export default function AdminDealsScreen() {
                     style={{
                       width: '100%',
                       height: 120,
-                      borderRadius: 14,
+                      borderRadius: 12,
                       overflow: 'hidden',
-                      marginBottom: 10,
+                      marginBottom: 12,
                       backgroundColor: '#f1f5f9',
                     }}
                   >
@@ -661,12 +597,12 @@ export default function AdminDealsScreen() {
                 )}
 
                 {/* Deal Title */}
-                <Text style={{ fontSize: 15, fontWeight: '800', color: '#0f172a', marginBottom: 4 }}>
+                <Text style={{ fontSize: 16, fontWeight: '800', color: '#0f172a', marginBottom: 4 }}>
                   {deal.title}
                 </Text>
 
                 {/* Merchant Name */}
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 8 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 8 }}>
                   <Store size={13} color="#64748b" />
                   <Text style={{ fontSize: 12, fontWeight: '600', color: '#475569' }}>
                     {deal.merchantName}
@@ -686,7 +622,7 @@ export default function AdminDealsScreen() {
                 >
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                     <Clock size={12} color="#94a3b8" />
-                    <Text style={{ fontSize: 11, color: '#64748b' }}>
+                    <Text style={{ fontSize: 12, color: '#64748b' }}>
                       {deal.validUntil || 'Active Offer'}
                     </Text>
                   </View>
@@ -698,12 +634,12 @@ export default function AdminDealsScreen() {
                       gap: 4,
                       backgroundColor: '#ecfdf5',
                       paddingHorizontal: 8,
-                      paddingVertical: 2,
+                      paddingVertical: 4,
                       borderRadius: 6,
                     }}
                   >
                     <Bell size={10} color="#059669" />
-                    <Text style={{ fontSize: 10, fontWeight: '700', color: '#059669' }}>
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: '#059669' }}>
                       Notification Broadcasted
                     </Text>
                   </View>
@@ -726,21 +662,21 @@ export default function AdminDealsScreen() {
                 backgroundColor: '#ffffff',
                 borderTopLeftRadius: 30,
                 borderTopRightRadius: 30,
-                padding: 20, paddingBottom: 20 + BOTTOM,
+                padding: 16, paddingBottom: 20 + BOTTOM,
                 maxHeight: '92%',
               }}
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
                 <View>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <Text style={{ fontSize: 18, fontWeight: '900', color: '#0f172a' }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <Text style={{ fontSize: 16, fontWeight: '900', color: '#0f172a' }}>
                       Add Deal & Offer
                     </Text>
-                    <View style={{ backgroundColor: '#fef3c7', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 8 }}>
-                      <Text style={{ fontSize: 10, fontWeight: '800', color: '#d97706' }}>BROADCAST</Text>
+                    <View style={{ backgroundColor: '#fef3c7', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 }}>
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: '#d97706' }}>BROADCAST</Text>
                     </View>
                   </View>
-                  <Text style={{ fontSize: 11, fontWeight: '500', color: '#64748b', marginTop: 2 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '500', color: '#64748b', marginTop: 4 }}>
                     Creates deal in directory and sends push alert to all users
                   </Text>
                 </View>
@@ -755,7 +691,7 @@ export default function AdminDealsScreen() {
               <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
                 {/* 1. Title */}
                 <View style={{ marginBottom: 12 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Deal Title / Headline *
                   </Text>
                   <TextInput
@@ -764,13 +700,13 @@ export default function AdminDealsScreen() {
                     maxLength={60}
                     placeholder="e.g. 50% Off First Home Deep Cleaning Service"
                     placeholderTextColor="#94a3b8"
-                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 13, fontWeight: '600' }}
+                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 14, fontWeight: '600' }}
                   />
                 </View>
 
                 {/* 2. Merchant Name */}
                 <View style={{ marginBottom: 12 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Merchant / Store / Provider Name *
                   </Text>
                   <TextInput
@@ -779,13 +715,13 @@ export default function AdminDealsScreen() {
                     maxLength={50}
                     placeholder="e.g. Renuka Appliances, CityLinks Special"
                     placeholderTextColor="#94a3b8"
-                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 13, fontWeight: '600' }}
+                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 14, fontWeight: '600' }}
                   />
                 </View>
 
                 {/* 3. Discount Badge */}
                 <View style={{ marginBottom: 12 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Discount Badge *
                   </Text>
                   <TextInput
@@ -794,9 +730,9 @@ export default function AdminDealsScreen() {
                     maxLength={30}
                     placeholder="e.g. 30% OFF, BOGO FREE, FLAT ₹50 OFF"
                     placeholderTextColor="#94a3b8"
-                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 13, fontWeight: '700', color: '#d97706', marginBottom: 6 }}
+                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 14, fontWeight: '700', color: '#d97706', marginBottom: 8 }}
                   />
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
                     {['10% OFF', '20% OFF', '25% OFF', '30% OFF', '40% OFF', '50% OFF', 'BUY 1 GET 1', 'FLAT ₹50 OFF'].map((preset) => (
                       <TouchableOpacity
                         key={preset}
@@ -805,12 +741,12 @@ export default function AdminDealsScreen() {
                           backgroundColor: dealDiscount === preset ? '#d97706' : '#fffbeb',
                           borderColor: dealDiscount === preset ? '#d97706' : '#fde68a',
                           borderWidth: 1,
-                          paddingHorizontal: 9,
-                          paddingVertical: 5,
+                          paddingHorizontal: 8,
+                          paddingVertical: 4,
                           borderRadius: 8,
                         }}
                       >
-                        <Text style={{ fontSize: 11, fontWeight: '700', color: dealDiscount === preset ? '#ffffff' : '#92400e' }}>
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: dealDiscount === preset ? '#ffffff' : '#92400e' }}>
                           {preset}
                         </Text>
                       </TouchableOpacity>
@@ -820,7 +756,7 @@ export default function AdminDealsScreen() {
 
                 {/* 4. Category */}
                 <View style={{ marginBottom: 12 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Category
                   </Text>
                   <TextInput
@@ -829,9 +765,9 @@ export default function AdminDealsScreen() {
                     maxLength={30}
                     placeholder="e.g. Shopping, Services, Electronics"
                     placeholderTextColor="#94a3b8"
-                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 13, fontWeight: '600', marginBottom: 6 }}
+                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 14, fontWeight: '600', marginBottom: 8 }}
                   />
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
                     {['Shopping', 'Services', 'Electronics', 'Food', 'Salon', 'Transport'].map((cat) => (
                       <TouchableOpacity
                         key={cat}
@@ -840,12 +776,12 @@ export default function AdminDealsScreen() {
                           backgroundColor: dealCategory === cat ? '#7c3aed' : '#faf5ff',
                           borderColor: dealCategory === cat ? '#7c3aed' : '#e9d5ff',
                           borderWidth: 1,
-                          paddingHorizontal: 9,
-                          paddingVertical: 5,
+                          paddingHorizontal: 8,
+                          paddingVertical: 4,
                           borderRadius: 8,
                         }}
                       >
-                        <Text style={{ fontSize: 11, fontWeight: '700', color: dealCategory === cat ? '#ffffff' : '#6b21a8' }}>
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: dealCategory === cat ? '#ffffff' : '#6b21a8' }}>
                           {cat}
                         </Text>
                       </TouchableOpacity>
@@ -855,7 +791,7 @@ export default function AdminDealsScreen() {
 
                 {/* 5. Validity */}
                 <View style={{ marginBottom: 12 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Validity Period
                   </Text>
                   <TextInput
@@ -864,9 +800,9 @@ export default function AdminDealsScreen() {
                     maxLength={40}
                     placeholder="e.g. Valid till Sunday / Limited time offer"
                     placeholderTextColor="#94a3b8"
-                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 13, fontWeight: '600', marginBottom: 6 }}
+                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 14, fontWeight: '600', marginBottom: 8 }}
                   />
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
                     {['Today Only', 'This Weekend', 'Valid till Sunday', 'Valid till month end', 'Limited time offer'].map((preset) => (
                       <TouchableOpacity
                         key={preset}
@@ -875,12 +811,12 @@ export default function AdminDealsScreen() {
                           backgroundColor: dealValidUntil === preset ? '#0284c7' : '#f0f9ff',
                           borderColor: dealValidUntil === preset ? '#0284c7' : '#bae6fd',
                           borderWidth: 1,
-                          paddingHorizontal: 9,
-                          paddingVertical: 5,
+                          paddingHorizontal: 8,
+                          paddingVertical: 4,
                           borderRadius: 8,
                         }}
                       >
-                        <Text style={{ fontSize: 11, fontWeight: '700', color: dealValidUntil === preset ? '#ffffff' : '#0369a1' }}>
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: dealValidUntil === preset ? '#ffffff' : '#0369a1' }}>
                           {preset}
                         </Text>
                       </TouchableOpacity>
@@ -890,7 +826,7 @@ export default function AdminDealsScreen() {
 
                 {/* 6. Destination Route / Link */}
                 <View style={{ marginBottom: 12 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Destination Link (App Route)
                   </Text>
                   <TextInput
@@ -899,31 +835,31 @@ export default function AdminDealsScreen() {
                     maxLength={120}
                     placeholder="/deals, /shops, /services"
                     placeholderTextColor="#94a3b8"
-                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 13, fontWeight: '600' }}
+                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 14, fontWeight: '600' }}
                   />
                 </View>
 
                 {/* 7. Image */}
-                <View style={{ marginBottom: 14 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '700', color: '#475569', marginBottom: 6 }}>
-                    Deal Photo <Text style={{ color: '#94a3b8', fontWeight: '500' }}>(Optional)</Text>
+                <View style={{ marginBottom: 12 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: '#475569', marginBottom: 8 }}>
+                    Deal Photo <Text style={{ color: '#64748b', fontWeight: '500' }}>(Optional)</Text>
                   </Text>
                   {dealImage && (
                     <View style={{ height: 130, borderRadius: 12, overflow: 'hidden', marginBottom: 8, position: 'relative' }}>
                       <Image source={{ uri: dealImage }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
                       <TouchableOpacity
                         onPress={() => setDealImage(null)}
-                        style={{ position: 'absolute', top: 6, right: 6, backgroundColor: 'rgba(0,0,0,0.6)', padding: 6, borderRadius: 15 }}
+                        style={{ position: 'absolute', top: 6, right: 6, backgroundColor: 'rgba(0,0,0,0.6)', padding: 8, borderRadius: 16 }}
                       >
                         <X size={14} color="#ffffff" />
                       </TouchableOpacity>
                     </View>
                   )}
-                  <View style={{ flexDirection: 'row', gap: 10 }}>
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
                     <TouchableOpacity
                       disabled={pickingImage}
                       onPress={handleTakeDealPhoto}
-                      style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 10, borderRadius: 12, backgroundColor: '#fffbeb', borderWidth: 1, borderColor: '#fde68a', gap: 6 }}
+                      style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 12, borderRadius: 12, backgroundColor: '#fffbeb', borderWidth: 1, borderColor: '#fde68a', gap: 8 }}
                     >
                       <Camera size={16} color="#d97706" />
                       <Text style={{ fontSize: 12, fontWeight: '700', color: '#d97706' }}>Camera</Text>
@@ -931,7 +867,7 @@ export default function AdminDealsScreen() {
                     <TouchableOpacity
                       disabled={pickingImage}
                       onPress={handlePickDealFromGallery}
-                      style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 10, borderRadius: 12, backgroundColor: '#eff6ff', borderWidth: 1, borderColor: '#bfdbfe', gap: 6 }}
+                      style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 12, borderRadius: 12, backgroundColor: '#eff6ff', borderWidth: 1, borderColor: '#bfdbfe', gap: 8 }}
                     >
                       <ImageIcon size={16} color="#2563eb" />
                       <Text style={{ fontSize: 12, fontWeight: '700', color: '#2563eb' }}>Gallery</Text>
@@ -941,16 +877,16 @@ export default function AdminDealsScreen() {
 
                 {/* 8. Notification Preview */}
                 <View style={{ backgroundColor: '#fffbeb', borderRadius: 16, padding: 12, borderWidth: 1, borderColor: '#fde68a', marginBottom: 16 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 }}>
                     <Bell size={14} color="#d97706" />
-                    <Text style={{ fontSize: 11, fontWeight: '800', color: '#92400e', textTransform: 'uppercase' }}>
+                    <Text style={{ fontSize: 12, fontWeight: '800', color: '#92400e', }}>
                       Notification Preview
                     </Text>
                   </View>
                   <Text style={{ fontSize: 12, fontWeight: '800', color: '#78350f' }}>
                     🎉 {dealDiscount.trim()} at {dealMerchant.trim()}!
                   </Text>
-                  <Text style={{ fontSize: 11, color: '#92400e', marginTop: 2 }}>
+                  <Text style={{ fontSize: 12, color: '#92400e', marginTop: 4 }}>
                     {dealTitle.trim() || 'Special promotional deal'}! Valid: {dealValidUntil || 'Limited time'}. Check Deals & Offers in CityLinks!
                   </Text>
                 </View>
@@ -961,7 +897,7 @@ export default function AdminDealsScreen() {
                   onPress={handleCreateDeal}
                   style={{
                     backgroundColor: '#d97706',
-                    paddingVertical: 14,
+                    paddingVertical: 16,
                     borderRadius: 14,
                     alignItems: 'center',
                     shadowColor: '#d97706',
@@ -987,7 +923,7 @@ export default function AdminDealsScreen() {
 
       {/* CONFIRMATION CARD MODAL */}
       <Modal visible={deleteConfirmTarget !== null} transparent animationType="fade">
-        <View style={{ flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.65)', justifyContent: 'center', alignItems: 'center', padding: 20 }}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.65)', justifyContent: 'center', alignItems: 'center', padding: 16 }}>
           <View
             style={{
               backgroundColor: '#ffffff',
@@ -1021,12 +957,12 @@ export default function AdminDealsScreen() {
             </View>
 
             {/* Title */}
-            <Text style={{ fontSize: 18, fontWeight: '900', color: '#0f172a', textAlign: 'center', marginBottom: 6 }}>
+            <Text style={{ fontSize: 16, fontWeight: '900', color: '#0f172a', textAlign: 'center', marginBottom: 8 }}>
               Delete Deal & Offer?
             </Text>
 
             {/* Subtitle */}
-            <Text style={{ fontSize: 13, color: '#64748b', textAlign: 'center', lineHeight: 18, marginBottom: 16 }}>
+            <Text style={{ fontSize: 14, color: '#64748b', textAlign: 'center', lineHeight: 20, marginBottom: 16 }}>
               Are you sure you want to delete this offer? It will be removed immediately from all listings in the Deals & Offers section and citizen notifications.
             </Text>
 
@@ -1038,27 +974,27 @@ export default function AdminDealsScreen() {
                 padding: 12,
                 borderWidth: 1,
                 borderColor: '#fde68a',
-                marginBottom: 20,
+                marginBottom: 16,
               }}
             >
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 }}>
                 <Tag size={13} color="#d97706" />
-                <Text style={{ fontSize: 11, fontWeight: '800', color: '#d97706' }}>
+                <Text style={{ fontSize: 12, fontWeight: '800', color: '#d97706' }}>
                   {deleteConfirmTarget?.discount || 'SPECIAL OFFER'}
                 </Text>
                 {deleteConfirmTarget?.merchantName && (
-                  <Text style={{ fontSize: 11, fontWeight: '600', color: '#92400e' }}>
+                  <Text style={{ fontSize: 12, fontWeight: '600', color: '#92400e' }}>
                     · {deleteConfirmTarget.merchantName}
                   </Text>
                 )}
               </View>
-              <Text style={{ fontSize: 13, fontWeight: '800', color: '#78350f' }} numberOfLines={2}>
+              <Text style={{ fontSize: 14, fontWeight: '800', color: '#78350f' }} numberOfLines={2}>
                 {deleteConfirmTarget?.title}
               </Text>
             </View>
 
             {/* Action Buttons */}
-            <View style={{ flexDirection: 'row', gap: 10 }}>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
               <TouchableOpacity
                 activeOpacity={0.8}
                 disabled={deletingId !== null}
@@ -1066,13 +1002,13 @@ export default function AdminDealsScreen() {
                 style={{
                   flex: 1,
                   backgroundColor: '#f1f5f9',
-                  borderRadius: 14,
-                  paddingVertical: 13,
+                  borderRadius: 12,
+                  paddingVertical: 12,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
-                <Text style={{ fontSize: 13, fontWeight: '700', color: '#475569' }}>
+                <Text style={{ fontSize: 14, fontWeight: '700', color: '#475569' }}>
                   Cancel
                 </Text>
               </TouchableOpacity>
@@ -1085,7 +1021,7 @@ export default function AdminDealsScreen() {
                   flex: 1,
                   backgroundColor: '#dc2626',
                   borderRadius: 14,
-                  paddingVertical: 13,
+                  paddingVertical: 12,
                   alignItems: 'center',
                   justifyContent: 'center',
                   shadowColor: '#dc2626',
@@ -1098,7 +1034,7 @@ export default function AdminDealsScreen() {
                 {deletingId !== null ? (
                   <ActivityIndicator size="small" color="#ffffff" />
                 ) : (
-                  <Text style={{ fontSize: 13, fontWeight: '800', color: '#ffffff' }}>
+                  <Text style={{ fontSize: 14, fontWeight: '800', color: '#ffffff' }}>
                     Yes, Delete
                   </Text>
                 )}

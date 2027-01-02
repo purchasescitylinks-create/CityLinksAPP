@@ -10,7 +10,6 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import {
-  ChevronLeft,
   ShieldCheck,
   CheckCircle,
   MapPin,
@@ -33,6 +32,7 @@ import { StaffLinks } from '../components/StaffLinks';
 import { ActionButton, AskSheet, Notice, Question } from '../components/orders/OrderParts';
 import { dayOf } from '../services/licence';
 import { AppRefreshControl } from '../components/ui/RefreshableScrollView';
+import { HeaderButton, ScreenHeader } from '../components/ui/ScreenHeader';
 
 export default function AdminApprovalsScreen() {
   const { showSuccess, showError } = useToast();
@@ -92,26 +92,7 @@ export default function AdminApprovalsScreen() {
     <View className="flex-1 bg-slate-50">
       <SafeAreaView edges={['top']} className="bg-white">
         {/* Navbar */}
-        <View className="flex-row items-center justify-between px-4 py-3.5 border-b border-slate-100">
-          <TouchableOpacity
-            onPress={() => router.back()}
-            activeOpacity={0.7}
-            className="w-10 h-10 rounded-full bg-slate-100 items-center justify-center"
-          >
-            <ChevronLeft size={22} color="#1e293b" />
-          </TouchableOpacity>
-          <View className="items-center">
-            <Text className="text-lg font-bold text-slate-900">Approve Joiners</Text>
-            <Text className="text-xs text-slate-400">Super Admin Verification Desk</Text>
-          </View>
-          <TouchableOpacity
-            onPress={() => refetch()}
-            activeOpacity={0.7}
-            className="w-10 h-10 rounded-full bg-slate-100 items-center justify-center"
-          >
-            <RefreshCw size={18} color="#64748b" />
-          </TouchableOpacity>
-        </View>
+        <ScreenHeader title="Approve Joiners" hint="Super Admin Verification Desk" right={<HeaderButton label="Refresh" icon={RefreshCw} onPress={() => refetch()} />} />
       </SafeAreaView>
 
       <ScrollView
@@ -122,13 +103,13 @@ export default function AdminApprovalsScreen() {
         }
       >
         {/* Header Summary Banner */}
-        <View className="bg-purple-900 rounded-3xl p-5 mb-5 shadow-sm">
+        <View className="bg-purple-900 rounded-2xl p-4 mb-4 shadow-sm">
           <View className="flex-row items-center justify-between mb-2">
             <View className="flex-row items-center">
-              <View className="w-9 h-9 rounded-xl bg-white/20 items-center justify-center mr-2.5">
+              <View className="w-9 h-9 rounded-xl bg-white/20 items-center justify-center mr-2">
                 <ShieldCheck size={20} color="#ffffff" />
               </View>
-              <Text className="text-white font-bold text-lg">Partner Approvals</Text>
+              <Text className="text-white font-bold text-base">Partner Approvals</Text>
             </View>
             <View className="bg-purple-500/40 px-3 py-1 rounded-full">
               <Text className="text-xs font-bold text-white">{pendingCount} Waiting</Text>
@@ -183,22 +164,22 @@ export default function AdminApprovalsScreen() {
 
         {/* List of Join Requests */}
         {loading ? (
-          <View className="bg-white rounded-3xl p-8 items-center justify-center border border-slate-100">
+          <View className="bg-white rounded-2xl p-8 items-center justify-center border border-slate-100">
             <ActivityIndicator size="small" color="#7c3aed" />
-            <Text className="text-xs text-slate-400 mt-2">Loading applications...</Text>
+            <Text className="text-xs text-slate-500 mt-2">Loading applications...</Text>
           </View>
         ) : requests.length === 0 ? (
-          <View className="bg-white rounded-3xl p-8 items-center justify-center border border-slate-100">
+          <View className="bg-white rounded-2xl p-8 items-center justify-center border border-slate-100">
             <CheckCircle size={36} color="#94a3b8" />
             <Text className="text-sm font-bold text-slate-700 mt-2">
               No {activeTab.toLowerCase()} requests
             </Text>
-            <Text className="text-xs text-slate-400 text-center mt-1">
+            <Text className="text-xs text-slate-500 text-center mt-1">
               There are no {activeTab.toLowerCase()} joiner applications in the system right now.
             </Text>
           </View>
         ) : (
-          <View className="space-y-3.5">
+          <View className="space-y-3">
             {requests.map((item) => {
               const isPending = item.status === 'PENDING';
               const isApproved = item.status === 'APPROVED';
@@ -225,7 +206,7 @@ export default function AdminApprovalsScreen() {
               return (
                 <View
                   key={item.id}
-                  className="bg-white rounded-3xl p-4 border border-slate-200 shadow-sm"
+                  className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm"
                 >
                   {/* Top Row: Shop Name & Status */}
                   <View className="flex-row items-start justify-between mb-2">
@@ -233,7 +214,7 @@ export default function AdminApprovalsScreen() {
                       <Text className="text-base font-bold text-slate-900" numberOfLines={1}>
                         {item.shopName}
                       </Text>
-                      <Text className="text-xs text-slate-400 mt-0.5">
+                      <Text className="text-xs text-slate-500 mt-1">
                         Applied by {item.user?.fullName || item.user?.email || 'Registered User'}
                       </Text>
                     </View>
@@ -246,7 +227,7 @@ export default function AdminApprovalsScreen() {
                             ? '#fee2e2'
                             : '#fef3c7',
                       }}
-                      className="px-2.5 py-1 rounded-full"
+                      className="px-2 py-1 rounded-full"
                     >
                       <Text
                         style={{
@@ -257,7 +238,7 @@ export default function AdminApprovalsScreen() {
                               ? '#991b1b'
                               : '#92400e',
                         }}
-                        className="text-[11px] font-bold"
+                        className="text-xs font-bold"
                       >
                         {item.status}
                       </Text>
@@ -265,10 +246,10 @@ export default function AdminApprovalsScreen() {
                   </View>
 
                   {/* Role & Service Type Badges */}
-                  <View className="flex-row items-center flex-wrap gap-1.5 mb-3">
+                  <View className="flex-row items-center flex-wrap gap-2 mb-3">
                     <View
                       style={{ backgroundColor: `${roleBadgeColor}15` }}
-                      className="px-2.5 py-1 rounded-lg flex-row items-center"
+                      className="px-2 py-1 rounded-lg flex-row items-center"
                     >
                       <Text
                         style={{ color: roleBadgeColor }}
@@ -279,8 +260,8 @@ export default function AdminApprovalsScreen() {
                     </View>
 
                     {item.serviceType && (
-                      <View className="bg-slate-100 px-2.5 py-1 rounded-lg flex-row items-center">
-                        <Layers size={11} color="#64748b" className="mr-1" />
+                      <View className="bg-slate-100 px-2 py-1 rounded-lg flex-row items-center">
+                        <Layers size={11} color="#64748b" style={{ marginRight: 4 }} />
                         <Text className="text-xs font-medium text-slate-600">
                           {item.serviceType}
                         </Text>
@@ -288,7 +269,7 @@ export default function AdminApprovalsScreen() {
                     )}
 
                     {item.customService && (
-                      <View className="bg-emerald-50 px-2.5 py-1 rounded-lg">
+                      <View className="bg-emerald-50 px-2 py-1 rounded-lg">
                         <Text className="text-xs font-medium text-emerald-700">
                           Custom: {item.customService}
                         </Text>
@@ -306,14 +287,14 @@ export default function AdminApprovalsScreen() {
                   {isPending && !!item.warnings?.length && (
                     <Notice tone="amber">
                       <Text className="text-xs font-extrabold text-slate-900">Check first</Text>
-                      {item.warnings.map((warning) => <Text key={warning} className="text-xs text-slate-700 leading-4 mt-0.5">{warning}</Text>)}
+                      {item.warnings.map((warning) => <Text key={warning} className="text-xs text-slate-700 leading-4 mt-1">{warning}</Text>)}
                     </Notice>
                   )}
                   {item.status === 'REJECTED' && !!item.rejectionReason && <Notice tone="red">{`Reason: ${item.rejectionReason}`}</Notice>}
                   {!!item.foodLicence && (
                     <View className="mb-3 rounded-2xl p-3 border border-slate-200">
                       <Text className="text-xs font-bold text-slate-900">FSSAI licence {item.foodLicence}</Text>
-                      {!!item.foodLicenceExpiry && <Text className="text-xs text-slate-600 mt-0.5">Valid until {dayOf(item.foodLicenceExpiry)}</Text>}
+                      {!!item.foodLicenceExpiry && <Text className="text-xs text-slate-600 mt-1">Valid until {dayOf(item.foodLicenceExpiry)}</Text>}
                       {!!item.foodLicencePhoto && <Image source={{ uri: item.foodLicencePhoto }} style={{ width: '100%', height: 200, borderRadius: 12, marginTop: 8 }} resizeMode="contain" />}
                     </View>
                   )}
@@ -326,33 +307,33 @@ export default function AdminApprovalsScreen() {
                         style={{ width: '100%', height: 160 }}
                         resizeMode="cover"
                       />
-                      <View className="absolute bottom-2 left-2 bg-black/60 px-2 py-0.5 rounded-md">
-                        <Text className="text-[10px] font-bold text-white">Storefront Photo</Text>
+                      <View className="absolute bottom-2 left-2 bg-black/60 px-2 py-1 rounded-md">
+                        <Text className="text-xs font-bold text-white">Storefront Photo</Text>
                       </View>
                     </View>
                   )}
 
                   {/* Transport Driver & Registered Vehicles Fleet (Super Admin View) */}
                   {item.role === 'TRANSPORT' && (
-                    <View className="mb-3.5 bg-blue-50/50 rounded-2xl p-3 border border-blue-200">
+                    <View className="mb-3 bg-blue-50/50 rounded-2xl p-3 border border-blue-200">
                       <View className="flex-row items-center justify-between mb-2">
-                        <View className="flex-row items-center gap-1.5">
+                        <View className="flex-row items-center gap-2">
                           <Truck size={14} color="#2563eb" />
-                          <Text className="text-xs font-black text-blue-900 uppercase tracking-wider">
+                          <Text className="text-xs font-black text-blue-900">
                             Transport Fleet & KYC Details
                           </Text>
                         </View>
-                        <View className="bg-blue-600 px-2 py-0.5 rounded-full">
-                          <Text className="text-[9px] font-black text-white">DRIVER KYC</Text>
+                        <View className="bg-blue-600 px-2 py-1 rounded-full">
+                          <Text className="text-xs font-black text-white">DRIVER KYC</Text>
                         </View>
                       </View>
 
                       {/* Driving License & Aadhaar info */}
-                      <View className="bg-white rounded-xl p-2.5 border border-blue-100 mb-2.5 space-y-1.5">
+                      <View className="bg-white rounded-xl p-2 border border-blue-100 mb-2 space-y-2">
                         {item.drivingLicense ? (
                           <View className="flex-row items-center justify-between">
-                            <Text className="text-[11px] font-semibold text-slate-500">Driving License:</Text>
-                            <Text className="text-xs font-black text-slate-800 uppercase tracking-wide">
+                            <Text className="text-xs font-semibold text-slate-500">Driving License:</Text>
+                            <Text className="text-xs font-black text-slate-800">
                               {item.drivingLicense}
                             </Text>
                           </View>
@@ -360,7 +341,7 @@ export default function AdminApprovalsScreen() {
 
                         {item.aadhaarNumber ? (
                           <View className="flex-row items-center justify-between">
-                            <Text className="text-[11px] font-semibold text-slate-500">Aadhaar Card:</Text>
+                            <Text className="text-xs font-semibold text-slate-500">Aadhaar Card:</Text>
                             <Text className="text-xs font-black text-slate-800">
                               {item.aadhaarNumber}
                             </Text>
@@ -372,7 +353,7 @@ export default function AdminApprovalsScreen() {
                           <View className="flex-row gap-2 pt-2 border-t border-slate-100">
                             {item.drivingLicensePhoto && (
                               <View className="flex-1">
-                                <Text className="text-[9px] font-bold text-slate-500 mb-1">DL Photo</Text>
+                                <Text className="text-xs font-bold text-slate-500 mb-1">DL Photo</Text>
                                 <Image
                                   source={{ uri: item.drivingLicensePhoto }}
                                   style={{ width: '100%', height: 70, borderRadius: 8 }}
@@ -382,7 +363,7 @@ export default function AdminApprovalsScreen() {
                             )}
                             {item.aadhaarPhoto && (
                               <View className="flex-1">
-                                <Text className="text-[9px] font-bold text-slate-500 mb-1">Aadhaar Photo</Text>
+                                <Text className="text-xs font-bold text-slate-500 mb-1">Aadhaar Photo</Text>
                                 <Image
                                   source={{ uri: item.aadhaarPhoto }}
                                   style={{ width: '100%', height: 70, borderRadius: 8 }}
@@ -395,7 +376,7 @@ export default function AdminApprovalsScreen() {
                       </View>
 
                       {/* Vehicles Registered */}
-                      <Text className="text-[10px] font-black text-blue-900 uppercase tracking-wider mb-1.5">
+                      <Text className="text-xs font-black text-blue-900 mb-2">
                         Registered Vehicles ({(() => {
                           try {
                             const list = item.vehiclesJson ? JSON.parse(item.vehiclesJson) : [];
@@ -430,37 +411,37 @@ export default function AdminApprovalsScreen() {
                         return fleet.map((v, vIdx) => (
                           <View
                             key={vIdx}
-                            className="bg-white rounded-xl p-2.5 mb-1.5 border border-slate-200"
+                            className="bg-white rounded-xl p-2 mb-2 border border-slate-200"
                           >
-                            <View className="flex-row items-center justify-between mb-1.5">
+                            <View className="flex-row items-center justify-between mb-2">
                               <View className="flex-1 mr-2">
-                                <View className="flex-row items-center gap-1.5">
+                                <View className="flex-row items-center gap-2">
                                   <Text className="text-xs font-black text-slate-900">{v.modelName}</Text>
                                   {v.isPrimary && (
-                                    <View className="bg-blue-600 px-1.5 py-0.2 rounded">
-                                      <Text className="text-[8px] font-black text-white">PRIMARY</Text>
+                                    <View className="bg-blue-600 px-2 py-0.2 rounded">
+                                      <Text className="text-xs font-black text-white">PRIMARY</Text>
                                     </View>
                                   )}
                                 </View>
-                                <Text className="text-[10px] text-slate-500">{v.vehicleType}</Text>
+                                <Text className="text-xs text-slate-500">{v.vehicleType}</Text>
                               </View>
 
                               {/* Commercial Yellow Number Plate */}
-                              <View className="flex-row items-center bg-[#fef08a] border border-[#ca8a04] rounded px-1.5 py-0.5">
+                              <View className="flex-row items-center bg-[#fef08a] border border-[#ca8a04] rounded px-2 py-1">
                                 <View className="bg-blue-700 px-1 rounded-xs mr-1 items-center justify-center">
-                                  <Text className="text-[7px] font-black text-white">IND</Text>
+                                  <Text className="text-xs font-black text-white">IND</Text>
                                 </View>
-                                <Text className="text-[10px] font-black text-slate-900 uppercase tracking-wider">
+                                <Text className="text-xs font-black text-slate-900">
                                   {v.plateNumber}
                                 </Text>
                               </View>
                             </View>
 
                             <View className="flex-row items-center justify-between bg-slate-50 px-2 py-1 rounded-lg">
-                              <Text className="text-[10px] text-slate-600">
+                              <Text className="text-xs text-slate-600">
                                 Rate: <Text className="font-bold text-blue-700">₹{v.ratePerKm}/km</Text>
                               </Text>
-                              <Text className="text-[10px] text-slate-600">
+                              <Text className="text-xs text-slate-600">
                                 Base Fare: <Text className="font-bold text-slate-800">₹{v.baseFare}</Text>
                               </Text>
                             </View>
@@ -474,19 +455,19 @@ export default function AdminApprovalsScreen() {
                   <View className="space-y-1 mb-4">
                     <View className="flex-row items-center">
                       <MapPin size={13} color="#94a3b8" />
-                      <Text className="text-xs text-slate-600 ml-1.5" numberOfLines={1}>
+                      <Text className="text-xs text-slate-600 ml-2" numberOfLines={1}>
                         {item.location}
                       </Text>
                     </View>
                     <View className="flex-row items-center">
                       <Phone size={13} color="#94a3b8" />
-                      <Text className="text-xs text-slate-600 ml-1.5">
+                      <Text className="text-xs text-slate-600 ml-2">
                         {item.phone}
                       </Text>
                     </View>
                     <View className="flex-row items-center">
                       <Mail size={13} color="#94a3b8" />
-                      <Text className="text-xs text-slate-600 ml-1.5">
+                      <Text className="text-xs text-slate-600 ml-2">
                         {item.email}
                       </Text>
                     </View>
@@ -497,10 +478,10 @@ export default function AdminApprovalsScreen() {
                     <View
                       style={{
                         flexDirection: 'row',
-                        paddingTop: 10,
+                        paddingTop: 12,
                         borderTopWidth: 1,
                         borderTopColor: '#f1f5f9',
-                        gap: 10,
+                        gap: 8,
                       }}
                     >
                       <TouchableOpacity
@@ -509,7 +490,7 @@ export default function AdminApprovalsScreen() {
                         onPress={() => askReject(item)}
                         style={{
                           flex: 1,
-                          paddingVertical: 10,
+                          paddingVertical: 12,
                           borderRadius: 12,
                           backgroundColor: '#f1f5f9',
                           alignItems: 'center',
@@ -525,7 +506,7 @@ export default function AdminApprovalsScreen() {
                         onPress={() => handleApprove(item)}
                         style={{
                           flex: 2,
-                          paddingVertical: 10,
+                          paddingVertical: 12,
                           paddingHorizontal: 16,
                           borderRadius: 12,
                           backgroundColor: '#059669',
@@ -538,7 +519,7 @@ export default function AdminApprovalsScreen() {
                           <ActivityIndicator size="small" color="#ffffff" />
                         ) : (
                           <>
-                            <Check size={14} color="#ffffff" strokeWidth={3} className="mr-1.5" />
+                            <Check size={14} color="#ffffff" strokeWidth={3} style={{ marginRight: 8 }} />
                             <Text className="text-xs font-bold text-white ml-1">
                               Approve Joiner
                             </Text>
@@ -552,11 +533,11 @@ export default function AdminApprovalsScreen() {
                     <View className="flex-row items-center justify-between pt-2 border-t border-slate-100">
                       <View className="flex-row items-center">
                         <CheckCircle size={14} color="#16a34a" />
-                        <Text className="text-xs font-semibold text-emerald-700 ml-1.5">
+                        <Text className="text-xs font-semibold text-emerald-700 ml-2">
                           Converted to {roleLabel}
                         </Text>
                       </View>
-                      <Text className="text-[10px] text-slate-400">
+                      <Text className="text-xs text-slate-500">
                         Approved on {new Date(item.approvedAt || item.updatedAt).toLocaleDateString()}
                       </Text>
                     </View>

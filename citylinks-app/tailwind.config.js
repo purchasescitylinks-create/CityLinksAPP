@@ -3,6 +3,13 @@ module.exports = {
   content: ["./app/**/*.{js,jsx,ts,tsx}", "./components/**/*.{js,jsx,ts,tsx}", "./screens/**/*.{js,jsx,ts,tsx}"],
   presets: [require("nativewind/preset")],
   theme: {
+    // The same four sizes as on the website: caption, text, heading and field, page title. Styles in code use 12, 14, 16 and 24 too.
+    fontSize: {
+      xs: ["12px", "16px"],
+      sm: ["14px", "20px"],
+      base: ["16px", "24px"],
+      "2xl": ["24px", "32px"],
+    },
     extend: {
       colors: {
         border: "hsl(var(--border))",

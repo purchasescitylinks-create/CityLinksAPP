@@ -66,7 +66,7 @@ export function PlaceMap({ place, onPick, height = 240 }: { place: Place | null;
     <View>
       <TouchableOpacity accessibilityRole="button" disabled={finding} onPress={() => { void locate(); }} className="flex-row items-center self-start min-h-[44px]">
         {finding ? <ActivityIndicator size="small" color="#2563eb" /> : <LocateFixed size={16} color="#2563eb" />}
-        <Text className="ml-1.5 text-xs font-bold text-blue-700">{finding ? 'Finding your location…' : 'Use my location'}</Text>
+        <Text className="ml-2 text-xs font-bold text-blue-700">{finding ? 'Finding your location…' : 'Use my location'}</Text>
       </TouchableOpacity>
       <View style={{ height }} className="rounded-2xl overflow-hidden border border-slate-200 bg-slate-200">
         <WebViewComponent

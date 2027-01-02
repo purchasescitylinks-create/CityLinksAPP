@@ -14,7 +14,6 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import {
-  ChevronLeft,
   Store,
   Wrench,
   Truck,
@@ -40,7 +39,6 @@ import {
   ShieldCheck,
   ArrowRight,
   User,
-  Car,
   Plus,
   CreditCard,
 } from 'lucide-react-native';
@@ -53,6 +51,7 @@ import { compressBanner, compressDocument } from '../utils/imageCompressor';
 import { uploadImageToCloudflare } from '../services/imageUpload';
 import { LicenceFields } from '../components/shop/LicenceFields';
 import { checkLicence, isEmpty, NO_LICENCE } from '../services/licence';
+import { HeaderButton, ScreenHeader } from '../components/ui/ScreenHeader';
 
 interface RoleOption {
   id: 'MERCHANT' | 'MANUAL_SERVICE_PROVIDER' | 'DIGITAL_SERVICE_PROVIDER' | 'LABOR' | 'TRANSPORT';
@@ -711,7 +710,7 @@ export default function JoinUsScreen() {
         <Text className="text-sm font-bold text-slate-700 mt-4">
           Checking Application Status...
         </Text>
-        <Text className="text-xs text-slate-400 mt-1">
+        <Text className="text-xs text-slate-500 mt-1">
           Connecting to CityLinks Haveri servers
         </Text>
       </View>
@@ -744,30 +743,11 @@ export default function JoinUsScreen() {
     return (
       <View className="flex-1 bg-slate-50">
         <SafeAreaView edges={['top']} className="bg-white">
-          <View className="flex-row items-center justify-between px-4 py-3.5 border-b border-slate-100">
-            <TouchableOpacity
-              onPress={() => router.replace('/' as any)}
-              activeOpacity={0.7}
-              className="w-10 h-10 rounded-full bg-slate-100 items-center justify-center"
-            >
-              <ChevronLeft size={22} color="#1e293b" />
-            </TouchableOpacity>
-            <View className="items-center">
-              <Text className="text-lg font-bold text-slate-900">Application Status</Text>
-              <Text className="text-xs text-slate-400">CityLinks Partner Program</Text>
-            </View>
-            <TouchableOpacity
-              onPress={() => fetchMyStatus(true)}
-              activeOpacity={0.7}
-              className="w-10 h-10 rounded-full bg-orange-50 items-center justify-center border border-orange-100"
-            >
-              <RefreshCw size={18} color="#ea580c" />
-            </TouchableOpacity>
-          </View>
+          <ScreenHeader title="Application Status" hint="CityLinks Partner Program" onBack={() => router.replace('/' as any)} right={<HeaderButton label="Refresh" icon={RefreshCw} onPress={() => fetchMyStatus(true)} />} />
         </SafeAreaView>
 
         <ScrollView keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ padding: 18, paddingBottom: 50 }}
+          contentContainerStyle={{ padding: 16, paddingBottom: 50 }}
           showsVerticalScrollIndicator={false}
         >
           {/* Logo & Headline */}
@@ -787,11 +767,11 @@ export default function JoinUsScreen() {
                 elevation: 8,
                 borderWidth: 2,
                 borderColor: '#fed7aa',
-                marginBottom: 14,
+                marginBottom: 12,
               }}
             >
               <Image
-                source={require('../assets/images/logo.png')}
+                source={require('../assets/images/logo-mark.png')}
                 style={{ width: 66, height: 66 }}
                 resizeMode="contain"
               />
@@ -803,12 +783,12 @@ export default function JoinUsScreen() {
                 flexDirection: 'row',
                 alignItems: 'center',
                 backgroundColor: '#fff7ed',
-                paddingHorizontal: 14,
-                paddingVertical: 6,
+                paddingHorizontal: 16,
+                paddingVertical: 8,
                 borderRadius: 20,
                 borderWidth: 1,
                 borderColor: '#fdba74',
-                marginBottom: 10,
+                marginBottom: 12,
               }}
             >
               <View
@@ -817,10 +797,10 @@ export default function JoinUsScreen() {
                   height: 8,
                   borderRadius: 4,
                   backgroundColor: '#ea580c',
-                  marginRight: 7,
+                  marginRight: 8,
                 }}
               />
-              <Text style={{ fontSize: 11, fontWeight: '900', color: '#c2410c', letterSpacing: 0.8 }}>
+              <Text style={{ fontSize: 12, fontWeight: '900', color: '#c2410c', }}>
                 APPLICATION IN REVIEW
               </Text>
             </View>
@@ -828,7 +808,7 @@ export default function JoinUsScreen() {
             <Text className="text-2xl font-black text-slate-900 text-center tracking-tight">
               Your Request is in Review
             </Text>
-            <Text className="text-xs text-slate-500 text-center mt-1.5 px-4 leading-relaxed">
+            <Text className="text-xs text-slate-500 text-center mt-2 px-4 leading-relaxed">
               Our Super Admin is currently evaluating your application for{' '}
               <Text className="font-bold text-slate-800">{existingRequest.shopName}</Text>. Your account will unlock as soon as it is approved.
             </Text>
@@ -839,8 +819,8 @@ export default function JoinUsScreen() {
             style={{
               backgroundColor: '#0f172a',
               borderRadius: 24,
-              padding: 20,
-              marginBottom: 18,
+              padding: 16,
+              marginBottom: 16,
               shadowColor: '#0f172a',
               shadowOffset: { width: 0, height: 8 },
               shadowOpacity: 0.2,
@@ -866,12 +846,12 @@ export default function JoinUsScreen() {
                   backgroundColor: '#ea580c',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  marginRight: 9,
+                  marginRight: 8,
                 }}
               >
                 <Sparkles size={16} color="#ffffff" />
               </View>
-              <Text style={{ fontSize: 11, fontWeight: '800', color: '#fb923c', textTransform: 'uppercase', letterSpacing: 1 }}>
+              <Text style={{ fontSize: 12, fontWeight: '800', color: '#fb923c', }}>
                 Entrepreneur Thought of the Day
               </Text>
             </View>
@@ -883,7 +863,7 @@ export default function JoinUsScreen() {
                 color: '#f8fafc',
                 lineHeight: 22,
                 fontStyle: 'italic',
-                marginBottom: 14,
+                marginBottom: 12,
               }}
             >
               "Every great enterprise begins with the courage to take the first step. Your dedication to serving and empowering Haveri with quality commerce builds a stronger, self-reliant community. Great things are just around the corner!"
@@ -899,12 +879,12 @@ export default function JoinUsScreen() {
                 paddingTop: 12,
               }}
             >
-              <Text style={{ fontSize: 11, fontWeight: '700', color: '#94a3b8' }}>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: '#64748b' }}>
                 — CityLinks Merchant Community
               </Text>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <ShieldCheck size={14} color="#10b981" />
-                <Text style={{ fontSize: 11, fontWeight: '800', color: '#10b981', marginLeft: 4 }}>
+                <Text style={{ fontSize: 12, fontWeight: '800', color: '#10b981', marginLeft: 4 }}>
                   Verified Local Partner
                 </Text>
               </View>
@@ -912,13 +892,13 @@ export default function JoinUsScreen() {
           </View>
 
           {/* Application Details Summary */}
-          <View className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm mb-4">
+          <View className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm mb-4">
             <View className="flex-row items-center justify-between pb-3 border-b border-slate-100 mb-3">
-              <Text className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+              <Text className="text-xs font-bold text-slate-700">
                 Submitted Application Details
               </Text>
-              <View className="bg-slate-100 px-2.5 py-1 rounded-full">
-                <Text className="text-[10px] font-bold text-slate-500">ID: #{existingRequest.id.slice(-6)}</Text>
+              <View className="bg-slate-100 px-2 py-1 rounded-full">
+                <Text className="text-xs font-bold text-slate-500">ID: #{existingRequest.id.slice(-6)}</Text>
               </View>
             </View>
 
@@ -938,15 +918,15 @@ export default function JoinUsScreen() {
             </View>
 
             {/* Location */}
-            <View className="flex-row items-start mb-2.5">
-              <MapPin size={15} color="#64748b" style={{ marginTop: 2 }} />
+            <View className="flex-row items-start mb-2">
+              <MapPin size={15} color="#64748b" style={{ marginTop: 4 }} />
               <Text className="text-xs text-slate-600 ml-2 flex-1 leading-relaxed">
                 {existingRequest.location}
               </Text>
             </View>
 
             {/* Phone */}
-            <View className="flex-row items-center mb-2.5">
+            <View className="flex-row items-center mb-2">
               <Phone size={15} color="#64748b" />
               <Text className="text-xs text-slate-600 ml-2">
                 Phone: <Text className="font-semibold text-slate-800">{existingRequest.phone}</Text>
@@ -955,7 +935,7 @@ export default function JoinUsScreen() {
 
             {/* Email */}
             {existingRequest.email && (
-              <View className="flex-row items-center mb-2.5">
+              <View className="flex-row items-center mb-2">
                 <Mail size={15} color="#64748b" />
                 <Text className="text-xs text-slate-600 ml-2">
                   Email: <Text className="font-semibold text-slate-800">{existingRequest.email}</Text>
@@ -964,20 +944,20 @@ export default function JoinUsScreen() {
             )}
 
             {/* Submission Date */}
-            <View className="flex-row items-center pt-2.5 border-t border-slate-100">
+            <View className="flex-row items-center pt-2 border-t border-slate-100">
               <Clock size={14} color="#94a3b8" />
-              <Text className="text-[11px] text-slate-400 ml-1.5">
+              <Text className="text-xs text-slate-500 ml-2">
                 Submitted on: {formattedDate}
               </Text>
             </View>
 
             {/* Shop Photo Preview if present */}
             {existingRequest.imageUrl && (
-              <View className="mt-3.5 pt-3 border-t border-slate-100">
-                <Text className="text-[11px] font-bold text-slate-500 mb-2">Storefront Photo</Text>
+              <View className="mt-3 pt-3 border-t border-slate-100">
+                <Text className="text-xs font-bold text-slate-500 mb-2">Storefront Photo</Text>
                 <Image
                   source={{ uri: existingRequest.imageUrl }}
-                  style={{ width: '100%', height: 140, borderRadius: 14 }}
+                  style={{ width: '100%', height: 140, borderRadius: 12 }}
                   resizeMode="cover"
                 />
               </View>
@@ -985,41 +965,41 @@ export default function JoinUsScreen() {
           </View>
 
           {/* Verification Stepper */}
-          <View className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm mb-5">
-            <Text className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-3">
+          <View className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm mb-4">
+            <Text className="text-xs font-bold text-slate-700 mb-3">
               Application Pipeline
             </Text>
 
             {/* Step 1 */}
             <View className="flex-row items-start mb-3">
-              <View className="w-6 h-6 rounded-full bg-emerald-500 items-center justify-center mr-3 mt-0.5">
+              <View className="w-6 h-6 rounded-full bg-emerald-500 items-center justify-center mr-3 mt-1">
                 <Check size={14} color="#ffffff" strokeWidth={3} />
               </View>
               <View className="flex-1">
                 <Text className="text-xs font-bold text-slate-800">1. Application Received</Text>
-                <Text className="text-[11px] text-slate-500">Your details and storefront photo have been recorded.</Text>
+                <Text className="text-xs text-slate-500">Your details and storefront photo have been recorded.</Text>
               </View>
             </View>
 
             {/* Step 2 */}
             <View className="flex-row items-start mb-3">
-              <View className="w-6 h-6 rounded-full bg-orange-500 items-center justify-center mr-3 mt-0.5">
+              <View className="w-6 h-6 rounded-full bg-orange-500 items-center justify-center mr-3 mt-1">
                 <Hourglass size={13} color="#ffffff" />
               </View>
               <View className="flex-1">
                 <Text className="text-xs font-bold text-orange-600">2. Super Admin Verification (In Progress)</Text>
-                <Text className="text-[11px] text-slate-500">Our Haveri admin is reviewing your listing for compliance.</Text>
+                <Text className="text-xs text-slate-500">Our Haveri admin is reviewing your listing for compliance.</Text>
               </View>
             </View>
 
             {/* Step 3 */}
             <View className="flex-row items-start">
-              <View className="w-6 h-6 rounded-full bg-slate-200 items-center justify-center mr-3 mt-0.5">
-                <Text className="text-[10px] font-bold text-slate-500">3</Text>
+              <View className="w-6 h-6 rounded-full bg-slate-200 items-center justify-center mr-3 mt-1">
+                <Text className="text-xs font-bold text-slate-500">3</Text>
               </View>
               <View className="flex-1">
-                <Text className="text-xs font-bold text-slate-400">3. Dashboard & Marketplace Unlock</Text>
-                <Text className="text-[11px] text-slate-400">Your store goes live on Near By Shops and your merchant dashboard is activated.</Text>
+                <Text className="text-xs font-bold text-slate-500">3. Dashboard & Marketplace Unlock</Text>
+                <Text className="text-xs text-slate-500">Your store goes live on Near By Shops and your merchant dashboard is activated.</Text>
               </View>
             </View>
           </View>
@@ -1036,13 +1016,13 @@ export default function JoinUsScreen() {
           <TouchableOpacity
             activeOpacity={0.7}
             onPress={() => fetchMyStatus(true)}
-            className="w-full py-3.5 rounded-2xl bg-white border border-slate-200 items-center justify-center mb-3"
+            className="w-full py-4 rounded-2xl bg-white border border-slate-200 items-center justify-center mb-3"
           >
             <Text className="text-slate-700 font-bold text-sm">Refresh Application Status</Text>
           </TouchableOpacity>
 
-          <View className="py-2.5 items-center justify-center">
-            <Text className="text-xs text-slate-400 font-semibold text-center">
+          <View className="py-3 items-center justify-center">
+            <Text className="text-xs text-slate-500 font-semibold text-center">
               🔒 One Application Per Position • Duplicate applications are prohibited
             </Text>
           </View>
@@ -1059,17 +1039,7 @@ export default function JoinUsScreen() {
     return (
       <View className="flex-1 bg-slate-50">
         <SafeAreaView edges={['top']} className="bg-white">
-          <View className="flex-row items-center justify-between px-4 py-3.5 border-b border-slate-100">
-            <TouchableOpacity
-              onPress={() => router.replace('/' as any)}
-              activeOpacity={0.7}
-              className="w-10 h-10 rounded-full bg-slate-100 items-center justify-center"
-            >
-              <ChevronLeft size={22} color="#1e293b" />
-            </TouchableOpacity>
-            <Text className="text-lg font-bold text-slate-900">Application Approved</Text>
-            <View className="w-10" />
-          </View>
+          <ScreenHeader title="Application Approved" onBack={() => router.replace('/' as any)} />
         </SafeAreaView>
 
         <View className="flex-1 items-center justify-center p-6">
@@ -1129,7 +1099,7 @@ export default function JoinUsScreen() {
           <TouchableOpacity
             activeOpacity={0.7}
             onPress={() => router.replace('/' as any)}
-            className="w-full py-3.5 rounded-2xl bg-white border border-slate-200 items-center justify-center"
+            className="w-full py-4 rounded-2xl bg-white border border-slate-200 items-center justify-center"
           >
             <Text className="text-slate-700 font-bold text-sm">Return to Home</Text>
           </TouchableOpacity>
@@ -1145,20 +1115,7 @@ export default function JoinUsScreen() {
     <View className="flex-1 bg-slate-50">
       <SafeAreaView edges={['top']} className="bg-white">
         {/* Navbar */}
-        <View className="flex-row items-center justify-between px-4 py-3.5 border-b border-slate-100">
-          <TouchableOpacity
-            onPress={() => router.back()}
-            activeOpacity={0.7}
-            className="w-10 h-10 rounded-full bg-slate-100 items-center justify-center"
-          >
-            <ChevronLeft size={22} color="#1e293b" />
-          </TouchableOpacity>
-          <View className="items-center">
-            <Text className="text-lg font-bold text-slate-900">Join CityLinks</Text>
-            <Text className="text-xs text-slate-400">Partner & Vendor Application</Text>
-          </View>
-          <View className="w-10" />
-        </View>
+        <ScreenHeader title="Join CityLinks" hint="Partner & Vendor Application" />
       </SafeAreaView>
 
       <KeyboardAvoidingView
@@ -1166,19 +1123,19 @@ export default function JoinUsScreen() {
         className="flex-1"
       >
         <ScrollView
-          contentContainerStyle={{ padding: 18, paddingBottom: 160 }}
+          contentContainerStyle={{ padding: 16, paddingBottom: 160 }}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
         >
           {/* Hero Banner */}
-          <View className="bg-indigo-600 rounded-3xl p-5 mb-5 shadow-lg shadow-indigo-200">
+          <View className="bg-indigo-600 rounded-2xl p-4 mb-4 shadow-lg shadow-indigo-200">
             <View className="flex-row items-center mb-2">
-              <View className="w-8 h-8 rounded-xl bg-white/20 items-center justify-center mr-2.5">
+              <View className="w-8 h-8 rounded-xl bg-white/20 items-center justify-center mr-2">
                 <Sparkles size={18} color="#ffffff" />
               </View>
-              <Text className="text-white font-bold text-lg">Grow with CityLinks</Text>
+              <Text className="text-white font-bold text-base">Grow with CityLinks</Text>
             </View>
             <Text className="text-indigo-100 text-xs leading-relaxed">
               Register your store, offer digital services, or operate transport in Haveri. Once approved by the Super Admin, your account dashboard will be unlocked with full features.
@@ -1186,14 +1143,14 @@ export default function JoinUsScreen() {
           </View>
 
           {/* Form Card */}
-          <View className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm space-y-4">
+          <View className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-4">
 
             {/* 1. Name of the Shop / Business / Driver */}
             <View>
-              <Text className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+              <Text className="text-xs font-bold text-slate-700 mb-2">
                 {selectedRole === 'TRANSPORT' ? 'Driver Full Name *' : 'Name of the Shop / Business *'}
               </Text>
-              <View className="flex-row items-center bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-3">
+              <View className="flex-row items-center bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3">
                 {selectedRole === 'TRANSPORT' ? (
                   <User size={18} color="#2563eb" />
                 ) : (
@@ -1209,25 +1166,25 @@ export default function JoinUsScreen() {
                       : 'e.g. Karnataka Fashion & Textile Mart'
                   }
                   placeholderTextColor="#94a3b8"
-                  className="flex-1 ml-2.5 text-sm text-slate-800"
+                  className="flex-1 ml-2 text-sm text-slate-800"
                 />
               </View>
             </View>
 
             {/* 2. Type / Role Dropdown Selector */}
             <View className="mt-4">
-              <Text className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+              <Text className="text-xs font-bold text-slate-700 mb-2">
                 Type of Partnership (Role) *
               </Text>
               <TouchableOpacity
                 activeOpacity={0.8}
                 onPress={() => setRoleDropdownOpen(true)}
-                className="flex-row items-center justify-between bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-3"
+                className="flex-row items-center justify-between bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3"
               >
                 <View className="flex-row items-center flex-1">
                   <View
                     style={{ backgroundColor: activeRoleObj.bg }}
-                    className="w-8 h-8 rounded-xl items-center justify-center mr-2.5"
+                    className="w-8 h-8 rounded-xl items-center justify-center mr-2"
                   >
                     <ActiveIcon size={18} color={activeRoleObj.color} />
                   </View>
@@ -1246,7 +1203,7 @@ export default function JoinUsScreen() {
               {isRoleAlreadyApplied && (
                 <View
                   style={{
-                    marginTop: 10,
+                    marginTop: 12,
                     backgroundColor: '#fff7ed',
                     borderWidth: 1.5,
                     borderColor: '#fdba74',
@@ -1256,12 +1213,12 @@ export default function JoinUsScreen() {
                     alignItems: 'center',
                   }}
                 >
-                  <AlertCircle size={20} color="#ea580c" style={{ marginRight: 10 }} />
+                  <AlertCircle size={20} color="#ea580c" style={{ marginRight: 8 }} />
                   <View style={{ flex: 1 }}>
-                    <Text style={{ fontSize: 13, fontWeight: '800', color: '#9a3412' }}>
+                    <Text style={{ fontSize: 14, fontWeight: '800', color: '#9a3412' }}>
                       Application Already Submitted
                     </Text>
-                    <Text style={{ fontSize: 11, color: '#c2410c', marginTop: 2 }}>
+                    <Text style={{ fontSize: 12, color: '#c2410c', marginTop: 4 }}>
                       You already have an active or approved registration for {activeRoleObj.label}. Each business or provider cannot apply for the same opening more than once.
                     </Text>
                   </View>
@@ -1282,10 +1239,10 @@ export default function JoinUsScreen() {
                 }}
               >
                 <View className="flex-row items-center justify-between mb-2">
-                  <Text className="text-xs font-bold text-orange-950 uppercase tracking-wider">
+                  <Text className="text-xs font-bold text-orange-950">
                     Select Shop Category *
                   </Text>
-                  <Text className="text-[11px] font-semibold text-orange-600">
+                  <Text className="text-xs font-semibold text-orange-600">
                     Syncs to Directory
                   </Text>
                 </View>
@@ -1294,7 +1251,7 @@ export default function JoinUsScreen() {
                 </Text>
 
                 {/* Category Chips */}
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
                   {categories.map((cat) => {
                     const isSel = !isOtherCategory && shopCategory.toLowerCase() === cat.toLowerCase();
                     return (
@@ -1307,8 +1264,8 @@ export default function JoinUsScreen() {
                         }}
                         style={{
                           paddingHorizontal: 12,
-                          paddingVertical: 7,
-                          borderRadius: 10,
+                          paddingVertical: 8,
+                          borderRadius: 12,
                           backgroundColor: isSel ? '#ea580c' : '#ffffff',
                           borderWidth: 1,
                           borderColor: isSel ? '#ea580c' : '#fed7aa',
@@ -1333,8 +1290,8 @@ export default function JoinUsScreen() {
                     onPress={() => setIsOtherCategory(true)}
                     style={{
                       paddingHorizontal: 12,
-                      paddingVertical: 7,
-                      borderRadius: 10,
+                      paddingVertical: 8,
+                      borderRadius: 12,
                       backgroundColor: isOtherCategory ? '#ea580c' : '#ffedd5',
                       borderWidth: 1,
                       borderColor: isOtherCategory ? '#ea580c' : '#fdba74',
@@ -1355,10 +1312,10 @@ export default function JoinUsScreen() {
                 {/* If Other is clicked, manual entry appears */}
                 {isOtherCategory && (
                   <View className="mt-2 pt-2 border-t border-orange-200">
-                    <Text className="text-xs font-bold text-orange-900 mb-1.5">
+                    <Text className="text-xs font-bold text-orange-900 mb-2">
                       Enter New Category Name *
                     </Text>
-                    <View className="flex-row items-center bg-white border border-orange-300 rounded-xl px-3.5 py-2.5">
+                    <View className="flex-row items-center bg-white border border-orange-300 rounded-xl px-4 py-3">
                       <TextInput
                         value={customCategory}
                         onChangeText={setCustomCategory}
@@ -1369,15 +1326,15 @@ export default function JoinUsScreen() {
                         autoCapitalize="words"
                       />
                     </View>
-                    <Text className="text-[10px] text-orange-700 mt-1">
+                    <Text className="text-xs text-orange-700 mt-1">
                       This new category will automatically be saved and updated across the DB, app UI, and directory filters.
                     </Text>
                   </View>
                 )}
 
                 <View className="mt-3 pt-3 border-t border-orange-200">
-                  <Text className="text-xs font-bold text-orange-950 uppercase tracking-wider">Food Licence (FSSAI)</Text>
-                  <Text className="text-xs text-orange-800 mt-0.5 mb-3 leading-4">Needed if you sell food, groceries or drinks. Our team checks it.</Text>
+                  <Text className="text-xs font-bold text-orange-950">Food Licence (FSSAI)</Text>
+                  <Text className="text-xs text-orange-800 mt-1 mb-3 leading-4">Needed if you sell food, groceries or drinks. Our team checks it.</Text>
                   <LicenceFields licence={licence} onChange={setLicence} />
                 </View>
               </View>
@@ -1395,17 +1352,17 @@ export default function JoinUsScreen() {
                   borderColor: '#a7f3d0',
                 }}
               >
-                <Text className="text-xs font-bold text-emerald-900 uppercase tracking-wider mb-2">
+                <Text className="text-xs font-bold text-emerald-900 mb-2">
                   Which type of Manual Service / Trade? *
                 </Text>
                 <TouchableOpacity
                   activeOpacity={0.8}
                   onPress={() => setManualServiceDropdownOpen(true)}
-                  className="flex-row items-center justify-between bg-white border border-emerald-200 rounded-xl px-3.5 py-3 mb-3"
+                  className="flex-row items-center justify-between bg-white border border-emerald-200 rounded-xl px-4 py-3 mb-3"
                 >
                   <View className="flex-row items-center flex-1">
                     <Wrench size={18} color="#16a34a" />
-                    <Text className="ml-2.5 text-sm font-semibold text-slate-800">
+                    <Text className="ml-2 text-sm font-semibold text-slate-800">
                       {manualServiceType}
                     </Text>
                   </View>
@@ -1415,10 +1372,10 @@ export default function JoinUsScreen() {
                 {/* If 'Others' selected, add option to type custom manual service */}
                 {(manualServiceType === 'Others' || manualServiceType === 'Other') && (
                   <View className="mt-1">
-                    <Text className="text-xs font-semibold text-emerald-800 mb-1.5">
+                    <Text className="text-xs font-semibold text-emerald-800 mb-2">
                       Specify the trade / manual service you provide *
                     </Text>
-                    <View className="flex-row items-center bg-white border border-emerald-300 rounded-xl px-3.5 py-2.5">
+                    <View className="flex-row items-center bg-white border border-emerald-300 rounded-xl px-4 py-3">
                       <TextInput
                         value={customManualService}
                         onChangeText={setCustomManualService}
@@ -1445,17 +1402,17 @@ export default function JoinUsScreen() {
                   borderColor: '#ddd6fe',
                 }}
               >
-                <Text className="text-xs font-bold text-purple-900 uppercase tracking-wider mb-2">
+                <Text className="text-xs font-bold text-purple-900 mb-2">
                   Which type of Digital Service Provider? *
                 </Text>
                 <TouchableOpacity
                   activeOpacity={0.8}
                   onPress={() => setServiceDropdownOpen(true)}
-                  className="flex-row items-center justify-between bg-white border border-purple-200 rounded-xl px-3.5 py-3 mb-3"
+                  className="flex-row items-center justify-between bg-white border border-purple-200 rounded-xl px-4 py-3 mb-3"
                 >
                   <View className="flex-row items-center flex-1">
                     <Sparkles size={18} color="#8b5cf6" />
-                    <Text className="ml-2.5 text-sm font-semibold text-slate-800">
+                    <Text className="ml-2 text-sm font-semibold text-slate-800">
                       {serviceType}
                     </Text>
                   </View>
@@ -1465,10 +1422,10 @@ export default function JoinUsScreen() {
                 {/* If 'Others' selected, add option to type custom service */}
                 {(serviceType === 'Others' || serviceType === 'Other') && (
                   <View className="mt-1">
-                    <Text className="text-xs font-semibold text-purple-800 mb-1.5">
+                    <Text className="text-xs font-semibold text-purple-800 mb-2">
                       Specify the digital service you provide *
                     </Text>
-                    <View className="flex-row items-center bg-white border border-purple-300 rounded-xl px-3.5 py-2.5">
+                    <View className="flex-row items-center bg-white border border-purple-300 rounded-xl px-4 py-3">
                       <TextInput
                         value={customService}
                         onChangeText={setCustomService}
@@ -1491,27 +1448,27 @@ export default function JoinUsScreen() {
                   style={{
                     backgroundColor: '#eff6ff',
                     padding: 16,
-                    borderRadius: 20,
+                    borderRadius: 16,
                     borderWidth: 1.5,
                     borderColor: '#bfdbfe',
                   }}
                 >
-                  <View className="flex-row items-center gap-1.5 mb-1">
+                  <View className="flex-row items-center gap-2 mb-1">
                     <ShieldCheck size={18} color="#2563eb" />
-                    <Text className="text-xs font-black text-blue-950 uppercase tracking-wider">
+                    <Text className="text-xs font-black text-blue-950">
                       Driver Identity & Verification *
                     </Text>
                   </View>
-                  <Text className="text-xs text-blue-800 mb-3.5">
+                  <Text className="text-xs text-blue-800 mb-3">
                     Enter your official Driving License and Aadhaar details. Document photos can be uploaded now or later.
                   </Text>
 
                   {/* Driving License Number */}
                   <View className="mb-3">
-                    <Text className="text-xs font-bold text-slate-700 mb-1.5 uppercase">
+                    <Text className="text-xs font-bold text-slate-700 mb-2">
                       Driving License (DL) Number *
                     </Text>
-                    <View className="bg-white border border-blue-200 rounded-xl px-3.5 py-2.5">
+                    <View className="bg-white border border-blue-200 rounded-xl px-4 py-3">
                       <TextInput
                         value={transportLicense}
                         onChangeText={setTransportLicense}
@@ -1519,7 +1476,7 @@ export default function JoinUsScreen() {
                         placeholder="e.g. KA27 20210008459"
                         placeholderTextColor="#94a3b8"
                         autoCapitalize="characters"
-                        className="text-sm text-slate-900 uppercase font-bold"
+                        className="text-sm text-slate-900 font-bold"
                       />
                     </View>
                   </View>
@@ -1527,23 +1484,23 @@ export default function JoinUsScreen() {
                   {/* Photo of DL (Optional for now) */}
                   <View className="mb-4">
                     <View className="flex-row items-center justify-between mb-1">
-                      <Text className="text-xs font-bold text-slate-700 uppercase">
+                      <Text className="text-xs font-bold text-slate-700">
                         Photo of Driving License <Text className="text-red-500">*</Text>
                       </Text>
-                      <View className="bg-red-50 px-2 py-0.5 rounded-full border border-red-200">
-                        <Text className="text-[10px] font-bold text-red-600">Compulsory *</Text>
+                      <View className="bg-red-50 px-2 py-1 rounded-full border border-red-200">
+                        <Text className="text-xs font-bold text-red-600">Compulsory *</Text>
                       </View>
                     </View>
-                    <Text className="text-[11px] text-slate-500 mb-2">
+                    <Text className="text-xs text-slate-500 mb-2">
                       Capture or choose a photo of your valid commercial driving license.
                     </Text>
 
                     {transportLicensePhoto ? (
-                      <View className="bg-white rounded-xl p-2.5 border border-blue-200">
-                        <View style={{ position: 'relative', borderRadius: 10, overflow: 'hidden' }}>
+                      <View className="bg-white rounded-xl p-2 border border-blue-200">
+                        <View style={{ position: 'relative', borderRadius: 12, overflow: 'hidden' }}>
                           <Image
                             source={{ uri: transportLicensePhoto }}
-                            style={{ width: '100%', height: 140, borderRadius: 10 }}
+                            style={{ width: '100%', height: 140, borderRadius: 12 }}
                             resizeMode="cover"
                           />
                           <TouchableOpacity
@@ -1564,7 +1521,7 @@ export default function JoinUsScreen() {
                             <Trash2 size={13} color="#ffffff" />
                           </TouchableOpacity>
                         </View>
-                        <View className="flex-row items-center mt-2 pt-1.5 border-t border-slate-100">
+                        <View className="flex-row items-center mt-2 pt-2 border-t border-slate-100">
                           <CheckCircle2 size={14} color="#16a34a" />
                           <Text className="text-xs font-bold text-emerald-700 ml-1">
                             Driving License photo attached
@@ -1576,17 +1533,17 @@ export default function JoinUsScreen() {
                         <TouchableOpacity
                           activeOpacity={0.8}
                           onPress={handleTakeLicensePhoto}
-                          className="flex-1 py-2.5 px-3 rounded-xl bg-white border border-blue-200 flex-row items-center justify-center shadow-sm"
+                          className="flex-1 py-3 px-3 rounded-xl bg-white border border-blue-200 flex-row items-center justify-center shadow-sm"
                         >
-                          <Camera size={14} color="#2563eb" className="mr-1.5" />
+                          <Camera size={14} color="#2563eb" style={{ marginRight: 8 }} />
                           <Text className="text-xs font-bold text-blue-700">Take Photo</Text>
                         </TouchableOpacity>
                         <TouchableOpacity
                           activeOpacity={0.8}
                           onPress={handlePickLicenseGallery}
-                          className="flex-1 py-2.5 px-3 rounded-xl bg-white border border-blue-200 flex-row items-center justify-center shadow-sm"
+                          className="flex-1 py-3 px-3 rounded-xl bg-white border border-blue-200 flex-row items-center justify-center shadow-sm"
                         >
-                          <ImageIcon size={14} color="#2563eb" className="mr-1.5" />
+                          <ImageIcon size={14} color="#2563eb" style={{ marginRight: 8 }} />
                           <Text className="text-xs font-bold text-blue-700">From Gallery</Text>
                         </TouchableOpacity>
                       </View>
@@ -1595,10 +1552,10 @@ export default function JoinUsScreen() {
 
                   {/* Aadhaar Card Number */}
                   <View className="mb-3">
-                    <Text className="text-xs font-bold text-slate-700 mb-1.5 uppercase">
+                    <Text className="text-xs font-bold text-slate-700 mb-2">
                       Aadhaar Card Number *
                     </Text>
-                    <View className="bg-white border border-blue-200 rounded-xl px-3.5 py-2.5">
+                    <View className="bg-white border border-blue-200 rounded-xl px-4 py-3">
                       <TextInput
                         value={transportAadhaar}
                         onChangeText={setTransportAadhaar}
@@ -1614,23 +1571,23 @@ export default function JoinUsScreen() {
                   {/* Photo of Aadhaar Card (Optional for now) */}
                   <View>
                     <View className="flex-row items-center justify-between mb-1">
-                      <Text className="text-xs font-bold text-slate-700 uppercase">
+                      <Text className="text-xs font-bold text-slate-700">
                         Photo of Aadhaar Card <Text className="text-red-500">*</Text>
                       </Text>
-                      <View className="bg-red-50 px-2 py-0.5 rounded-full border border-red-200">
-                        <Text className="text-[10px] font-bold text-red-600">Compulsory *</Text>
+                      <View className="bg-red-50 px-2 py-1 rounded-full border border-red-200">
+                        <Text className="text-xs font-bold text-red-600">Compulsory *</Text>
                       </View>
                     </View>
-                    <Text className="text-[11px] text-slate-500 mb-2">
+                    <Text className="text-xs text-slate-500 mb-2">
                       Capture or choose a photo of your front or back Aadhaar card.
                     </Text>
 
                     {transportAadhaarPhoto ? (
-                      <View className="bg-white rounded-xl p-2.5 border border-blue-200">
-                        <View style={{ position: 'relative', borderRadius: 10, overflow: 'hidden' }}>
+                      <View className="bg-white rounded-xl p-2 border border-blue-200">
+                        <View style={{ position: 'relative', borderRadius: 12, overflow: 'hidden' }}>
                           <Image
                             source={{ uri: transportAadhaarPhoto }}
-                            style={{ width: '100%', height: 140, borderRadius: 10 }}
+                            style={{ width: '100%', height: 140, borderRadius: 12 }}
                             resizeMode="cover"
                           />
                           <TouchableOpacity
@@ -1651,7 +1608,7 @@ export default function JoinUsScreen() {
                             <Trash2 size={13} color="#ffffff" />
                           </TouchableOpacity>
                         </View>
-                        <View className="flex-row items-center mt-2 pt-1.5 border-t border-slate-100">
+                        <View className="flex-row items-center mt-2 pt-2 border-t border-slate-100">
                           <CheckCircle2 size={14} color="#16a34a" />
                           <Text className="text-xs font-bold text-emerald-700 ml-1">
                             Aadhaar card photo attached
@@ -1663,17 +1620,17 @@ export default function JoinUsScreen() {
                         <TouchableOpacity
                           activeOpacity={0.8}
                           onPress={handleTakeAadhaarPhoto}
-                          className="flex-1 py-2.5 px-3 rounded-xl bg-white border border-blue-200 flex-row items-center justify-center shadow-sm"
+                          className="flex-1 py-3 px-3 rounded-xl bg-white border border-blue-200 flex-row items-center justify-center shadow-sm"
                         >
-                          <Camera size={14} color="#2563eb" className="mr-1.5" />
+                          <Camera size={14} color="#2563eb" style={{ marginRight: 8 }} />
                           <Text className="text-xs font-bold text-blue-700">Take Photo</Text>
                         </TouchableOpacity>
                         <TouchableOpacity
                           activeOpacity={0.8}
                           onPress={handlePickAadhaarGallery}
-                          className="flex-1 py-2.5 px-3 rounded-xl bg-white border border-blue-200 flex-row items-center justify-center shadow-sm"
+                          className="flex-1 py-3 px-3 rounded-xl bg-white border border-blue-200 flex-row items-center justify-center shadow-sm"
                         >
-                          <ImageIcon size={14} color="#2563eb" className="mr-1.5" />
+                          <ImageIcon size={14} color="#2563eb" style={{ marginRight: 8 }} />
                           <Text className="text-xs font-bold text-blue-700">From Gallery</Text>
                         </TouchableOpacity>
                       </View>
@@ -1686,20 +1643,20 @@ export default function JoinUsScreen() {
                   style={{
                     backgroundColor: '#f8fafc',
                     padding: 16,
-                    borderRadius: 20,
+                    borderRadius: 16,
                     borderWidth: 1.5,
                     borderColor: '#cbd5e1',
                   }}
                 >
                   <View className="flex-row items-center justify-between mb-2">
-                    <View className="flex-row items-center gap-1.5">
+                    <View className="flex-row items-center gap-2">
                       <Truck size={18} color="#2563eb" />
-                      <Text className="text-sm font-black text-slate-900 uppercase tracking-wider">
+                      <Text className="text-sm font-black text-slate-900">
                         Vehicle Registration
                       </Text>
                     </View>
-                    <View className="bg-blue-600 px-2.5 py-0.5 rounded-full">
-                      <Text className="text-[10px] font-black text-white">MIN 1 • MAX 3</Text>
+                    <View className="bg-blue-600 px-2 py-1 rounded-full">
+                      <Text className="text-xs font-black text-white">MIN 1 • MAX 3</Text>
                     </View>
                   </View>
 
@@ -1711,9 +1668,9 @@ export default function JoinUsScreen() {
                   </View>
 
                   {/* Commercial Yellow Plate Notice */}
-                  <View className="bg-amber-50 border border-amber-300 rounded-xl p-2.5 mb-3 flex-row items-center">
+                  <View className="bg-amber-50 border border-amber-300 rounded-xl p-2 mb-3 flex-row items-center">
                     <Text className="text-base mr-2">🟡</Text>
-                    <Text className="text-[11px] font-bold text-amber-950 flex-1 leading-tight">
+                    <Text className="text-xs font-bold text-amber-950 flex-1 leading-tight">
                       Only the yellow color vehicle number plate is allowed to register in this. Commercial yellow boards only.
                     </Text>
                   </View>
@@ -1723,7 +1680,7 @@ export default function JoinUsScreen() {
                     style={{
                       backgroundColor: '#ffffff',
                       borderRadius: 18,
-                      padding: 14,
+                      padding: 16,
                       marginBottom: 12,
                       borderWidth: 1.5,
                       borderColor: '#2563eb',
@@ -1735,25 +1692,25 @@ export default function JoinUsScreen() {
                     }}
                   >
                     <View className="flex-row items-center justify-between mb-3 pb-2 border-b border-slate-100">
-                      <View className="flex-row items-center gap-1.5">
+                      <View className="flex-row items-center gap-2">
                         <View className="w-6 h-6 rounded-full bg-blue-600 items-center justify-center">
                           <Text className="text-xs font-bold text-white">1</Text>
                         </View>
-                        <Text className="text-xs font-black text-slate-800 uppercase tracking-wider">
+                        <Text className="text-xs font-black text-slate-800">
                           Primary Vehicle *
                         </Text>
-                        <View className="bg-blue-100 px-2 py-0.5 rounded-full">
-                          <Text className="text-[10px] font-bold text-blue-700">PRIMARY ON-ROAD</Text>
+                        <View className="bg-blue-100 px-2 py-1 rounded-full">
+                          <Text className="text-xs font-bold text-blue-700">PRIMARY ON-ROAD</Text>
                         </View>
                       </View>
                     </View>
 
                     {/* Vehicle Type Pills */}
                     <View className="mb-3">
-                      <Text className="text-xs font-bold text-slate-700 mb-1.5 uppercase">
+                      <Text className="text-xs font-bold text-slate-700 mb-2">
                         Vehicle Type *
                       </Text>
-                      <View className="flex-row flex-wrap gap-1.5">
+                      <View className="flex-row flex-wrap gap-2">
                         {['Car', 'Bike', 'Auto', 'Taxi', 'Tempo', 'Truck', 'Other'].map((type) => {
                           const isSel = v1Type === type;
                           return (
@@ -1766,7 +1723,7 @@ export default function JoinUsScreen() {
                                 setV1RatePerKm(def.rate);
                                 setV1BaseFare(def.base);
                               }}
-                              className={`px-3 py-1.5 rounded-xl border ${isSel ? 'bg-blue-600 border-blue-600' : 'bg-slate-50 border-slate-200'
+                              className={`px-3 py-2 rounded-xl border ${isSel ? 'bg-blue-600 border-blue-600' : 'bg-slate-50 border-slate-200'
                                 }`}
                             >
                               <Text className={`text-xs font-bold ${isSel ? 'text-white' : 'text-slate-700'}`}>
@@ -1778,8 +1735,8 @@ export default function JoinUsScreen() {
                       </View>
 
                       {v1Type === 'Other' && (
-                        <View className="mt-2.5 bg-blue-50/70 p-2.5 rounded-xl border border-blue-200">
-                          <Text className="text-[11px] font-bold text-blue-900 mb-1">
+                        <View className="mt-2 bg-blue-50/70 p-2 rounded-xl border border-blue-200">
+                          <Text className="text-xs font-bold text-blue-900 mb-1">
                             Specify Custom Vehicle Type *
                           </Text>
                           <TextInput
@@ -1796,10 +1753,10 @@ export default function JoinUsScreen() {
 
                     {/* Primary Vehicle Model & Color */}
                     <View className="mb-3">
-                      <Text className="text-xs font-bold text-slate-700 mb-1.5 uppercase">
+                      <Text className="text-xs font-bold text-slate-700 mb-2">
                         Primary Vehicle Model & Color *
                       </Text>
-                      <View className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5">
+                      <View className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3">
                         <TextInput
                           value={v1Model}
                           onChangeText={setV1Model}
@@ -1813,8 +1770,8 @@ export default function JoinUsScreen() {
 
                     {/* Registration Number Plate (Yellow Board Commercial Plate Styling) */}
                     <View className="mb-3">
-                      <View className="flex-row items-center justify-between mb-1.5">
-                        <Text className="text-xs font-bold text-slate-700 uppercase">
+                      <View className="flex-row items-center justify-between mb-2">
+                        <Text className="text-xs font-bold text-slate-700">
                           Registration Number Plate *
                         </Text>
                         
@@ -1831,9 +1788,9 @@ export default function JoinUsScreen() {
                           paddingVertical: Platform.OS === 'ios' ? 10 : 7,
                         }}
                       >
-                        <View style={{ alignItems: 'center', marginRight: 10, paddingRight: 8, borderRightWidth: 1.5, borderRightColor: '#a16207' }}>
-                          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#1d4ed8', marginBottom: 2 }} />
-                          <Text style={{ fontSize: 9, fontWeight: '900', color: '#0f172a', letterSpacing: 0.5 }}>IND</Text>
+                        <View style={{ alignItems: 'center', marginRight: 8, paddingRight: 8, borderRightWidth: 1.5, borderRightColor: '#a16207' }}>
+                          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#1d4ed8', marginBottom: 4 }} />
+                          <Text style={{ fontSize: 12, fontWeight: '900', color: '#0f172a', }}>IND</Text>
                         </View>
                         <TextInput
                           value={v1Plate}
@@ -1844,7 +1801,7 @@ export default function JoinUsScreen() {
                           autoCapitalize="characters"
                           style={{
                             flex: 1,
-                            fontSize: 15,
+                            fontSize: 16,
                             fontWeight: '900',
                             color: '#0f172a',
                             letterSpacing: 1.2,
@@ -1854,12 +1811,12 @@ export default function JoinUsScreen() {
                     </View>
 
                     {/* Rate per KM & Base Price */}
-                    <View className="flex-row gap-2.5">
+                    <View className="flex-row gap-2">
                       <View className="flex-1">
-                        <Text className="text-xs font-bold text-slate-700 mb-1.5 uppercase">
+                        <Text className="text-xs font-bold text-slate-700 mb-2">
                           Rate / KM (₹) *
                         </Text>
-                        <View className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5">
+                        <View className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3">
                           <TextInput
                             value={v1RatePerKm}
                             onChangeText={setV1RatePerKm}
@@ -1873,10 +1830,10 @@ export default function JoinUsScreen() {
                       </View>
 
                       <View className="flex-1">
-                        <Text className="text-xs font-bold text-slate-700 mb-1.5 uppercase">
+                        <Text className="text-xs font-bold text-slate-700 mb-2">
                           Base Price (₹) *
                         </Text>
-                        <View className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5">
+                        <View className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3">
                           <TextInput
                             value={v1BaseFare}
                             onChangeText={setV1BaseFare}
@@ -1896,19 +1853,19 @@ export default function JoinUsScreen() {
                     <View
                       style={{
                         backgroundColor: '#ffffff',
-                        borderRadius: 18,
-                        padding: 14,
+                        borderRadius: 16,
+                        padding: 16,
                         marginBottom: 12,
                         borderWidth: 1.5,
                         borderColor: '#94a3b8',
                       }}
                     >
                       <View className="flex-row items-center justify-between mb-3 pb-2 border-b border-slate-100">
-                        <View className="flex-row items-center gap-1.5">
+                        <View className="flex-row items-center gap-2">
                           <View className="w-6 h-6 rounded-full bg-slate-700 items-center justify-center">
                             <Text className="text-xs font-bold text-white">2</Text>
                           </View>
-                          <Text className="text-xs font-black text-slate-800 uppercase tracking-wider">
+                          <Text className="text-xs font-black text-slate-800">
                             Secondary Vehicle (2nd)
                           </Text>
                         </View>
@@ -1918,19 +1875,19 @@ export default function JoinUsScreen() {
                             setHasV2(false);
                             setHasV3(false);
                           }}
-                          className="flex-row items-center bg-red-50 px-2.5 py-1 rounded-lg border border-red-200"
+                          className="flex-row items-center bg-red-50 px-2 py-1 rounded-lg border border-red-200"
                         >
                           <Trash2 size={12} color="#dc2626" />
-                          <Text className="text-[11px] font-bold text-red-600 ml-1">Remove</Text>
+                          <Text className="text-xs font-bold text-red-600 ml-1">Remove</Text>
                         </TouchableOpacity>
                       </View>
 
                       {/* Vehicle Type Pills */}
                       <View className="mb-3">
-                        <Text className="text-xs font-bold text-slate-700 mb-1.5 uppercase">
+                        <Text className="text-xs font-bold text-slate-700 mb-2">
                           Vehicle Type *
                         </Text>
-                        <View className="flex-row flex-wrap gap-1.5">
+                        <View className="flex-row flex-wrap gap-2">
                           {['Car', 'Bike', 'Auto', 'Taxi', 'Tempo', 'Truck', 'Other'].map((type) => {
                             const isSel = v2Type === type;
                             return (
@@ -1943,7 +1900,7 @@ export default function JoinUsScreen() {
                                   setV2RatePerKm(def.rate);
                                   setV2BaseFare(def.base);
                                 }}
-                                className={`px-3 py-1.5 rounded-xl border ${isSel ? 'bg-blue-600 border-blue-600' : 'bg-slate-50 border-slate-200'
+                                className={`px-3 py-2 rounded-xl border ${isSel ? 'bg-blue-600 border-blue-600' : 'bg-slate-50 border-slate-200'
                                   }`}
                               >
                                 <Text className={`text-xs font-bold ${isSel ? 'text-white' : 'text-slate-700'}`}>
@@ -1955,8 +1912,8 @@ export default function JoinUsScreen() {
                         </View>
 
                         {v2Type === 'Other' && (
-                          <View className="mt-2.5 bg-blue-50/70 p-2.5 rounded-xl border border-blue-200">
-                            <Text className="text-[11px] font-bold text-blue-900 mb-1">
+                          <View className="mt-2 bg-blue-50/70 p-2 rounded-xl border border-blue-200">
+                            <Text className="text-xs font-bold text-blue-900 mb-1">
                               Specify Custom Vehicle Type *
                             </Text>
                             <TextInput
@@ -1973,10 +1930,10 @@ export default function JoinUsScreen() {
 
                       {/* Vehicle Model & Color */}
                       <View className="mb-3">
-                        <Text className="text-xs font-bold text-slate-700 mb-1.5 uppercase">
+                        <Text className="text-xs font-bold text-slate-700 mb-2">
                           Vehicle Model & Color *
                         </Text>
-                        <View className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5">
+                        <View className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3">
                           <TextInput
                             value={v2Model}
                             onChangeText={setV2Model}
@@ -1990,8 +1947,8 @@ export default function JoinUsScreen() {
 
                       {/* Registration Number Plate */}
                       <View className="mb-3">
-                        <View className="flex-row items-center justify-between mb-1.5">
-                          <Text className="text-xs font-bold text-slate-700 uppercase">
+                        <View className="flex-row items-center justify-between mb-2">
+                          <Text className="text-xs font-bold text-slate-700">
                             Registration Number Plate *
                           </Text>
 
@@ -2008,9 +1965,9 @@ export default function JoinUsScreen() {
                             paddingVertical: Platform.OS === 'ios' ? 10 : 7,
                           }}
                         >
-                          <View style={{ alignItems: 'center', marginRight: 10, paddingRight: 8, borderRightWidth: 1.5, borderRightColor: '#a16207' }}>
-                            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#1d4ed8', marginBottom: 2 }} />
-                            <Text style={{ fontSize: 9, fontWeight: '900', color: '#0f172a', letterSpacing: 0.5 }}>IND</Text>
+                          <View style={{ alignItems: 'center', marginRight: 8, paddingRight: 8, borderRightWidth: 1.5, borderRightColor: '#a16207' }}>
+                            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#1d4ed8', marginBottom: 4 }} />
+                            <Text style={{ fontSize: 12, fontWeight: '900', color: '#0f172a', }}>IND</Text>
                           </View>
                           <TextInput
                             value={v2Plate}
@@ -2021,7 +1978,7 @@ export default function JoinUsScreen() {
                             autoCapitalize="characters"
                             style={{
                               flex: 1,
-                              fontSize: 15,
+                              fontSize: 16,
                               fontWeight: '900',
                               color: '#0f172a',
                               letterSpacing: 1.2,
@@ -2031,12 +1988,12 @@ export default function JoinUsScreen() {
                       </View>
 
                       {/* Rate per KM & Base Price */}
-                      <View className="flex-row gap-2.5">
+                      <View className="flex-row gap-2">
                         <View className="flex-1">
-                          <Text className="text-xs font-bold text-slate-700 mb-1.5 uppercase">
+                          <Text className="text-xs font-bold text-slate-700 mb-2">
                             Rate / KM (₹) *
                           </Text>
-                          <View className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5">
+                          <View className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3">
                             <TextInput
                               value={v2RatePerKm}
                               onChangeText={setV2RatePerKm}
@@ -2050,10 +2007,10 @@ export default function JoinUsScreen() {
                         </View>
 
                         <View className="flex-1">
-                          <Text className="text-xs font-bold text-slate-700 mb-1.5 uppercase">
+                          <Text className="text-xs font-bold text-slate-700 mb-2">
                             Base Price (₹) *
                           </Text>
-                          <View className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5">
+                          <View className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3">
                             <TextInput
                               value={v2BaseFare}
                               onChangeText={setV2BaseFare}
@@ -2080,7 +2037,7 @@ export default function JoinUsScreen() {
                         borderColor: '#2563eb',
                         backgroundColor: '#eff6ff',
                         borderRadius: 16,
-                        paddingVertical: 13,
+                        paddingVertical: 12,
                         paddingHorizontal: 16,
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -2088,8 +2045,8 @@ export default function JoinUsScreen() {
                         marginBottom: 4,
                       }}
                     >
-                      <Plus size={16} color="#2563eb" style={{ marginRight: 6 }} />
-                      <Text style={{ fontSize: 13, fontWeight: '800', color: '#1d4ed8' }}>
+                      <Plus size={16} color="#2563eb" style={{ marginRight: 8 }} />
+                      <Text style={{ fontSize: 14, fontWeight: '800', color: '#1d4ed8' }}>
                         + Add 2nd Vehicle (Optional)
                       </Text>
                     </TouchableOpacity>
@@ -2100,38 +2057,38 @@ export default function JoinUsScreen() {
                     <View
                       style={{
                         backgroundColor: '#ffffff',
-                        borderRadius: 18,
-                        padding: 14,
+                        borderRadius: 16,
+                        padding: 16,
                         marginBottom: 12,
                         borderWidth: 1.5,
                         borderColor: '#94a3b8',
                       }}
                     >
                       <View className="flex-row items-center justify-between mb-3 pb-2 border-b border-slate-100">
-                        <View className="flex-row items-center gap-1.5">
+                        <View className="flex-row items-center gap-2">
                           <View className="w-6 h-6 rounded-full bg-slate-700 items-center justify-center">
                             <Text className="text-xs font-bold text-white">3</Text>
                           </View>
-                          <Text className="text-xs font-black text-slate-800 uppercase tracking-wider">
+                          <Text className="text-xs font-black text-slate-800">
                             Third Vehicle (3rd - Max)
                           </Text>
                         </View>
                         <TouchableOpacity
                           activeOpacity={0.7}
                           onPress={() => setHasV3(false)}
-                          className="flex-row items-center bg-red-50 px-2.5 py-1 rounded-lg border border-red-200"
+                          className="flex-row items-center bg-red-50 px-2 py-1 rounded-lg border border-red-200"
                         >
                           <Trash2 size={12} color="#dc2626" />
-                          <Text className="text-[11px] font-bold text-red-600 ml-1">Remove</Text>
+                          <Text className="text-xs font-bold text-red-600 ml-1">Remove</Text>
                         </TouchableOpacity>
                       </View>
 
                       {/* Vehicle Type Pills */}
                       <View className="mb-3">
-                        <Text className="text-xs font-bold text-slate-700 mb-1.5 uppercase">
+                        <Text className="text-xs font-bold text-slate-700 mb-2">
                           Vehicle Type *
                         </Text>
-                        <View className="flex-row flex-wrap gap-1.5">
+                        <View className="flex-row flex-wrap gap-2">
                           {['Car', 'Bike', 'Auto', 'Taxi', 'Tempo', 'Truck', 'Other'].map((type) => {
                             const isSel = v3Type === type;
                             return (
@@ -2144,7 +2101,7 @@ export default function JoinUsScreen() {
                                   setV3RatePerKm(def.rate);
                                   setV3BaseFare(def.base);
                                 }}
-                                className={`px-3 py-1.5 rounded-xl border ${isSel ? 'bg-blue-600 border-blue-600' : 'bg-slate-50 border-slate-200'
+                                className={`px-3 py-2 rounded-xl border ${isSel ? 'bg-blue-600 border-blue-600' : 'bg-slate-50 border-slate-200'
                                   }`}
                               >
                                 <Text className={`text-xs font-bold ${isSel ? 'text-white' : 'text-slate-700'}`}>
@@ -2156,8 +2113,8 @@ export default function JoinUsScreen() {
                         </View>
 
                         {v3Type === 'Other' && (
-                          <View className="mt-2.5 bg-blue-50/70 p-2.5 rounded-xl border border-blue-200">
-                            <Text className="text-[11px] font-bold text-blue-900 mb-1">
+                          <View className="mt-2 bg-blue-50/70 p-2 rounded-xl border border-blue-200">
+                            <Text className="text-xs font-bold text-blue-900 mb-1">
                               Specify Custom Vehicle Type *
                             </Text>
                             <TextInput
@@ -2174,10 +2131,10 @@ export default function JoinUsScreen() {
 
                       {/* Vehicle Model & Color */}
                       <View className="mb-3">
-                        <Text className="text-xs font-bold text-slate-700 mb-1.5 uppercase">
+                        <Text className="text-xs font-bold text-slate-700 mb-2">
                           Vehicle Model & Color *
                         </Text>
-                        <View className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5">
+                        <View className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3">
                           <TextInput
                             value={v3Model}
                             onChangeText={setV3Model}
@@ -2191,8 +2148,8 @@ export default function JoinUsScreen() {
 
                       {/* Registration Number Plate */}
                       <View className="mb-3">
-                        <View className="flex-row items-center justify-between mb-1.5">
-                          <Text className="text-xs font-bold text-slate-700 uppercase">
+                        <View className="flex-row items-center justify-between mb-2">
+                          <Text className="text-xs font-bold text-slate-700">
                             Registration Number Plate *
                           </Text>
                           
@@ -2209,9 +2166,9 @@ export default function JoinUsScreen() {
                             paddingVertical: Platform.OS === 'ios' ? 10 : 7,
                           }}
                         >
-                          <View style={{ alignItems: 'center', marginRight: 10, paddingRight: 8, borderRightWidth: 1.5, borderRightColor: '#a16207' }}>
-                            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#1d4ed8', marginBottom: 2 }} />
-                            <Text style={{ fontSize: 9, fontWeight: '900', color: '#0f172a', letterSpacing: 0.5 }}>IND</Text>
+                          <View style={{ alignItems: 'center', marginRight: 8, paddingRight: 8, borderRightWidth: 1.5, borderRightColor: '#a16207' }}>
+                            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#1d4ed8', marginBottom: 4 }} />
+                            <Text style={{ fontSize: 12, fontWeight: '900', color: '#0f172a', }}>IND</Text>
                           </View>
                           <TextInput
                             value={v3Plate}
@@ -2222,7 +2179,7 @@ export default function JoinUsScreen() {
                             autoCapitalize="characters"
                             style={{
                               flex: 1,
-                              fontSize: 15,
+                              fontSize: 16,
                               fontWeight: '900',
                               color: '#0f172a',
                               letterSpacing: 1.2,
@@ -2232,12 +2189,12 @@ export default function JoinUsScreen() {
                       </View>
 
                       {/* Rate per KM & Base Price */}
-                      <View className="flex-row gap-2.5">
+                      <View className="flex-row gap-2">
                         <View className="flex-1">
-                          <Text className="text-xs font-bold text-slate-700 mb-1.5 uppercase">
+                          <Text className="text-xs font-bold text-slate-700 mb-2">
                             Rate / KM (₹) *
                           </Text>
-                          <View className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5">
+                          <View className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3">
                             <TextInput
                               value={v3RatePerKm}
                               onChangeText={setV3RatePerKm}
@@ -2251,10 +2208,10 @@ export default function JoinUsScreen() {
                         </View>
 
                         <View className="flex-1">
-                          <Text className="text-xs font-bold text-slate-700 mb-1.5 uppercase">
+                          <Text className="text-xs font-bold text-slate-700 mb-2">
                             Base Price (₹) *
                           </Text>
-                          <View className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5">
+                          <View className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3">
                             <TextInput
                               value={v3BaseFare}
                               onChangeText={setV3BaseFare}
@@ -2281,7 +2238,7 @@ export default function JoinUsScreen() {
                         borderColor: '#2563eb',
                         backgroundColor: '#eff6ff',
                         borderRadius: 16,
-                        paddingVertical: 13,
+                        paddingVertical: 12,
                         paddingHorizontal: 16,
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -2289,8 +2246,8 @@ export default function JoinUsScreen() {
                         marginBottom: 4,
                       }}
                     >
-                      <Plus size={16} color="#2563eb" style={{ marginRight: 6 }} />
-                      <Text style={{ fontSize: 13, fontWeight: '800', color: '#1d4ed8' }}>
+                      <Plus size={16} color="#2563eb" style={{ marginRight: 8 }} />
+                      <Text style={{ fontSize: 14, fontWeight: '800', color: '#1d4ed8' }}>
                         + Add 3rd Vehicle (Optional)
                       </Text>
                     </TouchableOpacity>
@@ -2298,7 +2255,7 @@ export default function JoinUsScreen() {
 
                   {/* Max 3 Quota Badge */}
                   {hasV2 && hasV3 && (
-                    <View className="bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 items-center mt-1">
+                    <View className="bg-emerald-50 border border-emerald-200 rounded-xl p-2 items-center mt-1">
                       <Text className="text-xs font-bold text-emerald-800">
                         ✓ Maximum 3 vehicles registered for this driver application.
                       </Text>
@@ -2311,10 +2268,10 @@ export default function JoinUsScreen() {
             {/* 4. Description (Only for non-transport shops/services) */}
             {selectedRole !== 'TRANSPORT' && (
               <View className="mt-4">
-                <Text className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+                <Text className="text-xs font-bold text-slate-700 mb-2">
                   Description of Products / Services *
                 </Text>
-                <View className="bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-3">
+                <View className="bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3">
                   <TextInput
                     value={description}
                     onChangeText={setDescription}
@@ -2333,7 +2290,7 @@ export default function JoinUsScreen() {
             {/* 5. Location with Auto GPS Fetching */}
             <View className="mt-4">
               <View className="flex-row items-center justify-between mb-2">
-                <Text className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                <Text className="text-xs font-bold text-slate-700">
                   {selectedRole === 'TRANSPORT' ? ' City / Base Address *' : 'Location / Shop Address *'}
                 </Text>
 
@@ -2346,9 +2303,9 @@ export default function JoinUsScreen() {
                     flexDirection: 'row',
                     alignItems: 'center',
                     backgroundColor: '#e0e7ff',
-                    paddingHorizontal: 10,
-                    paddingVertical: 4.5,
-                    borderRadius: 10,
+                    paddingHorizontal: 12,
+                    paddingVertical: 4,
+                    borderRadius: 12,
                     borderWidth: 1,
                     borderColor: '#c7d2fe',
                   }}
@@ -2358,13 +2315,13 @@ export default function JoinUsScreen() {
                   ) : (
                     <Crosshair size={13} color="#4338ca" strokeWidth={2.5} style={{ marginRight: 4 }} />
                   )}
-                  <Text style={{ fontSize: 11, fontWeight: '700', color: '#4338ca' }}>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: '#4338ca' }}>
                     {fetchingLocation ? 'Locating...' : 'Auto Detect GPS'}
                   </Text>
                 </TouchableOpacity>
               </View>
 
-              <View className="flex-row items-center bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-3">
+              <View className="flex-row items-center bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3">
                 <MapPin size={18} color="#64748b" />
                 <TextInput
                   value={location}
@@ -2373,23 +2330,23 @@ export default function JoinUsScreen() {
                   placeholder={
                     selectedRole === 'TRANSPORT'
                       ? 'e.g. Haveri Town, Near Old Bus Stand, Karnataka'
-                      : 'e.g. MG Road, Near Gandhi Circle, Haveri - 581110'
+                      : 'e.g. MG Road, Gandhi Circle, Haveri'
                   }
                   placeholderTextColor="#94a3b8"
-                  className="flex-1 ml-2.5 text-sm text-slate-800"
+                  className="flex-1 ml-2 text-sm text-slate-800"
                 />
               </View>
-              <Text className="text-[10px] text-slate-400 mt-1">
+              <Text className="text-xs text-slate-500 mt-1">
                 Tap 'Auto Detect GPS' to fill your device's current location, or enter manually.
               </Text>
             </View>
 
             {/* 6. Phone Number */}
             <View className="mt-4">
-              <Text className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+              <Text className="text-xs font-bold text-slate-700 mb-2">
                 Phone Number *
               </Text>
-              <View className="flex-row items-center bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-3">
+              <View className="flex-row items-center bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3">
                 <Phone size={18} color="#64748b" />
                 <TextInput
                   value={phone}
@@ -2398,17 +2355,17 @@ export default function JoinUsScreen() {
                   placeholder="e.g. 9845123456"
                   keyboardType="phone-pad"
                   placeholderTextColor="#94a3b8"
-                  className="flex-1 ml-2.5 text-sm text-slate-800"
+                  className="flex-1 ml-2 text-sm text-slate-800"
                 />
               </View>
             </View>
 
             {/* 7. Email Address */}
             <View className="mt-4">
-              <Text className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+              <Text className="text-xs font-bold text-slate-700 mb-2">
                 Contact Email *
               </Text>
-              <View className="flex-row items-center bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-3">
+              <View className="flex-row items-center bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3">
                 <Mail size={18} color="#64748b" />
                 <TextInput
                   value={email}
@@ -2418,7 +2375,7 @@ export default function JoinUsScreen() {
                   keyboardType="email-address"
                   autoCapitalize="none"
                   placeholderTextColor="#94a3b8"
-                  className="flex-1 ml-2.5 text-sm text-slate-800"
+                  className="flex-1 ml-2 text-sm text-slate-800"
                 />
               </View>
             </View>
@@ -2426,15 +2383,15 @@ export default function JoinUsScreen() {
             {/* 8. Photo of the Shop (Optional) - Only for Non-Transport */}
             {selectedRole !== 'TRANSPORT' && (
               <View className="mt-4">
-                <View className="flex-row items-center justify-between mb-1.5">
-                  <Text className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                <View className="flex-row items-center justify-between mb-2">
+                  <Text className="text-xs font-bold text-slate-700">
                     Photo of the Storefront / Business <Text className="text-red-500">*</Text>
                   </Text>
-                  <View className="bg-red-50 px-2 py-0.5 rounded-full border border-red-200">
-                    <Text className="text-[10px] font-bold text-red-600">Compulsory *</Text>
+                  <View className="bg-red-50 px-2 py-1 rounded-full border border-red-200">
+                    <Text className="text-xs font-bold text-red-600">Compulsory *</Text>
                   </View>
                 </View>
-                <Text className="text-xs text-slate-400 mb-3">
+                <Text className="text-xs text-slate-500 mb-3">
                   Take a photo of your storefront or select one from your gallery to display on your listing.
                 </Text>
 
@@ -2475,10 +2432,10 @@ export default function JoinUsScreen() {
                       </TouchableOpacity>
                     </View>
 
-                    <View className="flex-row items-center justify-between mt-2.5 pt-2 border-t border-slate-200">
+                    <View className="flex-row items-center justify-between mt-2 pt-2 border-t border-slate-200">
                       <View className="flex-row items-center">
                         <CheckCircle2 size={15} color="#16a34a" />
-                        <Text className="text-xs font-bold text-emerald-700 ml-1.5">
+                        <Text className="text-xs font-bold text-emerald-700 ml-2">
                           Photo attached
                         </Text>
                       </View>
@@ -2487,31 +2444,31 @@ export default function JoinUsScreen() {
                           activeOpacity={0.7}
                           disabled={pickingPhoto}
                           onPress={handleTakePhoto}
-                          className="px-2.5 py-1 bg-white rounded-lg border border-slate-200"
+                          className="px-2 py-1 bg-white rounded-lg border border-slate-200"
                         >
-                          <Text className="text-[11px] font-semibold text-slate-600">Retake</Text>
+                          <Text className="text-xs font-semibold text-slate-600">Retake</Text>
                         </TouchableOpacity>
                         <TouchableOpacity
                           activeOpacity={0.7}
                           disabled={pickingPhoto}
                           onPress={handlePickFromGallery}
-                          className="px-2.5 py-1 bg-white rounded-lg border border-slate-200"
+                          className="px-2 py-1 bg-white rounded-lg border border-slate-200"
                         >
-                          <Text className="text-[11px] font-semibold text-slate-600">Change</Text>
+                          <Text className="text-xs font-semibold text-slate-600">Change</Text>
                         </TouchableOpacity>
                       </View>
                     </View>
                   </View>
                 ) : (
                   /* Dual Option Buttons: Camera & Gallery */
-                  <View className="flex-row gap-2.5">
+                  <View className="flex-row gap-2">
                     <TouchableOpacity
                       activeOpacity={0.8}
                       disabled={pickingPhoto}
                       onPress={handleTakePhoto}
                       style={{
                         flex: 1,
-                        paddingVertical: 14,
+                        paddingVertical: 16,
                         paddingHorizontal: 12,
                         borderRadius: 16,
                         backgroundColor: '#eef2ff',
@@ -2522,24 +2479,24 @@ export default function JoinUsScreen() {
                         justifyContent: 'center',
                       }}
                     >
-                      <View className="w-10 h-10 rounded-full bg-indigo-100 items-center justify-center mb-1.5">
+                      <View className="w-10 h-10 rounded-full bg-indigo-100 items-center justify-center mb-2">
                         <Camera size={20} color="#4f46e5" />
                       </View>
                       <Text className="text-xs font-bold text-indigo-700">Take Photo</Text>
-                      <Text className="text-[10px] text-slate-400 mt-0.5">Use Camera</Text>
+                      <Text className="text-xs text-slate-500 mt-1">Use Camera</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
                       activeOpacity={0.8}
                       disabled={pickingPhoto}
                       onPress={handlePickFromGallery}
-                      className="flex-1 py-3.5 px-3 rounded-2xl bg-slate-50 border border-dashed border-slate-300 items-center justify-center"
+                      className="flex-1 py-4 px-3 rounded-2xl bg-slate-50 border border-dashed border-slate-300 items-center justify-center"
                     >
-                      <View className="w-10 h-10 rounded-full bg-slate-100 items-center justify-center mb-1.5">
+                      <View className="w-10 h-10 rounded-full bg-slate-100 items-center justify-center mb-2">
                         <ImageIcon size={20} color="#64748b" />
                       </View>
                       <Text className="text-xs font-bold text-slate-700">Choose Photo</Text>
-                      <Text className="text-[10px] text-slate-400 mt-0.5">From Gallery</Text>
+                      <Text className="text-xs text-slate-500 mt-1">From Gallery</Text>
                     </TouchableOpacity>
                   </View>
                 )}
@@ -2571,7 +2528,7 @@ export default function JoinUsScreen() {
                 <ActivityIndicator size="small" color="#ffffff" />
               ) : (
                 <>
-                  <Sparkles size={18} color="#ffffff" className="mr-2" />
+                  <Sparkles size={18} color="#ffffff" style={{ marginRight: 8 }} />
                   <Text className="text-white font-bold text-base ml-2">
                     {isRoleAlreadyApplied ? 'Already Applied for this Position' : 'Send Request'}
                   </Text>
@@ -2581,7 +2538,7 @@ export default function JoinUsScreen() {
 
             <View className="flex-row items-center justify-center mt-2">
               <AlertCircle size={14} color="#94a3b8" />
-              <Text className="text-xs text-slate-400 ml-1.5">
+              <Text className="text-xs text-slate-500 ml-2">
                 Reviewed and approved by Super Admin
               </Text>
             </View>
@@ -2596,16 +2553,16 @@ export default function JoinUsScreen() {
         animationType="fade"
         onRequestClose={() => setRoleDropdownOpen(false)}
       >
-        <View className="flex-1 bg-black/50 justify-center items-center px-5">
-          <View className="bg-white rounded-3xl p-5 w-full max-w-md shadow-2xl border border-slate-100">
+        <View className="flex-1 bg-black/50 justify-center items-center px-4">
+          <View className="bg-white rounded-2xl p-4 w-full max-w-md shadow-2xl border border-slate-100">
             <Text className="text-base font-bold text-slate-900 mb-1">
               Select Partnership Type
             </Text>
-            <Text className="text-xs text-slate-400 mb-4">
+            <Text className="text-xs text-slate-500 mb-4">
               Choose the category that best matches your business
             </Text>
 
-            <View className="space-y-2.5">
+            <View className="space-y-2">
               {JOIN_ROLES.map((roleItem) => {
                 const ItemIcon = roleItem.icon;
                 const isSelected = selectedRole === roleItem.id;
@@ -2650,7 +2607,7 @@ export default function JoinUsScreen() {
                       <View className="flex-row items-center gap-2">
                         <Text
                           style={{
-                            fontSize: 15,
+                            fontSize: 16,
                             fontWeight: '700',
                             color: isSelected ? roleItem.color : '#0f172a',
                           }}
@@ -2661,18 +2618,18 @@ export default function JoinUsScreen() {
                           <View
                             style={{
                               backgroundColor: '#fee2e2',
-                              paddingHorizontal: 6,
-                              paddingVertical: 2,
+                              paddingHorizontal: 8,
+                              paddingVertical: 4,
                               borderRadius: 6,
                             }}
                           >
-                            <Text style={{ fontSize: 9, fontWeight: '800', color: '#b91c1c' }}>
+                            <Text style={{ fontSize: 12, fontWeight: '800', color: '#b91c1c' }}>
                               ALREADY APPLIED
                             </Text>
                           </View>
                         )}
                       </View>
-                      <Text style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>
+                      <Text style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>
                         {roleItem.sublabel}
                       </Text>
                     </View>
@@ -2712,12 +2669,12 @@ export default function JoinUsScreen() {
         animationType="fade"
         onRequestClose={() => setManualServiceDropdownOpen(false)}
       >
-        <View className="flex-1 bg-black/50 justify-center items-center px-5">
-          <View className="bg-white rounded-3xl p-5 w-full max-w-md shadow-2xl border border-slate-100 max-h-[80%]">
+        <View className="flex-1 bg-black/50 justify-center items-center px-4">
+          <View className="bg-white rounded-2xl p-4 w-full max-w-md shadow-2xl border border-slate-100 max-h-[80%]">
             <Text className="text-base font-bold text-slate-900 mb-1">
               Select Manual Service / Trade
             </Text>
-            <Text className="text-xs text-slate-400 mb-3">
+            <Text className="text-xs text-slate-500 mb-3">
               What kind of manual service or technical skill do you provide?
             </Text>
 
@@ -2732,7 +2689,7 @@ export default function JoinUsScreen() {
                       setManualServiceType(opt);
                       setManualServiceDropdownOpen(false);
                     }}
-                    className={`flex-row items-center justify-between p-3.5 rounded-xl border mb-2 ${isSelected
+                    className={`flex-row items-center justify-between p-4 rounded-xl border mb-2 ${isSelected
                         ? 'border-emerald-500 bg-emerald-50'
                         : 'border-slate-100 bg-slate-50'
                       }`}
@@ -2766,12 +2723,12 @@ export default function JoinUsScreen() {
         animationType="fade"
         onRequestClose={() => setServiceDropdownOpen(false)}
       >
-        <View className="flex-1 bg-black/50 justify-center items-center px-5">
-          <View className="bg-white rounded-3xl p-5 w-full max-w-md shadow-2xl border border-slate-100 max-h-[80%]">
+        <View className="flex-1 bg-black/50 justify-center items-center px-4">
+          <View className="bg-white rounded-2xl p-4 w-full max-w-md shadow-2xl border border-slate-100 max-h-[80%]">
             <Text className="text-base font-bold text-slate-900 mb-1">
               Select Digital Service Category
             </Text>
-            <Text className="text-xs text-slate-400 mb-3">
+            <Text className="text-xs text-slate-500 mb-3">
               What kind of service will you offer?
             </Text>
 
@@ -2786,7 +2743,7 @@ export default function JoinUsScreen() {
                       setServiceType(opt);
                       setServiceDropdownOpen(false);
                     }}
-                    className={`flex-row items-center justify-between p-3.5 rounded-xl border mb-2 ${isSelected
+                    className={`flex-row items-center justify-between p-4 rounded-xl border mb-2 ${isSelected
                         ? 'border-emerald-500 bg-emerald-50'
                         : 'border-slate-100 bg-slate-50'
                       }`}
@@ -2816,11 +2773,11 @@ export default function JoinUsScreen() {
       {/* Success Modal */}
       <Modal visible={successModalOpen} transparent animationType="fade">
         <View className="flex-1 bg-black/60 justify-center items-center px-6">
-          <View className="bg-white rounded-3xl p-6 w-full max-w-md items-center shadow-2xl">
+          <View className="bg-white rounded-2xl p-6 w-full max-w-md items-center shadow-2xl">
             <View className="w-16 h-16 rounded-full bg-emerald-100 items-center justify-center mb-4">
               <CheckCircle2 size={36} color="#16a34a" />
             </View>
-            <Text className="text-xl font-bold text-slate-900 text-center mb-2">
+            <Text className="text-base font-bold text-slate-900 text-center mb-2">
               Request Sent Successfully!
             </Text>
             <Text className="text-xs text-slate-500 text-center leading-relaxed mb-6">
@@ -2834,7 +2791,7 @@ export default function JoinUsScreen() {
                 setSuccessModalOpen(false);
                 router.replace('/' as any);
               }}
-              className="w-full py-3.5 rounded-2xl bg-indigo-600 items-center justify-center shadow-md shadow-indigo-200"
+              className="w-full py-4 rounded-2xl bg-indigo-600 items-center justify-center shadow-md shadow-indigo-200"
             >
               <Text className="text-white font-bold text-sm">Return to Home</Text>
             </TouchableOpacity>

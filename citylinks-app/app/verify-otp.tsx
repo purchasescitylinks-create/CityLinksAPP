@@ -194,12 +194,12 @@ const VerifyOTP = () => {
             {/* Logo at top center */}
             <View className={`items-center ${isKeyboardVisible ? 'mb-4' : 'mb-6'}`}>
               <Image 
-                source={require('../assets/images/logo.png')} 
+                source={require('../assets/images/logo-mark.png')} 
                 style={{ width: isKeyboardVisible ? 52 : 84, height: isKeyboardVisible ? 52 : 84 }} 
                 resizeMode="contain" 
                 className={isKeyboardVisible ? "mb-2" : "mb-4"}
               />
-              <Text className={`${isKeyboardVisible ? 'text-xl' : 'text-2xl'} font-bold text-foreground mb-1 text-center`}>
+              <Text className={`${isKeyboardVisible ? 'text-base' : 'text-2xl'} font-bold text-foreground mb-1 text-center`}>
                 {mode === "reset-password" ? "Verify Reset Code" : "OTP Verification"}
               </Text>
               {!isKeyboardVisible && (
@@ -262,7 +262,7 @@ const VerifyOTP = () => {
               <>
                 <Text className="text-slate-500 text-base">Didn't receive Code?</Text>
                 {timeLeft > 0 ? (
-                  <Text className="mt-2 text-slate-400 font-semibold text-base">
+                  <Text className="mt-2 text-slate-500 font-semibold text-base">
                     Resend OTP in {formatTime(timeLeft)}
                   </Text>
                 ) : (

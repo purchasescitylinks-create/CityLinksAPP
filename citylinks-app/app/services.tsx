@@ -27,7 +27,7 @@ function ServiceCard({ service, canBook }: { service: HomeService; canBook: bool
         <View className="w-24 h-16 rounded-xl items-center justify-center mb-2" style={{ backgroundColor: tint }}><Icon size={26} color={color} /></View>
         {canBook && (service.canBook
           ? <ActionButton label="Book" onPress={() => router.push({ pathname: '/book-service', params: { service: service.id } } as any)} />
-          : <Text className="text-[11px] text-slate-600 text-center leading-4">No worker for this yet</Text>)}
+          : <Text className="text-xs text-slate-600 text-center leading-4">No worker for this yet</Text>)}
       </View>
     </View>
   );
@@ -63,7 +63,7 @@ export default function HomeServicesScreen() {
       <ScreenHeader title="Home Services" hint="Fixed prices. Choose what you need and when, and we send a worker" />
       <RefreshableScrollView
         refreshing={refreshing} onRefresh={() => { void refetch({ force: true }); }} keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ padding: 16, paddingBottom: 40 }} className="flex-1 bg-[#f8fafc]"
+        contentContainerStyle={{ padding: 16, paddingBottom: 32 }} className="flex-1 bg-[#f8fafc]"
       >
         <PausedNotice feature="service_booking" />
         <View className="flex-row flex-wrap -mx-1 mb-2">
@@ -74,10 +74,10 @@ export default function HomeServicesScreen() {
               <View key={tile.id} className="w-1/4 p-1">
                 <TouchableOpacity
                   accessibilityRole="button" accessibilityState={{ selected: chosen }} activeOpacity={0.8} onPress={() => setGroup(chosen ? null : tile)}
-                  className={`flex-1 items-center rounded-2xl border px-1 py-2.5 ${chosen ? 'border-blue-600 bg-blue-50' : 'border-slate-200 bg-white'}`}
+                  className={`flex-1 items-center rounded-2xl border px-1 py-3 ${chosen ? 'border-blue-600 bg-blue-50' : 'border-slate-200 bg-white'}`}
                 >
                   <View className="w-11 h-11 rounded-xl items-center justify-center" style={{ backgroundColor: tile.tint }}><Icon size={22} color={tile.color} /></View>
-                  <Text className="mt-1.5 text-[10px] font-bold text-slate-800 text-center leading-3">{tile.name}</Text>
+                  <Text className="mt-2 text-xs font-bold text-slate-800 text-center leading-3">{tile.name}</Text>
                 </TouchableOpacity>
               </View>
             );

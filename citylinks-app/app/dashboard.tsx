@@ -7,7 +7,6 @@ import {
   TextInput,
   ActivityIndicator,
   Modal,
-  Alert,
   Image,
   Switch,
   KeyboardAvoidingView,
@@ -16,7 +15,6 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
 import {
-  ChevronLeft,
   ShieldCheck,
   CreditCard,
   Store,
@@ -76,6 +74,7 @@ import { getManualServiceCoverImage, getDigitalServiceCoverImage } from '../util
 import { compressBanner } from '../utils/imageCompressor';
 import { uploadImageToCloudflare } from '../services/imageUpload';
 import { BOTTOM } from '../utils/insets';
+import { HeaderButton, ScreenHeader } from '../components/ui/ScreenHeader';
 
 export default function DashboardScreen() {
   const { userData, refreshAuth, isShopPhoneEnabled, refreshPhoneSetting, setUserData, setUserToken } = useApp();
@@ -829,57 +828,10 @@ export default function DashboardScreen() {
     <View className="flex-1 bg-slate-50">
       <SafeAreaView edges={['top']} className="bg-white">
         {/* Navbar */}
-        <View className="flex-row items-center justify-between px-4 py-3.5 border-b border-slate-100">
-          {isSuperAdmin ? (
-            /* 3-lines Menu Section for Super Admin */
-            <TouchableOpacity
-              onPress={() => setAdminMenuOpen(true)}
-              activeOpacity={0.7}
-              className="w-10 h-10 rounded-full bg-purple-50 items-center justify-center border border-purple-200"
-            >
-              <Menu size={22} color="#7c3aed" />
-            </TouchableOpacity>
-          ) : (
-            <TouchableOpacity
-              onPress={() => router.back()}
-              activeOpacity={0.7}
-              className="w-10 h-10 rounded-full bg-slate-100 items-center justify-center"
-            >
-              <ChevronLeft size={22} color="#1e293b" />
-            </TouchableOpacity>
-          )}
-
-          <View className="items-center">
-            <Text className="text-lg font-bold text-slate-900">
-              {isSuperAdmin ? 'Super Admin Hub' : 'Partner Dashboard'}
-            </Text>
-            <Text className="text-xs text-slate-400">
-              {isSuperAdmin ? 'Governance & Approvals' : 'CityLinks Business Hub'}
-            </Text>
-          </View>
-
-          <View className="flex-row items-center gap-1.5">
-            <TouchableOpacity
-              onPress={() => {
-                refetchRequests();
-                refetchProfile();
-              }}
-              activeOpacity={0.7}
-              className="w-10 h-10 rounded-full bg-slate-100 items-center justify-center"
-            >
-              <RefreshCw size={18} color="#64748b" />
-            </TouchableOpacity>
-            {isSuperAdmin && (
-              <TouchableOpacity
-                onPress={() => router.back()}
-                activeOpacity={0.7}
-                className="w-10 h-10 rounded-full bg-slate-100 items-center justify-center"
-              >
-                <ChevronLeft size={22} color="#1e293b" />
-              </TouchableOpacity>
-            )}
-          </View>
-        </View>
+        <ScreenHeader title={isSuperAdmin ? 'Super Admin Hub' : 'Partner Dashboard'} hint={isSuperAdmin ? 'Governance & Approvals' : 'CityLinks Business Hub'} right={<>
+              <HeaderButton label="Refresh" icon={RefreshCw} onPress={() => { refetchRequests(); refetchProfile(); }} />
+              {isSuperAdmin && <HeaderButton label="Menu" icon={Menu} onPress={() => setAdminMenuOpen(true)} />}
+            </>} />
       </SafeAreaView>
 
       <ScrollView keyboardShouldPersistTaps="handled"
@@ -897,7 +849,7 @@ export default function DashboardScreen() {
             borderWidth: 1.5,
             overflow: 'hidden',
           }}
-          className="rounded-3xl p-4.5 mb-5 shadow-sm"
+          className="rounded-2xl p-4 mb-4 shadow-sm"
         >
           {/* Role Header Badge */}
           <View className="flex-row items-center justify-between mb-4">
@@ -909,26 +861,26 @@ export default function DashboardScreen() {
                 <HeaderIcon size={22} color={roleInfo.color} />
               </View>
               <View className="flex-1">
-                <View className="flex-row items-center flex-wrap gap-1.5">
+                <View className="flex-row items-center flex-wrap gap-2">
                   <Text
                     style={{ color: roleInfo.color }}
-                    className="text-sm font-black tracking-wide uppercase"
+                    className="text-sm font-black tracking-wide"
                   >
                     {roleInfo.title}
                   </Text>
                   <View
                     style={{ backgroundColor: roleInfo.bg, borderColor: roleInfo.border }}
-                    className="px-2 py-0.5 rounded-full border"
+                    className="px-2 py-1 rounded-full border"
                   >
                     <Text
                       style={{ color: roleInfo.color }}
-                      className="text-[10px] font-bold uppercase"
+                      className="text-xs font-bold"
                     >
                       Active
                     </Text>
                   </View>
                 </View>
-                <Text className="text-xs text-slate-500 mt-0.5" numberOfLines={1}>
+                <Text className="text-xs text-slate-500 mt-1" numberOfLines={1}>
                   {roleInfo.tag}
                 </Text>
               </View>
@@ -942,22 +894,22 @@ export default function DashboardScreen() {
                 backgroundColor: '#fff7ed',
                 borderColor: '#fed7aa',
                 borderWidth: 1,
-                borderRadius: 18,
-                padding: 14,
+                borderRadius: 16,
+                padding: 16,
                 marginBottom: 12,
                 overflow: 'hidden',
               }}
             >
               {/* Section Header */}
-              <View className="flex-row items-center justify-between pb-2.5 mb-2.5 border-b border-orange-200">
+              <View className="flex-row items-center justify-between pb-2 mb-2 border-b border-orange-200">
                 <View className="flex-row items-center flex-1 mr-2">
                   <Store size={15} color="#ea580c" />
-                  <Text className="text-xs font-black text-orange-950 uppercase tracking-wider ml-1.5">
+                  <Text className="text-xs font-black text-orange-950 ml-2">
                     Storefront Information
                   </Text>
                 </View>
-                <View className="bg-emerald-100 px-2 py-0.5 rounded-full border border-emerald-200">
-                  <Text className="text-[10px] font-bold text-emerald-800">
+                <View className="bg-emerald-100 px-2 py-1 rounded-full border border-emerald-200">
+                  <Text className="text-xs font-bold text-emerald-800">
                     Live in Directory
                   </Text>
                 </View>
@@ -970,7 +922,7 @@ export default function DashboardScreen() {
                 </Text>
                 <Text
                   className="text-xs font-black text-slate-900 text-right"
-                  style={{ flex: 1, flexShrink: 1, marginLeft: 10 }}
+                  style={{ flex: 1, flexShrink: 1, marginLeft: 8 }}
                   numberOfLines={1}
                 >
                   {shop?.name || 'My Storefront'}
@@ -982,8 +934,8 @@ export default function DashboardScreen() {
                 <Text className="text-xs font-bold text-orange-900" style={{ flexShrink: 0 }}>
                   Category
                 </Text>
-                <View className="bg-white px-2 py-0.5 rounded-md border border-orange-200">
-                  <Text className="text-[11px] font-extrabold text-orange-700">
+                <View className="bg-white px-2 py-1 rounded-md border border-orange-200">
+                  <Text className="text-xs font-extrabold text-orange-700">
                     {shop?.category || 'Retail'}
                   </Text>
                 </View>
@@ -997,7 +949,7 @@ export default function DashboardScreen() {
                 </View>
                 <Text
                   className="text-xs font-semibold text-slate-800 text-right"
-                  style={{ flex: 1, flexShrink: 1, marginLeft: 10 }}
+                  style={{ flex: 1, flexShrink: 1, marginLeft: 8 }}
                   numberOfLines={2}
                 >
                   {shop?.address || shop?.location || activeUser?.address || 'Haveri, Karnataka'}
@@ -1012,7 +964,7 @@ export default function DashboardScreen() {
                 </View>
                 <Text
                   className="text-xs font-semibold text-slate-800 text-right"
-                  style={{ flex: 1, flexShrink: 1, marginLeft: 10 }}
+                  style={{ flex: 1, flexShrink: 1, marginLeft: 8 }}
                   numberOfLines={1}
                 >
                   {shop?.phone || activeUser?.phone || 'Not Provided'}
@@ -1028,7 +980,7 @@ export default function DashboardScreen() {
                   </View>
                   <Text
                     className="text-xs font-semibold text-slate-800 text-right"
-                    style={{ flex: 1, flexShrink: 1, marginLeft: 10 }}
+                    style={{ flex: 1, flexShrink: 1, marginLeft: 8 }}
                     numberOfLines={1}
                   >
                     {shop?.email || activeUser?.email}
@@ -1049,8 +1001,8 @@ export default function DashboardScreen() {
 
               {/* Storefront Photo preview if attached */}
               {Boolean(shop?.imageUrl) && (
-                <View className="mt-2.5 pt-2 border-t border-orange-200">
-                  <Text className="text-[10px] font-bold text-orange-900 uppercase tracking-wider mb-1.5">
+                <View className="mt-2 pt-2 border-t border-orange-200">
+                  <Text className="text-xs font-bold text-orange-900 mb-2">
                     Storefront Photo
                   </Text>
                   <Image
@@ -1070,22 +1022,22 @@ export default function DashboardScreen() {
                 backgroundColor: '#f0fdf4',
                 borderColor: '#bbf7d0',
                 borderWidth: 1,
-                borderRadius: 18,
-                padding: 14,
+                borderRadius: 16,
+                padding: 16,
                 marginBottom: 12,
                 overflow: 'hidden',
               }}
             >
               {/* Section Header */}
-              <View className="flex-row items-center justify-between pb-2.5 mb-2.5 border-b border-emerald-200">
+              <View className="flex-row items-center justify-between pb-2 mb-2 border-b border-emerald-200">
                 <View className="flex-row items-center flex-1 mr-2">
                   <Wrench size={15} color="#16a34a" />
-                  <Text className="text-xs font-black text-emerald-950 uppercase tracking-wider ml-1.5">
+                  <Text className="text-xs font-black text-emerald-950 ml-2">
                     Trade & Service Profile
                   </Text>
                 </View>
-                <View className="bg-emerald-100 px-2 py-0.5 rounded-full border border-emerald-300">
-                  <Text className="text-[10px] font-bold text-emerald-800">
+                <View className="bg-emerald-100 px-2 py-1 rounded-full border border-emerald-300">
+                  <Text className="text-xs font-bold text-emerald-800">
                     Live in Book Services
                   </Text>
                 </View>
@@ -1098,7 +1050,7 @@ export default function DashboardScreen() {
                 </Text>
                 <Text
                   className="text-xs font-black text-slate-900 text-right"
-                  style={{ flex: 1, flexShrink: 1, marginLeft: 10 }}
+                  style={{ flex: 1, flexShrink: 1, marginLeft: 8 }}
                   numberOfLines={1}
                 >
                   {activeUser?.fullName ? `${activeUser.fullName} Services` : 'My Technical Services'}
@@ -1110,8 +1062,8 @@ export default function DashboardScreen() {
                 <Text className="text-xs font-bold text-emerald-900" style={{ flexShrink: 0 }}>
                   Trade Specialization
                 </Text>
-                <View className="bg-white px-2 py-0.5 rounded-md border border-emerald-200">
-                  <Text className="text-[11px] font-extrabold text-emerald-700">
+                <View className="bg-white px-2 py-1 rounded-md border border-emerald-200">
+                  <Text className="text-xs font-extrabold text-emerald-700">
                     Technician & Manual Trades
                   </Text>
                 </View>
@@ -1125,7 +1077,7 @@ export default function DashboardScreen() {
                 </View>
                 <Text
                   className="text-xs font-semibold text-slate-800 text-right"
-                  style={{ flex: 1, flexShrink: 1, marginLeft: 10 }}
+                  style={{ flex: 1, flexShrink: 1, marginLeft: 8 }}
                   numberOfLines={2}
                 >
                   {activeUser?.address || 'Haveri District & Nearby Taluks'}
@@ -1140,7 +1092,7 @@ export default function DashboardScreen() {
                 </View>
                 <Text
                   className="text-xs font-semibold text-slate-800 text-right"
-                  style={{ flex: 1, flexShrink: 1, marginLeft: 10 }}
+                  style={{ flex: 1, flexShrink: 1, marginLeft: 8 }}
                   numberOfLines={1}
                 >
                   {activeUser?.phone || 'Not Provided'}
@@ -1169,22 +1121,22 @@ export default function DashboardScreen() {
                 backgroundColor: '#f5f3ff',
                 borderColor: '#ddd6fe',
                 borderWidth: 1,
-                borderRadius: 18,
-                padding: 14,
+                borderRadius: 16,
+                padding: 16,
                 marginBottom: 12,
                 overflow: 'hidden',
               }}
             >
               {/* Section Header */}
-              <View className="flex-row items-center justify-between pb-2.5 mb-2.5 border-b border-purple-200">
+              <View className="flex-row items-center justify-between pb-2 mb-2 border-b border-purple-200">
                 <View className="flex-row items-center flex-1 mr-2">
                   <Sparkles size={15} color="#7c3aed" />
-                  <Text className="text-xs font-black text-purple-950 uppercase tracking-wider ml-1.5">
+                  <Text className="text-xs font-black text-purple-950 ml-2">
                     Digital Studio & Expertise Profile
                   </Text>
                 </View>
-                <View className="bg-purple-100 px-2 py-0.5 rounded-full border border-purple-300">
-                  <Text className="text-[10px] font-bold text-purple-800">
+                <View className="bg-purple-100 px-2 py-1 rounded-full border border-purple-300">
+                  <Text className="text-xs font-bold text-purple-800">
                     Live in Digital Services
                   </Text>
                 </View>
@@ -1197,7 +1149,7 @@ export default function DashboardScreen() {
                 </Text>
                 <Text
                   className="text-xs font-black text-slate-900 text-right"
-                  style={{ flex: 1, flexShrink: 1, marginLeft: 10 }}
+                  style={{ flex: 1, flexShrink: 1, marginLeft: 8 }}
                   numberOfLines={1}
                 >
                   {activeUser?.fullName ? `${activeUser.fullName} Digital Studio` : 'My Digital Studio'}
@@ -1209,8 +1161,8 @@ export default function DashboardScreen() {
                 <Text className="text-xs font-bold text-purple-900" style={{ flexShrink: 0 }}>
                   Specialization Domain
                 </Text>
-                <View className="bg-white px-2 py-0.5 rounded-md border border-purple-200">
-                  <Text className="text-[11px] font-extrabold text-purple-700">
+                <View className="bg-white px-2 py-1 rounded-md border border-purple-200">
+                  <Text className="text-xs font-extrabold text-purple-700">
                     Digital Solutions & Online Services
                   </Text>
                 </View>
@@ -1224,7 +1176,7 @@ export default function DashboardScreen() {
                 </View>
                 <Text
                   className="text-xs font-semibold text-slate-800 text-right"
-                  style={{ flex: 1, flexShrink: 1, marginLeft: 10 }}
+                  style={{ flex: 1, flexShrink: 1, marginLeft: 8 }}
                   numberOfLines={2}
                 >
                   Online Worldwide & Haveri District
@@ -1239,7 +1191,7 @@ export default function DashboardScreen() {
                 </View>
                 <Text
                   className="text-xs font-semibold text-slate-800 text-right"
-                  style={{ flex: 1, flexShrink: 1, marginLeft: 10 }}
+                  style={{ flex: 1, flexShrink: 1, marginLeft: 8 }}
                   numberOfLines={1}
                 >
                   {activeUser?.phone || 'Not Provided'}
@@ -1267,8 +1219,8 @@ export default function DashboardScreen() {
               backgroundColor: '#f8fafc',
               borderColor: '#e2e8f0',
               borderWidth: 1,
-              borderRadius: 18,
-              padding: 14,
+              borderRadius: 16,
+              padding: 16,
               overflow: 'hidden',
             }}
           >
@@ -1276,21 +1228,21 @@ export default function DashboardScreen() {
             <View className="flex-row items-center justify-between pb-2 mb-2 border-b border-slate-200">
               <View className="flex-row items-center">
                 <User size={14} color="#64748b" />
-                <Text className="text-xs font-bold text-slate-700 uppercase tracking-wider ml-1.5">
+                <Text className="text-xs font-bold text-slate-700 ml-2">
                   Account Owner Details
                 </Text>
               </View>
-              <Text className="text-[10px] font-bold text-slate-400">Personal Info</Text>
+              <Text className="text-xs font-bold text-slate-500">Personal Info</Text>
             </View>
 
             {/* Full Name */}
-            <View className="flex-row items-center justify-between py-1.5 border-b border-slate-200">
+            <View className="flex-row items-center justify-between py-2 border-b border-slate-200">
               <Text className="text-xs font-semibold text-slate-500" style={{ flexShrink: 0 }}>
                 Account Name
               </Text>
               <Text
                 className="text-xs font-bold text-slate-900 text-right"
-                style={{ flex: 1, flexShrink: 1, marginLeft: 10 }}
+                style={{ flex: 1, flexShrink: 1, marginLeft: 8 }}
                 numberOfLines={1}
               >
                 {activeUser?.fullName || activeUser?.firstName || 'CityLinks Partner'}
@@ -1298,14 +1250,14 @@ export default function DashboardScreen() {
             </View>
 
             {/* Email */}
-            <View className="flex-row items-center justify-between py-1.5 border-b border-slate-200">
+            <View className="flex-row items-center justify-between py-2 border-b border-slate-200">
               <View className="flex-row items-center" style={{ flexShrink: 0 }}>
                 <Mail size={13} color="#94a3b8" />
-                <Text className="text-xs font-semibold text-slate-500 ml-1.5">Owner Email</Text>
+                <Text className="text-xs font-semibold text-slate-500 ml-2">Owner Email</Text>
               </View>
               <Text
                 className="text-xs font-medium text-slate-700 text-right"
-                style={{ flex: 1, flexShrink: 1, marginLeft: 10 }}
+                style={{ flex: 1, flexShrink: 1, marginLeft: 8 }}
                 numberOfLines={1}
               >
                 {activeUser?.email || 'N/A'}
@@ -1313,14 +1265,14 @@ export default function DashboardScreen() {
             </View>
 
             {/* Phone */}
-            <View className="flex-row items-center justify-between py-1.5 border-b border-slate-200">
+            <View className="flex-row items-center justify-between py-2 border-b border-slate-200">
               <View className="flex-row items-center" style={{ flexShrink: 0 }}>
                 <Phone size={13} color="#94a3b8" />
-                <Text className="text-xs font-semibold text-slate-500 ml-1.5">Owner Phone</Text>
+                <Text className="text-xs font-semibold text-slate-500 ml-2">Owner Phone</Text>
               </View>
               <Text
                 className="text-xs font-medium text-slate-700 text-right"
-                style={{ flex: 1, flexShrink: 1, marginLeft: 10 }}
+                style={{ flex: 1, flexShrink: 1, marginLeft: 8 }}
                 numberOfLines={1}
               >
                 {activeUser?.phone || 'Not Provided'}
@@ -1328,14 +1280,14 @@ export default function DashboardScreen() {
             </View>
 
             {/* Operating Area */}
-            <View className="flex-row items-center justify-between py-1.5">
+            <View className="flex-row items-center justify-between py-2">
               <View className="flex-row items-center" style={{ flexShrink: 0 }}>
                 <MapPin size={13} color="#94a3b8" />
-                <Text className="text-xs font-semibold text-slate-500 ml-1.5">Operating Area</Text>
+                <Text className="text-xs font-semibold text-slate-500 ml-2">Operating Area</Text>
               </View>
               <Text
                 className="text-xs font-medium text-slate-700 text-right"
-                style={{ flex: 1, flexShrink: 1, marginLeft: 10 }}
+                style={{ flex: 1, flexShrink: 1, marginLeft: 8 }}
                 numberOfLines={2}
               >
                 {activeUser?.address || 'Haveri District, Karnataka'}
@@ -1357,7 +1309,7 @@ export default function DashboardScreen() {
                   flex: 1,
                   backgroundColor: '#ffffff',
                   borderRadius: 20,
-                  padding: 14,
+                  padding: 16,
                   borderWidth: 1.5,
                   borderColor: '#ddd6fe',
                   shadowColor: '#7c3aed',
@@ -1371,13 +1323,13 @@ export default function DashboardScreen() {
                 </View>
                 <View className="flex-row items-center justify-between mb-1">
                   <Text className="text-sm font-bold text-slate-900">Approve Joiners</Text>
-                  <View className="bg-purple-100 px-2 py-0.5 rounded-full">
-                    <Text className="text-[10px] font-bold text-purple-800">
+                  <View className="bg-purple-100 px-2 py-1 rounded-full">
+                    <Text className="text-xs font-bold text-purple-800">
                       {requests.filter((r) => r.status === 'PENDING').length}
                     </Text>
                   </View>
                 </View>
-                <Text className="text-[11px] text-slate-400">
+                <Text className="text-xs text-slate-500">
                   Open dedicated approval desk
                 </Text>
               </TouchableOpacity>
@@ -1390,7 +1342,7 @@ export default function DashboardScreen() {
                   flex: 1,
                   backgroundColor: '#ffffff',
                   borderRadius: 20,
-                  padding: 14,
+                  padding: 16,
                   borderWidth: 1.5,
                   borderColor: '#bae6fd',
                   shadowColor: '#0284c7',
@@ -1404,11 +1356,11 @@ export default function DashboardScreen() {
                 </View>
                 <View className="flex-row items-center justify-between mb-1">
                   <Text className="text-sm font-bold text-slate-900">GUI Analyser</Text>
-                  <View className="bg-sky-100 px-2 py-0.5 rounded-full">
-                    <Text className="text-[10px] font-bold text-sky-800">Live</Text>
+                  <View className="bg-sky-100 px-2 py-1 rounded-full">
+                    <Text className="text-xs font-bold text-sky-800">Live</Text>
                   </View>
                 </View>
-                <Text className="text-[11px] text-slate-400">
+                <Text className="text-xs text-slate-500">
                   User demographics & roles
                 </Text>
               </TouchableOpacity>
@@ -1424,7 +1376,7 @@ export default function DashboardScreen() {
                   flex: 1,
                   backgroundColor: '#ffffff',
                   borderRadius: 20,
-                  padding: 14,
+                  padding: 16,
                   borderWidth: 1.5,
                   borderColor: '#bbf7d0',
                   shadowColor: '#16a34a',
@@ -1438,11 +1390,11 @@ export default function DashboardScreen() {
                 </View>
                 <View className="flex-row items-center justify-between mb-1">
                   <Text className="text-sm font-bold text-slate-900">Manual Services</Text>
-                  <View className="bg-emerald-100 px-2 py-0.5 rounded-full">
-                    <Text className="text-[10px] font-bold text-emerald-800">+ ADD</Text>
+                  <View className="bg-emerald-100 px-2 py-1 rounded-full">
+                    <Text className="text-xs font-bold text-emerald-800">Add</Text>
                   </View>
                 </View>
-                <Text className="text-[11px] text-slate-400">
+                <Text className="text-xs text-slate-500">
                   Add trades & technician services to Book Services
                 </Text>
               </TouchableOpacity>
@@ -1455,7 +1407,7 @@ export default function DashboardScreen() {
                   flex: 1,
                   backgroundColor: '#ffffff',
                   borderRadius: 20,
-                  padding: 14,
+                  padding: 16,
                   borderWidth: 1.5,
                   borderColor: '#e9d5ff',
                   shadowColor: '#7c3aed',
@@ -1469,11 +1421,11 @@ export default function DashboardScreen() {
                 </View>
                 <View className="flex-row items-center justify-between mb-1">
                   <Text className="text-sm font-bold text-slate-900">Digital Services</Text>
-                  <View className="bg-purple-100 px-2 py-0.5 rounded-full">
-                    <Text className="text-[10px] font-bold text-purple-800">+ ADD</Text>
+                  <View className="bg-purple-100 px-2 py-1 rounded-full">
+                    <Text className="text-xs font-bold text-purple-800">Add</Text>
                   </View>
                 </View>
-                <Text className="text-[11px] text-slate-400">
+                <Text className="text-xs text-slate-500">
                   Add developers, creators & marketing specialists
                 </Text>
               </TouchableOpacity>
@@ -1486,7 +1438,7 @@ export default function DashboardScreen() {
               style={{
                 backgroundColor: '#ffffff',
                 borderRadius: 20,
-                padding: 14,
+                padding: 16,
                 borderWidth: 1.5,
                 borderColor: '#fef08a',
                 shadowColor: '#d97706',
@@ -1505,11 +1457,11 @@ export default function DashboardScreen() {
                 <View className="flex-1">
                   <View className="flex-row items-center gap-2">
                     <Text className="text-sm font-bold text-slate-900">Deals & Offers Hub</Text>
-                    <View className="bg-amber-100 px-2 py-0.5 rounded-full">
-                      <Text className="text-[10px] font-bold text-amber-800">🔥 Broadcast Deals</Text>
+                    <View className="bg-amber-100 px-2 py-1 rounded-full">
+                      <Text className="text-xs font-bold text-amber-800">🔥 Broadcast Deals</Text>
                     </View>
                   </View>
-                  <Text className="text-[11px] text-slate-400 mt-0.5">
+                  <Text className="text-xs text-slate-500 mt-1">
                     Add promotional deals & broadcast push alerts to all citizens
                   </Text>
                 </View>
@@ -1517,7 +1469,7 @@ export default function DashboardScreen() {
               <ArrowRight size={18} color="#d97706" />
             </TouchableOpacity>
 
-            <StaffLinks />
+            <View className="gap-y-3 mt-3"><StaffLinks /></View>
 
             {/* Quick Actions Row: Sponsored Shops & Services Manager */}
             <TouchableOpacity
@@ -1526,7 +1478,7 @@ export default function DashboardScreen() {
               style={{
                 backgroundColor: '#ffffff',
                 borderRadius: 20,
-                padding: 14,
+                padding: 16,
                 borderWidth: 1.5,
                 borderColor: '#fde68a',
                 shadowColor: '#d97706',
@@ -1545,11 +1497,11 @@ export default function DashboardScreen() {
                 <View className="flex-1">
                   <View className="flex-row items-center gap-2">
                     <Text className="text-sm font-bold text-slate-900">Sponsored Shops & Services</Text>
-                    <View className="bg-amber-100 px-2 py-0.5 rounded-full">
-                      <Text className="text-[10px] font-bold text-amber-800">⭐ Promote</Text>
+                    <View className="bg-amber-100 px-2 py-1 rounded-full">
+                      <Text className="text-xs font-bold text-amber-800">⭐ Promote</Text>
                     </View>
                   </View>
-                  <Text className="text-[11px] text-slate-400 mt-0.5">
+                  <Text className="text-xs text-slate-500 mt-1">
                     Toggle sponsored promotions for shops & services on homepage
                   </Text>
                 </View>
@@ -1564,7 +1516,7 @@ export default function DashboardScreen() {
               style={{
                 backgroundColor: '#ffffff',
                 borderRadius: 20,
-                padding: 14,
+                padding: 16,
                 borderWidth: 1.5,
                 borderColor: '#fed7aa',
                 shadowColor: '#f97316',
@@ -1583,11 +1535,11 @@ export default function DashboardScreen() {
                 <View className="flex-1">
                   <View className="flex-row items-center gap-2">
                     <Text className="text-sm font-bold text-slate-900">Broadcast Notifications</Text>
-                    <View className="bg-amber-100 px-2 py-0.5 rounded-full">
-                      <Text className="text-[10px] font-bold text-amber-800">24-Hr Alert</Text>
+                    <View className="bg-amber-100 px-2 py-1 rounded-full">
+                      <Text className="text-xs font-bold text-amber-800">24-Hr Alert</Text>
                     </View>
                   </View>
-                  <Text className="text-[11px] text-slate-400 mt-0.5">
+                  <Text className="text-xs text-slate-500 mt-1">
                     Send department alerts that auto-delete after 24 hours
                   </Text>
                 </View>
@@ -1605,7 +1557,7 @@ export default function DashboardScreen() {
               style={{
                 backgroundColor: '#ffffff',
                 borderRadius: 20,
-                padding: 14,
+                padding: 16,
                 borderWidth: 1.5,
                 borderColor: '#c4b5fd',
                 shadowColor: '#7c3aed',
@@ -1624,11 +1576,11 @@ export default function DashboardScreen() {
                 <View className="flex-1">
                   <View className="flex-row items-center gap-2">
                     <Text className="text-sm font-bold text-slate-900">Release App Update</Text>
-                    <View className="bg-purple-100 px-2 py-0.5 rounded-full">
-                      <Text className="text-[10px] font-bold text-purple-800">🚀 New Release</Text>
+                    <View className="bg-purple-100 px-2 py-1 rounded-full">
+                      <Text className="text-xs font-bold text-purple-800">🚀 New Release</Text>
                     </View>
                   </View>
-                  <Text className="text-[11px] text-slate-400 mt-0.5">
+                  <Text className="text-xs text-slate-500 mt-1">
                     Enter update URL & publish persistent update card to all app users
                   </Text>
                 </View>
@@ -1646,7 +1598,7 @@ export default function DashboardScreen() {
               style={{
                 backgroundColor: '#ffffff',
                 borderRadius: 20,
-                padding: 14,
+                padding: 16,
                 borderWidth: 1.5,
                 borderColor: '#a7f3d0',
                 shadowColor: '#059669',
@@ -1665,11 +1617,11 @@ export default function DashboardScreen() {
                 <View className="flex-1">
                   <View className="flex-row items-center gap-2">
                     <Text className="text-sm font-bold text-slate-900">Payment Gateway Settings</Text>
-                    <View className="bg-emerald-100 px-2 py-0.5 rounded-full">
-                      <Text className="text-[10px] font-bold text-emerald-800">💳 Cashfree PG</Text>
+                    <View className="bg-emerald-100 px-2 py-1 rounded-full">
+                      <Text className="text-xs font-bold text-emerald-800">💳 Cashfree PG</Text>
                     </View>
                   </View>
-                  <Text className="text-[11px] text-slate-400 mt-0.5">
+                  <Text className="text-xs text-slate-500 mt-1">
                     Configure App ID, Secret Key & Sandbox/Production environment
                   </Text>
                 </View>
@@ -1682,14 +1634,14 @@ export default function DashboardScreen() {
               style={{
                 backgroundColor: showShopPhone ? '#f0fdf4' : '#ffffff',
                 borderRadius: 20,
-                padding: 15,
+                padding: 16,
                 borderWidth: 1.5,
                 borderColor: showShopPhone ? '#bbf7d0' : '#e2e8f0',
                 shadowColor: showShopPhone ? '#16a34a' : '#000000',
                 shadowOffset: { width: 0, height: 2 },
                 shadowOpacity: 0.06,
                 shadowRadius: 6,
-                marginTop: 3,
+                marginTop: 4,
               }}
             >
               <View className="flex-row items-center justify-between">
@@ -1698,7 +1650,7 @@ export default function DashboardScreen() {
                     style={{
                       width: 44,
                       height: 44,
-                      borderRadius: 14,
+                      borderRadius: 12,
                       backgroundColor: showShopPhone ? '#dcfce7' : '#f1f5f9',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -1714,22 +1666,22 @@ export default function DashboardScreen() {
                     )}
                   </View>
                   <View className="flex-1">
-                    <View className="flex-row items-center gap-2 mb-0.5">
+                    <View className="flex-row items-center gap-2 mb-1">
                       <Text className="text-sm font-bold text-slate-900">Phone Management</Text>
                       <View
                         style={{
                           backgroundColor: showShopPhone ? '#22c55e' : '#64748b',
                           paddingHorizontal: 8,
-                          paddingVertical: 2,
-                          borderRadius: 10,
+                          paddingVertical: 4,
+                          borderRadius: 12,
                         }}
                       >
-                        <Text style={{ fontSize: 9, fontWeight: '800', color: '#ffffff' }}>
+                        <Text style={{ fontSize: 12, fontWeight: '800', color: '#ffffff' }}>
                           {showShopPhone ? 'CALL ICON VISIBLE' : 'CALL ICON HIDDEN'}
                         </Text>
                       </View>
                     </View>
-                    <Text className="text-[11px] text-slate-500">
+                    <Text className="text-xs text-slate-500">
                       {showShopPhone
                         ? 'Shop phone call icons are visible to all users & customers.'
                         : 'Phone call icons & numbers are completely hidden from all users.'}
@@ -1755,7 +1707,7 @@ export default function DashboardScreen() {
 
         {/* SECTION: ROLE-SPECIFIC FEATURES */}
         {(isMerchant || isSuperAdmin) && (
-          <View className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm mb-5">
+          <View className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm mb-4">
             <View className="flex-row items-center mb-3">
               <Store size={18} color="#ea580c" />
               <Text className="text-base font-bold text-slate-900 ml-2">
@@ -1765,12 +1717,12 @@ export default function DashboardScreen() {
             <Text className="text-xs text-slate-500 leading-relaxed mb-4">
               Your store is registered in Haveri directory. Manage products, update pricing, location GPS, and receive orders from local customers.
             </Text>
-            <View className="gap-2.5">
+            <View className="gap-2">
               {/* Card 1: Shop Keeper Console */}
               <TouchableOpacity
                 activeOpacity={0.85}
                 onPress={() => router.push('/merchant-dashboard' as any)}
-                className="w-full p-3.5 rounded-2xl bg-orange-600 flex-row items-center justify-between shadow-sm"
+                className="w-full p-4 rounded-2xl bg-orange-600 flex-row items-center justify-between shadow-sm"
               >
                 <View className="flex-row items-center flex-1 mr-2">
                   <View className="w-10 h-10 rounded-xl bg-white/20 items-center justify-center mr-3">
@@ -1778,7 +1730,7 @@ export default function DashboardScreen() {
                   </View>
                   <View className="flex-1">
                     <Text className="text-sm font-bold text-white">Shop Keeper Console</Text>
-                    <Text className="text-[11px] text-orange-100 mt-0.5">Manage products, stock & pricing</Text>
+                    <Text className="text-xs text-orange-100 mt-1">Manage products, stock & pricing</Text>
                   </View>
                 </View>
                 <ArrowRight size={17} color="#ffffff" />
@@ -1797,7 +1749,7 @@ export default function DashboardScreen() {
                     },
                   } as any)
                 }
-                className="w-full p-3.5 rounded-2xl bg-orange-50/80 border border-orange-200/90 flex-row items-center justify-between shadow-2xs"
+                className="w-full p-4 rounded-2xl bg-orange-50/80 border border-orange-200/90 flex-row items-center justify-between shadow-2xs"
               >
                 <View className="flex-row items-center flex-1 mr-2">
                   <View className="w-10 h-10 rounded-xl bg-orange-100 items-center justify-center mr-3">
@@ -1805,7 +1757,7 @@ export default function DashboardScreen() {
                   </View>
                   <View className="flex-1">
                     <Text className="text-sm font-bold text-slate-900">Received Orders</Text>
-                    <Text className="text-[11px] text-slate-500 mt-0.5">Pending customer orders & dispatch</Text>
+                    <Text className="text-xs text-slate-500 mt-1">Pending customer orders & dispatch</Text>
                   </View>
                 </View>
                 <ArrowRight size={16} color="#ea580c" />
@@ -1824,7 +1776,7 @@ export default function DashboardScreen() {
                     },
                   } as any)
                 }
-                className="w-full p-3.5 rounded-2xl bg-purple-50/80 border border-purple-200/90 flex-row items-center justify-between shadow-2xs"
+                className="w-full p-4 rounded-2xl bg-purple-50/80 border border-purple-200/90 flex-row items-center justify-between shadow-2xs"
               >
                 <View className="flex-row items-center flex-1 mr-2">
                   <View className="w-10 h-10 rounded-xl bg-purple-100 items-center justify-center mr-3">
@@ -1832,7 +1784,7 @@ export default function DashboardScreen() {
                   </View>
                   <View className="flex-1">
                     <Text className="text-sm font-bold text-slate-900">Delivered Orders</Text>
-                    <Text className="text-[11px] text-slate-500 mt-0.5">Completed & received fulfillment history</Text>
+                    <Text className="text-xs text-slate-500 mt-1">Completed & received fulfillment history</Text>
                   </View>
                 </View>
                 <ArrowRight size={16} color="#7c3aed" />
@@ -1851,7 +1803,7 @@ export default function DashboardScreen() {
                     },
                   } as any)
                 }
-                className="w-full p-3.5 rounded-2xl bg-blue-50/80 border border-blue-200/90 flex-row items-center justify-between shadow-2xs"
+                className="w-full p-4 rounded-2xl bg-blue-50/80 border border-blue-200/90 flex-row items-center justify-between shadow-2xs"
               >
                 <View className="flex-row items-center flex-1 mr-2">
                   <View className="w-10 h-10 rounded-xl bg-blue-100 items-center justify-center mr-3">
@@ -1859,7 +1811,7 @@ export default function DashboardScreen() {
                   </View>
                   <View className="flex-1">
                     <Text className="text-sm font-bold text-slate-900">ITR & Financial Ledger Audit</Text>
-                    <Text className="text-[11px] text-slate-500 mt-0.5">Daily/weekly/monthly sums, CSV & XLS</Text>
+                    <Text className="text-xs text-slate-500 mt-1">Daily/weekly/monthly sums, CSV & XLS</Text>
                   </View>
                 </View>
                 <ArrowRight size={16} color="#2563eb" />
@@ -1870,9 +1822,9 @@ export default function DashboardScreen() {
 
         {/* SECTION: SUPER ADMIN SPECIFIC SERVICE MANAGEMENT CARDS */}
         {isSuperAdmin && (
-          <View className="mb-5 space-y-5">
+          <View className="mb-4 space-y-4">
             {/* Super Admin Manual Services Management Card */}
-            <View className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm mb-5">
+            <View className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm mb-4">
               <View className="flex-row items-center mb-3">
                 <Wrench size={18} color="#16a34a" />
                 <Text className="text-base font-bold text-slate-900 ml-2">
@@ -1882,18 +1834,18 @@ export default function DashboardScreen() {
               <Text className="text-xs text-slate-500 leading-relaxed mb-4">
                 Add new technician & trade services directly into Book Services directory or open provider console.
               </Text>
-              <View className="gap-2.5">
+              <View className="gap-2">
                 <TouchableOpacity
                   activeOpacity={0.85}
                   onPress={() => setAdminAddManualModalOpen(true)}
                   style={{
                     backgroundColor: '#15803d',
-                    paddingVertical: 13,
+                    paddingVertical: 12,
                     borderRadius: 16,
                     flexDirection: 'row',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    gap: 6,
+                    gap: 8,
                     shadowColor: '#15803d',
                     shadowOffset: { width: 0, height: 2 },
                     shadowOpacity: 0.2,
@@ -1902,15 +1854,15 @@ export default function DashboardScreen() {
                   }}
                 >
                   <Plus size={18} color="#ffffff" strokeWidth={2.5} />
-                  <Text style={{ fontSize: 13, fontWeight: '800', color: '#ffffff' }}>
-                    + Add Manual Service (Book Services)
+                  <Text style={{ fontSize: 14, fontWeight: '800', color: '#ffffff' }}>
+                    Add Manual Service (Book Services)
                   </Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
                   activeOpacity={0.85}
                   onPress={() => router.push('/manual-service-dashboard' as any)}
-                  className="w-full p-3.5 rounded-2xl bg-emerald-600 flex-row items-center justify-between shadow-sm"
+                  className="w-full p-4 rounded-2xl bg-emerald-600 flex-row items-center justify-between shadow-sm"
                 >
                   <View className="flex-row items-center flex-1 mr-2">
                     <View className="w-10 h-10 rounded-xl bg-white/20 items-center justify-center mr-3">
@@ -1918,7 +1870,7 @@ export default function DashboardScreen() {
                     </View>
                     <View className="flex-1">
                       <Text className="text-sm font-bold text-white">Manual Service Console</Text>
-                      <Text className="text-[11px] text-emerald-100 mt-0.5">Manage trade listings, prices & deals</Text>
+                      <Text className="text-xs text-emerald-100 mt-1">Manage trade listings, prices & deals</Text>
                     </View>
                   </View>
                   <ArrowRight size={17} color="#ffffff" />
@@ -1936,7 +1888,7 @@ export default function DashboardScreen() {
             </View>
 
             {/* Super Admin Digital Services Management Card */}
-            <View className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm mb-5">
+            <View className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm mb-4">
               <View className="flex-row items-center mb-3">
                 <Sparkles size={18} color="#8b5cf6" />
                 <Text className="text-base font-bold text-slate-900 ml-2">
@@ -1946,18 +1898,18 @@ export default function DashboardScreen() {
               <Text className="text-xs text-slate-500 leading-relaxed mb-4">
                 Add new specialist packages directly into Digital Services directory or open specialist console.
               </Text>
-              <View className="gap-2.5">
+              <View className="gap-2">
                 <TouchableOpacity
                   activeOpacity={0.85}
                   onPress={() => setAdminAddDigitalModalOpen(true)}
                   style={{
                     backgroundColor: '#7c3aed',
-                    paddingVertical: 13,
+                    paddingVertical: 12,
                     borderRadius: 16,
                     flexDirection: 'row',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    gap: 6,
+                    gap: 8,
                     shadowColor: '#7c3aed',
                     shadowOffset: { width: 0, height: 2 },
                     shadowOpacity: 0.2,
@@ -1966,15 +1918,15 @@ export default function DashboardScreen() {
                   }}
                 >
                   <Plus size={18} color="#ffffff" strokeWidth={2.5} />
-                  <Text style={{ fontSize: 13, fontWeight: '800', color: '#ffffff' }}>
-                    + Add Digital Service (Digital Services)
+                  <Text style={{ fontSize: 14, fontWeight: '800', color: '#ffffff' }}>
+                    Add Digital Service (Digital Services)
                   </Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
                   activeOpacity={0.85}
                   onPress={() => router.push('/digital-service-dashboard' as any)}
-                  className="w-full p-3.5 rounded-2xl bg-purple-600 flex-row items-center justify-between shadow-sm"
+                  className="w-full p-4 rounded-2xl bg-purple-600 flex-row items-center justify-between shadow-sm"
                 >
                   <View className="flex-row items-center flex-1 mr-2">
                     <View className="w-10 h-10 rounded-xl bg-white/20 items-center justify-center mr-3">
@@ -1982,7 +1934,7 @@ export default function DashboardScreen() {
                     </View>
                     <View className="flex-1">
                       <Text className="text-sm font-bold text-white">Digital Specialist Console</Text>
-                      <Text className="text-[11px] text-purple-100 mt-0.5">Manage digital skills, domains & deals</Text>
+                      <Text className="text-xs text-purple-100 mt-1">Manage digital skills, domains & deals</Text>
                     </View>
                   </View>
                   <ArrowRight size={17} color="#ffffff" />
@@ -2005,7 +1957,7 @@ export default function DashboardScreen() {
         {isManualService && (
           <View className="mb-4">
             {/* 1. Quick Performance Metrics 4-Grid */}
-            <View className="flex-row flex-wrap gap-2.5 mb-4">
+            <View className="flex-row flex-wrap gap-2 mb-4">
               {/* Metric 1: Active Trade Listings */}
               <View
                 style={{
@@ -2013,7 +1965,7 @@ export default function DashboardScreen() {
                   minWidth: '47%',
                   backgroundColor: '#ffffff',
                   borderRadius: 20,
-                  padding: 14,
+                  padding: 16,
                   borderWidth: 1.5,
                   borderColor: '#bbf7d0',
                   shadowColor: '#16a34a',
@@ -2025,10 +1977,10 @@ export default function DashboardScreen() {
                 <View className="w-9 h-9 rounded-xl bg-emerald-50 items-center justify-center mb-2 border border-emerald-100">
                   <Wrench size={17} color="#16a34a" />
                 </View>
-                <Text className="text-xl font-black text-slate-900">
+                <Text className="text-base font-black text-slate-900">
                   {partnerManualServices.length}
                 </Text>
-                <Text className="text-[11px] font-bold text-slate-400 mt-0.5">
+                <Text className="text-xs font-bold text-slate-500 mt-1">
                   Active Trade Listings
                 </Text>
               </View>
@@ -2040,7 +1992,7 @@ export default function DashboardScreen() {
                   minWidth: '47%',
                   backgroundColor: '#ffffff',
                   borderRadius: 20,
-                  padding: 14,
+                  padding: 16,
                   borderWidth: 1.5,
                   borderColor: '#fed7aa',
                   shadowColor: '#ea580c',
@@ -2052,10 +2004,10 @@ export default function DashboardScreen() {
                 <View className="w-9 h-9 rounded-xl bg-orange-50 items-center justify-center mb-2 border border-orange-100">
                   <Tag size={17} color="#ea580c" />
                 </View>
-                <Text className="text-xl font-black text-slate-900">
+                <Text className="text-base font-black text-slate-900">
                   {partnerManualDeals.length}
                 </Text>
-                <Text className="text-[11px] font-bold text-slate-400 mt-0.5">
+                <Text className="text-xs font-bold text-slate-500 mt-1">
                   Broadcast Deals Live
                 </Text>
               </View>
@@ -2067,7 +2019,7 @@ export default function DashboardScreen() {
                   minWidth: '47%',
                   backgroundColor: '#ffffff',
                   borderRadius: 20,
-                  padding: 14,
+                  padding: 16,
                   borderWidth: 1.5,
                   borderColor: '#bae6fd',
                   shadowColor: '#0284c7',
@@ -2082,7 +2034,7 @@ export default function DashboardScreen() {
                 <Text className="text-base font-black text-slate-900">
                   Verified Pro
                 </Text>
-                <Text className="text-[11px] font-bold text-slate-400 mt-0.5">
+                <Text className="text-xs font-bold text-slate-500 mt-1">
                   CityLinks Certified
                 </Text>
               </View>
@@ -2094,7 +2046,7 @@ export default function DashboardScreen() {
                   minWidth: '47%',
                   backgroundColor: '#ffffff',
                   borderRadius: 20,
-                  padding: 14,
+                  padding: 16,
                   borderWidth: 1.5,
                   borderColor: '#ddd6fe',
                   shadowColor: '#7c3aed',
@@ -2109,14 +2061,14 @@ export default function DashboardScreen() {
                 <Text className="text-base font-black text-slate-900">
                   Fast Dispatch
                 </Text>
-                <Text className="text-[11px] font-bold text-slate-400 mt-0.5">
+                <Text className="text-xs font-bold text-slate-500 mt-1">
                   Direct Citizen Calls
                 </Text>
               </View>
             </View>
 
             {/* 2. Operations & Management Hub (4 Rich Action Cards) */}
-            <View className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm mb-5">
+            <View className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm mb-4">
               <View className="flex-row items-center justify-between mb-3">
                 <View className="flex-row items-center">
                   <Wrench size={18} color="#16a34a" />
@@ -2130,12 +2082,12 @@ export default function DashboardScreen() {
                 Your trade profile is active across Haveri. Manage your service listings, pricing, availability status, promotional deals, and directory reach.
               </Text>
 
-              <View className="gap-2.5">
+              <View className="gap-2">
                 {/* Action 1: Manual Service Console (Primary Featured Card) */}
                 <TouchableOpacity
                   activeOpacity={0.85}
                   onPress={() => router.push('/manual-service-dashboard' as any)}
-                  className="w-full p-3.5 rounded-2xl bg-emerald-600 flex-row items-center justify-between shadow-sm"
+                  className="w-full p-4 rounded-2xl bg-emerald-600 flex-row items-center justify-between shadow-sm"
                 >
                   <View className="flex-row items-center flex-1 mr-2">
                     <View className="w-10 h-10 rounded-xl bg-white/20 items-center justify-center mr-3">
@@ -2143,7 +2095,7 @@ export default function DashboardScreen() {
                     </View>
                     <View className="flex-1">
                       <Text className="text-sm font-bold text-white">Manual Service Console</Text>
-                      <Text className="text-[11px] text-emerald-100 mt-0.5">
+                      <Text className="text-xs text-emerald-100 mt-1">
                         Manage trade listings, prices & deals
                       </Text>
                     </View>
@@ -2163,20 +2115,20 @@ export default function DashboardScreen() {
                     borderColor: '#a7f3d0',
                     borderWidth: 1.5,
                   }}
-                  className="w-full p-3.5 rounded-2xl flex-row items-center justify-between"
+                  className="w-full p-4 rounded-2xl flex-row items-center justify-between"
                 >
                   <View className="flex-row items-center flex-1 mr-2">
                     <View className="w-10 h-10 rounded-xl bg-emerald-100 items-center justify-center mr-3 border border-emerald-200">
                       <ExternalLink size={19} color="#059669" />
                     </View>
                     <View className="flex-1">
-                      <View className="flex-row items-center gap-1.5">
+                      <View className="flex-row items-center gap-2">
                         <Text className="text-sm font-bold text-slate-900">Book Services Directory</Text>
-                        <View className="bg-emerald-200 px-1.5 py-0.2 rounded-full">
-                          <Text className="text-[9px] font-extrabold text-emerald-900">CITIZEN VIEW</Text>
+                        <View className="bg-emerald-200 px-2 py-0.2 rounded-full">
+                          <Text className="text-xs font-extrabold text-emerald-900">CITIZEN VIEW</Text>
                         </View>
                       </View>
-                      <Text className="text-[11px] text-slate-500 mt-0.5">
+                      <Text className="text-xs text-slate-500 mt-1">
                         Preview how customers discover and call you
                       </Text>
                     </View>
@@ -2190,11 +2142,11 @@ export default function DashboardScreen() {
             </View>
 
             {/* 3. Live Trade Listings Preview Section */}
-            <View className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm mb-5">
-              <View className="flex-row items-center justify-between mb-3.5">
+            <View className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm mb-4">
+              <View className="flex-row items-center justify-between mb-3">
                 <View className="flex-row items-center">
                   <Package size={17} color="#16a34a" />
-                  <Text className="text-sm font-black text-slate-900 ml-1.5">
+                  <Text className="text-sm font-black text-slate-900 ml-2">
                     Your Live Trade Listings ({partnerManualServices.length})
                   </Text>
                 </View>
@@ -2208,7 +2160,7 @@ export default function DashboardScreen() {
               </View>
 
               {partnerManualServices.length > 0 ? (
-                <View className="gap-2.5">
+                <View className="gap-2">
                   {partnerManualServices.slice(0, 3).map((item, idx) => (
                     <TouchableOpacity
                       key={item.id || idx}
@@ -2219,34 +2171,34 @@ export default function DashboardScreen() {
                       <View className="flex-row items-center flex-1 mr-2">
                         <Image
                           source={{ uri: getManualServiceCoverImage(item) }}
-                          style={{ width: 44, height: 44, borderRadius: 10, marginRight: 10 }}
+                          style={{ width: 44, height: 44, borderRadius: 12, marginRight: 8 }}
                           resizeMode="cover"
                         />
                         <View className="flex-1">
                           <Text className="text-xs font-bold text-slate-900" numberOfLines={1}>
                             {item.title}
                           </Text>
-                          <View className="flex-row items-center gap-1.5 mt-0.5">
-                            <View className="bg-emerald-100 px-1.5 py-0.2 rounded">
-                              <Text className="text-[10px] font-bold text-emerald-800">
+                          <View className="flex-row items-center gap-2 mt-1">
+                            <View className="bg-emerald-100 px-2 py-0.2 rounded">
+                              <Text className="text-xs font-bold text-emerald-800">
                                 {item.category || 'Trade'}
                               </Text>
                             </View>
-                            <Text className="text-[11px] font-extrabold text-emerald-700">
+                            <Text className="text-xs font-extrabold text-emerald-700">
                               {item.priceLabel || '₹249 onwards'}
                             </Text>
                           </View>
                         </View>
                       </View>
                       <View className="bg-white px-2 py-1 rounded-lg border border-slate-200">
-                        <Text className="text-[10px] font-bold text-slate-600">Active</Text>
+                        <Text className="text-xs font-bold text-slate-600">Active</Text>
                       </View>
                     </TouchableOpacity>
                   ))}
                 </View>
               ) : (
                 <View className="p-4 rounded-2xl bg-emerald-50/60 border border-emerald-100 items-center text-center">
-                  <View className="w-12 h-12 rounded-2xl bg-emerald-100 items-center justify-center mb-2.5">
+                  <View className="w-12 h-12 rounded-2xl bg-emerald-100 items-center justify-center mb-2">
                     <Wrench size={22} color="#16a34a" />
                   </View>
                   <Text className="text-sm font-bold text-slate-800 text-center mb-1">
@@ -2258,7 +2210,7 @@ export default function DashboardScreen() {
                   <TouchableOpacity
                     activeOpacity={0.85}
                     onPress={() => router.push('/manual-service-dashboard' as any)}
-                    className="px-4 py-2.5 rounded-xl bg-emerald-600 flex-row items-center gap-1.5 shadow-sm"
+                    className="px-4 py-3 rounded-xl bg-emerald-600 flex-row items-center gap-2 shadow-sm"
                   >
                     <Plus size={15} color="#ffffff" strokeWidth={2.5} />
                     <Text className="text-xs font-bold text-white">Add Your First Trade Service</Text>
@@ -2274,7 +2226,7 @@ export default function DashboardScreen() {
         {isDigitalService && (
           <View className="mb-4">
             {/* 1. Quick Performance Metrics 4-Grid */}
-            <View className="flex-row flex-wrap gap-2.5 mb-4">
+            <View className="flex-row flex-wrap gap-2 mb-4">
               {/* Metric 1: Active Digital Offerings */}
               <View
                 style={{
@@ -2282,7 +2234,7 @@ export default function DashboardScreen() {
                   minWidth: '47%',
                   backgroundColor: '#ffffff',
                   borderRadius: 20,
-                  padding: 14,
+                  padding: 16,
                   borderWidth: 1.5,
                   borderColor: '#ddd6fe',
                   shadowColor: '#7c3aed',
@@ -2294,10 +2246,10 @@ export default function DashboardScreen() {
                 <View className="w-9 h-9 rounded-xl bg-purple-50 items-center justify-center mb-2 border border-purple-100">
                   <Laptop size={17} color="#7c3aed" />
                 </View>
-                <Text className="text-xl font-black text-slate-900">
+                <Text className="text-base font-black text-slate-900">
                   {partnerDigitalServices.length}
                 </Text>
-                <Text className="text-[11px] font-bold text-slate-400 mt-0.5">
+                <Text className="text-xs font-bold text-slate-500 mt-1">
                   Digital Packages Live
                 </Text>
               </View>
@@ -2309,7 +2261,7 @@ export default function DashboardScreen() {
                   minWidth: '47%',
                   backgroundColor: '#ffffff',
                   borderRadius: 20,
-                  padding: 14,
+                  padding: 16,
                   borderWidth: 1.5,
                   borderColor: '#fed7aa',
                   shadowColor: '#ea580c',
@@ -2321,10 +2273,10 @@ export default function DashboardScreen() {
                 <View className="w-9 h-9 rounded-xl bg-orange-50 items-center justify-center mb-2 border border-orange-100">
                   <Tag size={17} color="#ea580c" />
                 </View>
-                <Text className="text-xl font-black text-slate-900">
+                <Text className="text-base font-black text-slate-900">
                   {partnerDigitalDeals.length}
                 </Text>
-                <Text className="text-[11px] font-bold text-slate-400 mt-0.5">
+                <Text className="text-xs font-bold text-slate-500 mt-1">
                   Broadcast Deals Live
                 </Text>
               </View>
@@ -2336,7 +2288,7 @@ export default function DashboardScreen() {
                   minWidth: '47%',
                   backgroundColor: '#ffffff',
                   borderRadius: 20,
-                  padding: 14,
+                  padding: 16,
                   borderWidth: 1.5,
                   borderColor: '#bae6fd',
                   shadowColor: '#0284c7',
@@ -2351,7 +2303,7 @@ export default function DashboardScreen() {
                 <Text className="text-base font-black text-slate-900">
                   Verified Pro
                 </Text>
-                <Text className="text-[11px] font-bold text-slate-400 mt-0.5">
+                <Text className="text-xs font-bold text-slate-500 mt-1">
                   CityLinks Certified
                 </Text>
               </View>
@@ -2363,7 +2315,7 @@ export default function DashboardScreen() {
                   minWidth: '47%',
                   backgroundColor: '#ffffff',
                   borderRadius: 20,
-                  padding: 14,
+                  padding: 16,
                   borderWidth: 1.5,
                   borderColor: '#c7d2fe',
                   shadowColor: '#4f46e5',
@@ -2378,14 +2330,14 @@ export default function DashboardScreen() {
                 <Text className="text-base font-black text-slate-900">
                   100% Remote
                 </Text>
-                <Text className="text-[11px] font-bold text-slate-400 mt-0.5">
+                <Text className="text-xs font-bold text-slate-500 mt-1">
                   Online Delivery Mode
                 </Text>
               </View>
             </View>
 
             {/* 2. Operations & Management Hub (4 Rich Action Cards) */}
-            <View className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm mb-5">
+            <View className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm mb-4">
               <View className="flex-row items-center justify-between mb-3">
                 <View className="flex-row items-center">
                   <Sparkles size={18} color="#7c3aed" />
@@ -2399,12 +2351,12 @@ export default function DashboardScreen() {
                 Your digital solutions profile is active across Haveri and online. Manage your digital packages, pricing, deliverables, promotional deals, and client inquiries.
               </Text>
 
-              <View className="gap-2.5">
+              <View className="gap-2">
                 {/* Action 1: Digital Specialist Console (Primary Featured Card) */}
                 <TouchableOpacity
                   activeOpacity={0.85}
                   onPress={() => router.push('/digital-service-dashboard' as any)}
-                  className="w-full p-3.5 rounded-2xl bg-purple-600 flex-row items-center justify-between shadow-sm"
+                  className="w-full p-4 rounded-2xl bg-purple-600 flex-row items-center justify-between shadow-sm"
                 >
                   <View className="flex-row items-center flex-1 mr-2">
                     <View className="w-10 h-10 rounded-xl bg-white/20 items-center justify-center mr-3">
@@ -2412,7 +2364,7 @@ export default function DashboardScreen() {
                     </View>
                     <View className="flex-1">
                       <Text className="text-sm font-bold text-white">Digital Specialist Console</Text>
-                      <Text className="text-[11px] text-purple-100 mt-0.5">
+                      <Text className="text-xs text-purple-100 mt-1">
                         Manage digital skills, domains & deals
                       </Text>
                     </View>
@@ -2431,20 +2383,20 @@ export default function DashboardScreen() {
                     borderColor: '#e9d5ff',
                     borderWidth: 1.5,
                   }}
-                  className="w-full p-3.5 rounded-2xl flex-row items-center justify-between"
+                  className="w-full p-4 rounded-2xl flex-row items-center justify-between"
                 >
                   <View className="flex-row items-center flex-1 mr-2">
                     <View className="w-10 h-10 rounded-xl bg-purple-100 items-center justify-center mr-3 border border-purple-200">
                       <ExternalLink size={19} color="#7c3aed" />
                     </View>
                     <View className="flex-1">
-                      <View className="flex-row items-center gap-1.5">
+                      <View className="flex-row items-center gap-2">
                         <Text className="text-sm font-bold text-slate-900">Digital Services Directory</Text>
-                        <View className="bg-purple-200 px-1.5 py-0.2 rounded-full">
-                          <Text className="text-[9px] font-extrabold text-purple-900">CLIENT VIEW</Text>
+                        <View className="bg-purple-200 px-2 py-0.2 rounded-full">
+                          <Text className="text-xs font-extrabold text-purple-900">CLIENT VIEW</Text>
                         </View>
                       </View>
-                      <Text className="text-[11px] text-slate-500 mt-0.5">
+                      <Text className="text-xs text-slate-500 mt-1">
                         Preview how clients discover and contact your studio
                       </Text>
                     </View>
@@ -2457,11 +2409,11 @@ export default function DashboardScreen() {
             </View>
 
             {/* 3. Live Digital Offerings Preview Section */}
-            <View className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm mb-5">
-              <View className="flex-row items-center justify-between mb-3.5">
+            <View className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm mb-4">
+              <View className="flex-row items-center justify-between mb-3">
                 <View className="flex-row items-center">
                   <Laptop size={17} color="#7c3aed" />
-                  <Text className="text-sm font-black text-slate-900 ml-1.5">
+                  <Text className="text-sm font-black text-slate-900 ml-2">
                     Your Live Digital Offerings ({partnerDigitalServices.length})
                   </Text>
                 </View>
@@ -2475,7 +2427,7 @@ export default function DashboardScreen() {
               </View>
 
               {partnerDigitalServices.length > 0 ? (
-                <View className="gap-2.5">
+                <View className="gap-2">
                   {partnerDigitalServices.slice(0, 3).map((item, idx) => (
                     <TouchableOpacity
                       key={item.id || idx}
@@ -2486,34 +2438,34 @@ export default function DashboardScreen() {
                       <View className="flex-row items-center flex-1 mr-2">
                         <Image
                           source={{ uri: getDigitalServiceCoverImage(item) }}
-                          style={{ width: 44, height: 44, borderRadius: 10, marginRight: 10 }}
+                          style={{ width: 44, height: 44, borderRadius: 12, marginRight: 8 }}
                           resizeMode="cover"
                         />
                         <View className="flex-1">
                           <Text className="text-xs font-bold text-slate-900" numberOfLines={1}>
                             {item.title || item.name}
                           </Text>
-                          <View className="flex-row items-center gap-1.5 mt-0.5">
-                            <View className="bg-purple-100 px-1.5 py-0.2 rounded">
-                              <Text className="text-[10px] font-bold text-purple-800">
+                          <View className="flex-row items-center gap-2 mt-1">
+                            <View className="bg-purple-100 px-2 py-0.2 rounded">
+                              <Text className="text-xs font-bold text-purple-800">
                                 {item.category || item.domain || 'Digital'}
                               </Text>
                             </View>
-                            <Text className="text-[11px] font-extrabold text-purple-700">
+                            <Text className="text-xs font-extrabold text-purple-700">
                               {item.priceLabel || '₹2,999 onwards'}
                             </Text>
                           </View>
                         </View>
                       </View>
                       <View className="bg-white px-2 py-1 rounded-lg border border-slate-200">
-                        <Text className="text-[10px] font-bold text-slate-600">Active</Text>
+                        <Text className="text-xs font-bold text-slate-600">Active</Text>
                       </View>
                     </TouchableOpacity>
                   ))}
                 </View>
               ) : (
                 <View className="p-4 rounded-2xl bg-purple-50/60 border border-purple-100 items-center text-center">
-                  <View className="w-12 h-12 rounded-2xl bg-purple-100 items-center justify-center mb-2.5">
+                  <View className="w-12 h-12 rounded-2xl bg-purple-100 items-center justify-center mb-2">
                     <Sparkles size={22} color="#7c3aed" />
                   </View>
                   <Text className="text-sm font-bold text-slate-800 text-center mb-1">
@@ -2525,7 +2477,7 @@ export default function DashboardScreen() {
                   <TouchableOpacity
                     activeOpacity={0.85}
                     onPress={() => router.push('/digital-service-dashboard' as any)}
-                    className="px-4 py-2.5 rounded-xl bg-purple-600 flex-row items-center gap-1.5 shadow-sm"
+                    className="px-4 py-3 rounded-xl bg-purple-600 flex-row items-center gap-2 shadow-sm"
                   >
                     <Plus size={15} color="#ffffff" strokeWidth={2.5} />
                     <Text className="text-xs font-bold text-white">Add Your First Digital Offering</Text>
@@ -2538,17 +2490,17 @@ export default function DashboardScreen() {
         )}
 
         {isTransport && !isSuperAdmin && (
-          <View className="bg-white rounded-3xl p-5 border border-blue-200 shadow-sm mb-5">
+          <View className="bg-white rounded-2xl p-4 border border-blue-200 shadow-sm mb-4">
             <View className="flex-row items-center justify-between mb-3">
               <View className="flex-row items-center">
-                <View className="w-9 h-9 rounded-xl bg-blue-100 items-center justify-center mr-2.5">
+                <View className="w-9 h-9 rounded-xl bg-blue-100 items-center justify-center mr-2">
                   <Truck size={19} color="#2563eb" />
                 </View>
                 <View>
                   <Text className="text-base font-bold text-slate-900">
                     Transport Fleet Console
                   </Text>
-                  <Text className="text-[11px] text-blue-600 font-semibold">
+                  <Text className="text-xs text-blue-600 font-semibold">
                     Driver & Fleet Manager (Max 3 Vehicles)
                   </Text>
                 </View>
@@ -2559,11 +2511,11 @@ export default function DashboardScreen() {
               Manage your driver registration details, official license, live online status, and register up to 3 vehicles (Car, Auto Rickshaw, Bike Taxi, or Commercial) under your ID.
             </Text>
 
-            <View className="gap-2.5">
+            <View className="gap-2">
               <TouchableOpacity
                 activeOpacity={0.85}
                 onPress={() => router.push('/transport-dashboard' as any)}
-                className="w-full p-3.5 rounded-2xl bg-blue-600 flex-row items-center justify-between shadow-sm shadow-blue-200"
+                className="w-full p-4 rounded-2xl bg-blue-600 flex-row items-center justify-between shadow-sm shadow-blue-200"
               >
                 <View className="flex-row items-center flex-1 mr-2">
                   <View className="w-10 h-10 rounded-xl bg-white/20 items-center justify-center mr-3">
@@ -2571,7 +2523,7 @@ export default function DashboardScreen() {
                   </View>
                   <View className="flex-1">
                     <Text className="text-sm font-bold text-white">Open Driver Fleet Console</Text>
-                    <Text className="text-[11px] text-blue-100 mt-0.5">Manage up to 3 vehicles, rates & live trips</Text>
+                    <Text className="text-xs text-blue-100 mt-1">Manage up to 3 vehicles, rates & live trips</Text>
                   </View>
                 </View>
                 <ArrowRight size={17} color="#ffffff" />
@@ -2580,7 +2532,7 @@ export default function DashboardScreen() {
               <TouchableOpacity
                 activeOpacity={0.8}
                 onPress={() => router.push('/book-transport' as any)}
-                className="py-3 rounded-xl bg-slate-50 border border-slate-200 items-center justify-center flex-row gap-1.5"
+                className="py-3 rounded-xl bg-slate-50 border border-slate-200 items-center justify-center flex-row gap-2"
               >
                 <Navigation size={14} color="#475569" />
                 <Text className="text-xs font-bold text-slate-700">View Public Passenger Map</Text>
@@ -2591,8 +2543,8 @@ export default function DashboardScreen() {
 
         {/* Danger Zone: Delete Role Account (Outside consoles, bottom of Partner Dashboard) */}
         {!isSuperAdmin && !isCustomer && (
-          <View className="bg-white rounded-3xl p-5 border border-rose-200 shadow-sm mb-10 mt-3">
-            <View className="flex-row items-center mb-2.5">
+          <View className="bg-white rounded-2xl p-4 border border-rose-200 shadow-sm mb-10 mt-3">
+            <View className="flex-row items-center mb-2">
               <View className="w-10 h-10 rounded-2xl bg-rose-50 border border-rose-100 items-center justify-center mr-3">
                 <AlertTriangle size={20} color="#e11d48" />
               </View>
@@ -2600,7 +2552,7 @@ export default function DashboardScreen() {
                 <Text className="text-base font-bold text-slate-900">
                   Danger Zone
                 </Text>
-                <Text className="text-[11px] text-rose-600 font-semibold">
+                <Text className="text-xs text-rose-600 font-semibold">
                   Permanent Role Account Deletion
                 </Text>
               </View>
@@ -2613,7 +2565,7 @@ export default function DashboardScreen() {
             <TouchableOpacity
               activeOpacity={0.85}
               onPress={() => setShowDeleteRoleConfirm(true)}
-              className="w-full py-3.5 px-4 rounded-2xl bg-rose-600 flex-row items-center justify-center shadow-sm shadow-rose-200"
+              className="w-full py-4 px-4 rounded-2xl bg-rose-600 flex-row items-center justify-center shadow-sm shadow-rose-200"
             >
               <Trash2 size={17} color="#ffffff" />
               <Text className="text-sm font-bold text-white ml-2">
@@ -2644,8 +2596,8 @@ export default function DashboardScreen() {
               backgroundColor: '#ffffff',
               borderTopLeftRadius: 32,
               borderTopRightRadius: 32,
-              paddingHorizontal: 20,
-              paddingTop: 20,
+              paddingHorizontal: 16,
+              paddingTop: 16,
               paddingBottom: 24,
               maxHeight: '88%',
               shadowColor: '#000',
@@ -2673,17 +2625,17 @@ export default function DashboardScreen() {
                 flexDirection: 'row',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                marginBottom: 20,
-                paddingBottom: 14,
+                marginBottom: 16,
+                paddingBottom: 16,
                 borderBottomWidth: 1,
                 borderBottomColor: '#f1f5f9',
               }}
             >
               <View>
-                <Text style={{ fontSize: 18, fontWeight: '800', color: '#0f172a' }}>
+                <Text style={{ fontSize: 16, fontWeight: '800', color: '#0f172a' }}>
                   Super Admin Console
                 </Text>
-                <Text style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
+                <Text style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>
                   System tools & administrative operations
                 </Text>
               </View>
@@ -2721,7 +2673,7 @@ export default function DashboardScreen() {
                   flexDirection: 'row',
                   alignItems: 'center',
                   backgroundColor: '#faf5ff',
-                  borderRadius: 20,
+                  borderRadius: 16,
                   padding: 16,
                   borderWidth: 1.5,
                   borderColor: '#e9d5ff',
@@ -2735,33 +2687,33 @@ export default function DashboardScreen() {
                     backgroundColor: '#ede9fe',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    marginRight: 14,
+                    marginRight: 12,
                   }}
                 >
                   <ShieldCheck size={24} color="#7c3aed" />
                 </View>
 
                 <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
-                    <Text style={{ fontSize: 15, fontWeight: '800', color: '#581c87' }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                    <Text style={{ fontSize: 16, fontWeight: '800', color: '#581c87' }}>
                       Approve Joiners
                     </Text>
                     {requests.filter((r) => r.status === 'PENDING').length > 0 && (
                       <View
                         style={{
                           backgroundColor: '#7c3aed',
-                          paddingHorizontal: 7,
-                          paddingVertical: 2,
-                          borderRadius: 10,
+                          paddingHorizontal: 8,
+                          paddingVertical: 4,
+                          borderRadius: 12,
                         }}
                       >
-                        <Text style={{ fontSize: 10, fontWeight: '800', color: '#ffffff' }}>
+                        <Text style={{ fontSize: 12, fontWeight: '800', color: '#ffffff' }}>
                           {requests.filter((r) => r.status === 'PENDING').length} PENDING
                         </Text>
                       </View>
                     )}
                   </View>
-                  <Text style={{ fontSize: 12, color: '#7e22ce', marginTop: 2 }}>
+                  <Text style={{ fontSize: 12, color: '#7e22ce', marginTop: 4 }}>
                     Review partner applications & upgrade user roles
                   </Text>
                 </View>
@@ -2780,7 +2732,7 @@ export default function DashboardScreen() {
                   flexDirection: 'row',
                   alignItems: 'center',
                   backgroundColor: '#f0f9ff',
-                  borderRadius: 20,
+                  borderRadius: 16,
                   padding: 16,
                   borderWidth: 1.5,
                   borderColor: '#bae6fd',
@@ -2794,31 +2746,31 @@ export default function DashboardScreen() {
                     backgroundColor: '#e0f2fe',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    marginRight: 14,
+                    marginRight: 12,
                   }}
                 >
                   <BarChart2 size={24} color="#0284c7" />
                 </View>
 
                 <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
-                    <Text style={{ fontSize: 15, fontWeight: '800', color: '#075985' }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                    <Text style={{ fontSize: 16, fontWeight: '800', color: '#075985' }}>
                       GUI Analyser
                     </Text>
                     <View
                       style={{
                         backgroundColor: '#0284c7',
-                        paddingHorizontal: 7,
-                        paddingVertical: 2,
-                        borderRadius: 10,
+                        paddingHorizontal: 8,
+                        paddingVertical: 4,
+                        borderRadius: 12,
                       }}
                     >
-                      <Text style={{ fontSize: 10, fontWeight: '800', color: '#ffffff' }}>
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: '#ffffff' }}>
                         TELEMETRY
                       </Text>
                     </View>
                   </View>
-                  <Text style={{ fontSize: 12, color: '#0369a1', marginTop: 2 }}>
+                  <Text style={{ fontSize: 12, color: '#0369a1', marginTop: 4 }}>
                     Active user demographics, roles & graphical charts
                   </Text>
                 </View>
@@ -2837,7 +2789,7 @@ export default function DashboardScreen() {
                   flexDirection: 'row',
                   alignItems: 'center',
                   backgroundColor: '#fffbeb',
-                  borderRadius: 20,
+                  borderRadius: 16,
                   padding: 16,
                   borderWidth: 1.5,
                   borderColor: '#fde68a',
@@ -2851,31 +2803,31 @@ export default function DashboardScreen() {
                     backgroundColor: '#fef3c7',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    marginRight: 14,
+                    marginRight: 12,
                   }}
                 >
                   <Bell size={22} color="#d97706" />
                 </View>
 
                 <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
-                    <Text style={{ fontSize: 15, fontWeight: '800', color: '#92400e' }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                    <Text style={{ fontSize: 16, fontWeight: '800', color: '#92400e' }}>
                       Broadcast Notifications
                     </Text>
                     <View
                       style={{
                         backgroundColor: '#d97706',
-                        paddingHorizontal: 7,
-                        paddingVertical: 2,
-                        borderRadius: 10,
+                        paddingHorizontal: 8,
+                        paddingVertical: 4,
+                        borderRadius: 12,
                       }}
                     >
-                      <Text style={{ fontSize: 10, fontWeight: '800', color: '#ffffff' }}>
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: '#ffffff' }}>
                         24-HR ALERT
                       </Text>
                     </View>
                   </View>
-                  <Text style={{ fontSize: 12, color: '#b45309', marginTop: 2 }}>
+                  <Text style={{ fontSize: 12, color: '#b45309', marginTop: 4 }}>
                     Push 24-hr department notices to citizens & partners
                   </Text>
                 </View>
@@ -2894,7 +2846,7 @@ export default function DashboardScreen() {
                   flexDirection: 'row',
                   alignItems: 'center',
                   backgroundColor: '#fffbeb',
-                  borderRadius: 20,
+                  borderRadius: 16,
                   padding: 16,
                   borderWidth: 1.5,
                   borderColor: '#fde68a',
@@ -2908,31 +2860,31 @@ export default function DashboardScreen() {
                     backgroundColor: '#fef3c7',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    marginRight: 14,
+                    marginRight: 12,
                   }}
                 >
                   <Sparkles size={22} color="#d97706" />
                 </View>
 
                 <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
-                    <Text style={{ fontSize: 15, fontWeight: '800', color: '#92400e' }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                    <Text style={{ fontSize: 16, fontWeight: '800', color: '#92400e' }}>
                       Sponsored Listings
                     </Text>
                     <View
                       style={{
                         backgroundColor: '#d97706',
-                        paddingHorizontal: 7,
-                        paddingVertical: 2,
-                        borderRadius: 10,
+                        paddingHorizontal: 8,
+                        paddingVertical: 4,
+                        borderRadius: 12,
                       }}
                     >
-                      <Text style={{ fontSize: 10, fontWeight: '800', color: '#ffffff' }}>
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: '#ffffff' }}>
                         SHOPS & SERVICES
                       </Text>
                     </View>
                   </View>
-                  <Text style={{ fontSize: 12, color: '#b45309', marginTop: 2 }}>
+                  <Text style={{ fontSize: 12, color: '#b45309', marginTop: 4 }}>
                     Manage sponsored promotions on customer homepage
                   </Text>
                 </View>
@@ -2953,7 +2905,7 @@ export default function DashboardScreen() {
                   flexDirection: 'row',
                   alignItems: 'center',
                   backgroundColor: '#fffbeb',
-                  borderRadius: 20,
+                  borderRadius: 16,
                   padding: 16,
                   borderWidth: 1.5,
                   borderColor: '#fde68a',
@@ -2967,31 +2919,31 @@ export default function DashboardScreen() {
                     backgroundColor: '#fef3c7',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    marginRight: 14,
+                    marginRight: 12,
                   }}
                 >
                   <Tag size={22} color="#d97706" />
                 </View>
 
                 <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
-                    <Text style={{ fontSize: 15, fontWeight: '800', color: '#92400e' }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                    <Text style={{ fontSize: 16, fontWeight: '800', color: '#92400e' }}>
                       Deals & Offers Manager
                     </Text>
                     <View
                       style={{
                         backgroundColor: '#d97706',
-                        paddingHorizontal: 7,
-                        paddingVertical: 2,
-                        borderRadius: 10,
+                        paddingHorizontal: 8,
+                        paddingVertical: 4,
+                        borderRadius: 12,
                       }}
                     >
-                      <Text style={{ fontSize: 10, fontWeight: '800', color: '#ffffff' }}>
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: '#ffffff' }}>
                         PROMOTIONS
                       </Text>
                     </View>
                   </View>
-                  <Text style={{ fontSize: 12, color: '#b45309', marginTop: 2 }}>
+                  <Text style={{ fontSize: 12, color: '#b45309', marginTop: 4 }}>
                     Publish platform deals & broadcast alerts to citizens
                   </Text>
                 </View>
@@ -3010,7 +2962,7 @@ export default function DashboardScreen() {
                   flexDirection: 'row',
                   alignItems: 'center',
                   backgroundColor: '#f0fdf4',
-                  borderRadius: 20,
+                  borderRadius: 16,
                   padding: 16,
                   borderWidth: 1.5,
                   borderColor: '#bbf7d0',
@@ -3024,31 +2976,31 @@ export default function DashboardScreen() {
                     backgroundColor: '#dcfce7',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    marginRight: 14,
+                    marginRight: 12,
                   }}
                 >
                   <Wrench size={22} color="#16a34a" />
                 </View>
 
                 <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
-                    <Text style={{ fontSize: 15, fontWeight: '800', color: '#14532d' }}>
-                      + Add Manual Service
+                  <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                    <Text style={{ fontSize: 16, fontWeight: '800', color: '#14532d' }}>
+                      Add Manual Service
                     </Text>
                     <View
                       style={{
                         backgroundColor: '#16a34a',
-                        paddingHorizontal: 7,
-                        paddingVertical: 2,
-                        borderRadius: 10,
+                        paddingHorizontal: 8,
+                        paddingVertical: 4,
+                        borderRadius: 12,
                       }}
                     >
-                      <Text style={{ fontSize: 10, fontWeight: '800', color: '#ffffff' }}>
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: '#ffffff' }}>
                         BOOK SERVICES
                       </Text>
                     </View>
                   </View>
-                  <Text style={{ fontSize: 12, color: '#166534', marginTop: 2 }}>
+                  <Text style={{ fontSize: 12, color: '#166534', marginTop: 4 }}>
                     Publish trade & repair service to Book Services
                   </Text>
                 </View>
@@ -3067,7 +3019,7 @@ export default function DashboardScreen() {
                   flexDirection: 'row',
                   alignItems: 'center',
                   backgroundColor: '#faf5ff',
-                  borderRadius: 20,
+                  borderRadius: 16,
                   padding: 16,
                   borderWidth: 1.5,
                   borderColor: '#e9d5ff',
@@ -3081,31 +3033,31 @@ export default function DashboardScreen() {
                     backgroundColor: '#f3e8ff',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    marginRight: 14,
+                    marginRight: 12,
                   }}
                 >
                   <Sparkles size={22} color="#9333ea" />
                 </View>
 
                 <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
-                    <Text style={{ fontSize: 15, fontWeight: '800', color: '#581c87' }}>
-                      + Add Digital Service
+                  <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                    <Text style={{ fontSize: 16, fontWeight: '800', color: '#581c87' }}>
+                      Add Digital Service
                     </Text>
                     <View
                       style={{
                         backgroundColor: '#9333ea',
-                        paddingHorizontal: 7,
-                        paddingVertical: 2,
-                        borderRadius: 10,
+                        paddingHorizontal: 8,
+                        paddingVertical: 4,
+                        borderRadius: 12,
                       }}
                     >
-                      <Text style={{ fontSize: 10, fontWeight: '800', color: '#ffffff' }}>
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: '#ffffff' }}>
                         DIGITAL HUB
                       </Text>
                     </View>
                   </View>
-                  <Text style={{ fontSize: 12, color: '#7e22ce', marginTop: 2 }}>
+                  <Text style={{ fontSize: 12, color: '#7e22ce', marginTop: 4 }}>
                     Publish digital specialist to Digital Services
                   </Text>
                 </View>
@@ -3124,7 +3076,7 @@ export default function DashboardScreen() {
                   flexDirection: 'row',
                   alignItems: 'center',
                   backgroundColor: '#f0fdf4',
-                  borderRadius: 20,
+                  borderRadius: 16,
                   padding: 16,
                   borderWidth: 1.5,
                   borderColor: '#bbf7d0',
@@ -3138,31 +3090,31 @@ export default function DashboardScreen() {
                     backgroundColor: '#dcfce7',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    marginRight: 14,
+                    marginRight: 12,
                   }}
                 >
                   <Wrench size={22} color="#16a34a" />
                 </View>
 
                 <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
-                    <Text style={{ fontSize: 15, fontWeight: '800', color: '#14532d' }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                    <Text style={{ fontSize: 16, fontWeight: '800', color: '#14532d' }}>
                       Manual Service Console
                     </Text>
                     <View
                       style={{
                         backgroundColor: '#16a34a',
-                        paddingHorizontal: 7,
-                        paddingVertical: 2,
-                        borderRadius: 10,
+                        paddingHorizontal: 8,
+                        paddingVertical: 4,
+                        borderRadius: 12,
                       }}
                     >
-                      <Text style={{ fontSize: 10, fontWeight: '800', color: '#ffffff' }}>
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: '#ffffff' }}>
                         PROVIDER HUB
                       </Text>
                     </View>
                   </View>
-                  <Text style={{ fontSize: 12, color: '#166534', marginTop: 2 }}>
+                  <Text style={{ fontSize: 12, color: '#166534', marginTop: 4 }}>
                     Manage technician services, rates & deals
                   </Text>
                 </View>
@@ -3181,7 +3133,7 @@ export default function DashboardScreen() {
                   flexDirection: 'row',
                   alignItems: 'center',
                   backgroundColor: '#faf5ff',
-                  borderRadius: 20,
+                  borderRadius: 16,
                   padding: 16,
                   borderWidth: 1.5,
                   borderColor: '#e9d5ff',
@@ -3195,31 +3147,31 @@ export default function DashboardScreen() {
                     backgroundColor: '#f3e8ff',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    marginRight: 14,
+                    marginRight: 12,
                   }}
                 >
                   <Sparkles size={22} color="#9333ea" />
                 </View>
 
                 <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
-                    <Text style={{ fontSize: 15, fontWeight: '800', color: '#581c87' }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                    <Text style={{ fontSize: 16, fontWeight: '800', color: '#581c87' }}>
                       Digital Specialist Console
                     </Text>
                     <View
                       style={{
                         backgroundColor: '#9333ea',
-                        paddingHorizontal: 7,
-                        paddingVertical: 2,
-                        borderRadius: 10,
+                        paddingHorizontal: 8,
+                        paddingVertical: 4,
+                        borderRadius: 12,
                       }}
                     >
-                      <Text style={{ fontSize: 10, fontWeight: '800', color: '#ffffff' }}>
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: '#ffffff' }}>
                         DIGITAL HUB
                       </Text>
                     </View>
                   </View>
-                  <Text style={{ fontSize: 12, color: '#7e22ce', marginTop: 2 }}>
+                  <Text style={{ fontSize: 12, color: '#7e22ce', marginTop: 4 }}>
                     Manage digital domains, packages & deals
                   </Text>
                 </View>
@@ -3233,7 +3185,7 @@ export default function DashboardScreen() {
                   flexDirection: 'row',
                   alignItems: 'center',
                   backgroundColor: showShopPhone ? '#f0fdf4' : '#f8fafc',
-                  borderRadius: 20,
+                  borderRadius: 16,
                   padding: 16,
                   borderWidth: 1.5,
                   borderColor: showShopPhone ? '#bbf7d0' : '#e2e8f0',
@@ -3247,7 +3199,7 @@ export default function DashboardScreen() {
                     backgroundColor: showShopPhone ? '#dcfce7' : '#f1f5f9',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    marginRight: 14,
+                    marginRight: 12,
                   }}
                 >
                   {showShopPhone ? (
@@ -3258,10 +3210,10 @@ export default function DashboardScreen() {
                 </View>
 
                 <View style={{ flex: 1, marginRight: 8 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                     <Text
                       style={{
-                        fontSize: 15,
+                        fontSize: 16,
                         fontWeight: '800',
                         color: showShopPhone ? '#14532d' : '#334155',
                       }}
@@ -3271,12 +3223,12 @@ export default function DashboardScreen() {
                     <View
                       style={{
                         backgroundColor: showShopPhone ? '#16a34a' : '#64748b',
-                        paddingHorizontal: 7,
-                        paddingVertical: 2,
-                        borderRadius: 10,
+                        paddingHorizontal: 8,
+                        paddingVertical: 4,
+                        borderRadius: 12,
                       }}
                     >
-                      <Text style={{ fontSize: 10, fontWeight: '800', color: '#ffffff' }}>
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: '#ffffff' }}>
                         {showShopPhone ? 'CALL VISIBLE' : 'CALL HIDDEN'}
                       </Text>
                     </View>
@@ -3285,7 +3237,7 @@ export default function DashboardScreen() {
                     style={{
                       fontSize: 12,
                       color: showShopPhone ? '#166534' : '#64748b',
-                      marginTop: 2,
+                      marginTop: 4,
                     }}
                   >
                     {showShopPhone
@@ -3318,13 +3270,13 @@ export default function DashboardScreen() {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
           <View style={{ flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.65)', justifyContent: 'flex-end' }}>
-            <View style={{ backgroundColor: '#ffffff', borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 20, paddingBottom: 20 + BOTTOM, maxHeight: '90%' }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+            <View style={{ backgroundColor: '#ffffff', borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 16, paddingBottom: 20 + BOTTOM, maxHeight: '90%' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
                 <View>
-                  <Text style={{ fontSize: 18, fontWeight: '900', color: '#0f172a' }}>
-                    + Add Manual Service
+                  <Text style={{ fontSize: 16, fontWeight: '900', color: '#0f172a' }}>
+                    Add Manual Service
                   </Text>
-                  <Text style={{ fontSize: 11, color: '#16a34a', fontWeight: '700', marginTop: 2 }}>
+                  <Text style={{ fontSize: 12, color: '#16a34a', fontWeight: '700', marginTop: 4 }}>
                     Publish to Book Services Directory (Super Admin)
                   </Text>
                 </View>
@@ -3339,7 +3291,7 @@ export default function DashboardScreen() {
               <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
                 {/* 1. Service Title */}
                 <View style={{ marginBottom: 12 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Service Title *
                   </Text>
                   <TextInput
@@ -3348,16 +3300,16 @@ export default function DashboardScreen() {
                     maxLength={60}
                     placeholder="e.g. Electric Wiring & Switchboard Repair"
                     placeholderTextColor="#94a3b8"
-                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 13, fontWeight: '600' }}
+                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 14, fontWeight: '600' }}
                   />
                 </View>
 
                 {/* 2. Category Chips */}
                 <View style={{ marginBottom: 12 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Trade Category *
                   </Text>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
                     {ADMIN_MANUAL_CATEGORIES.map((cat) => (
                       <TouchableOpacity
                         key={cat}
@@ -3367,11 +3319,11 @@ export default function DashboardScreen() {
                           borderColor: adminManualCategory === cat ? '#16a34a' : '#bbf7d0',
                           borderWidth: 1,
                           paddingHorizontal: 12,
-                          paddingVertical: 7,
-                          borderRadius: 10,
+                          paddingVertical: 8,
+                          borderRadius: 12,
                         }}
                       >
-                        <Text style={{ fontSize: 11, fontWeight: '800', color: adminManualCategory === cat ? '#ffffff' : '#15803d' }}>
+                        <Text style={{ fontSize: 12, fontWeight: '800', color: adminManualCategory === cat ? '#ffffff' : '#15803d' }}>
                           {cat}
                         </Text>
                       </TouchableOpacity>
@@ -3381,7 +3333,7 @@ export default function DashboardScreen() {
 
                 {/* 3. Provider / Technician Name */}
                 <View style={{ marginBottom: 12 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Provider / Technician / Agency Name *
                   </Text>
                   <TextInput
@@ -3390,14 +3342,14 @@ export default function DashboardScreen() {
                     maxLength={50}
                     placeholder="e.g. Ramesh Electrical & Hardware"
                     placeholderTextColor="#94a3b8"
-                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 13, fontWeight: '600' }}
+                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 14, fontWeight: '600' }}
                   />
                 </View>
 
                 {/* 4. Phone & Price */}
-                <View style={{ flexDirection: 'row', gap: 10, marginBottom: 12 }}>
+                <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
                   <View style={{ flex: 1 }}>
-                    <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                    <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                       Contact Phone
                     </Text>
                     <TextInput
@@ -3407,11 +3359,11 @@ export default function DashboardScreen() {
                       keyboardType="phone-pad"
                       placeholder="e.g. 9449084242"
                       placeholderTextColor="#94a3b8"
-                      style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 13, fontWeight: '600' }}
+                      style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 14, fontWeight: '600' }}
                     />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                    <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                       Price Label
                     </Text>
                     <TextInput
@@ -3420,14 +3372,14 @@ export default function DashboardScreen() {
                       maxLength={30}
                       placeholder="e.g. ₹249 onwards"
                       placeholderTextColor="#94a3b8"
-                      style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 13, fontWeight: '600' }}
+                      style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 14, fontWeight: '600' }}
                     />
                   </View>
                 </View>
 
                 {/* 5. Location */}
                 <View style={{ marginBottom: 12 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Service Operating Location
                   </Text>
                   <TextInput
@@ -3436,13 +3388,13 @@ export default function DashboardScreen() {
                     maxLength={80}
                     placeholder="e.g. Haveri Town, Ranebennur & nearby"
                     placeholderTextColor="#94a3b8"
-                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 13, fontWeight: '600' }}
+                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 14, fontWeight: '600' }}
                   />
                 </View>
 
                 {/* 6. Description */}
-                <View style={{ marginBottom: 14 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                <View style={{ marginBottom: 12 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Service Description
                   </Text>
                   <TextInput
@@ -3453,38 +3405,38 @@ export default function DashboardScreen() {
                     numberOfLines={3}
                     placeholder="Details about experience, tools, emergency callout availability..."
                     placeholderTextColor="#94a3b8"
-                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 13, minHeight: 65 }}
+                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 14, minHeight: 65 }}
                   />
                 </View>
 
                 {/* 7. Banner Photo (Camera & Gallery) */}
                 <View style={{ marginBottom: 16 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
                     <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a' }}>
                       Service Banner Photo <Text style={{ color: '#ef4444' }}>*</Text>
                     </Text>
-                    <Text style={{ fontSize: 10, color: '#ef4444', fontWeight: '800' }}>
+                    <Text style={{ fontSize: 12, color: '#ef4444', fontWeight: '800' }}>
                       Required *
                     </Text>
                   </View>
 
                   {adminManualImage ? (
-                    <View style={{ height: 130, borderRadius: 14, overflow: 'hidden', marginBottom: 10, position: 'relative', borderWidth: 1, borderColor: '#cbd5e1' }}>
+                    <View style={{ height: 130, borderRadius: 12, overflow: 'hidden', marginBottom: 12, position: 'relative', borderWidth: 1, borderColor: '#cbd5e1' }}>
                       <Image source={{ uri: adminManualImage }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
                       <TouchableOpacity
                         onPress={() => setAdminManualImage(null)}
-                        style={{ position: 'absolute', top: 8, right: 8, backgroundColor: 'rgba(15,23,42,0.7)', padding: 6, borderRadius: 20 }}
+                        style={{ position: 'absolute', top: 8, right: 8, backgroundColor: 'rgba(15,23,42,0.7)', padding: 8, borderRadius: 16 }}
                       >
                         <X size={14} color="#ffffff" />
                       </TouchableOpacity>
                     </View>
                   ) : (
-                    <Text style={{ fontSize: 11, color: '#64748b', marginBottom: 8, lineHeight: 16 }}>
+                    <Text style={{ fontSize: 12, color: '#64748b', marginBottom: 8, lineHeight: 16 }}>
                       💡 If left blank, a verified professional {adminManualCategory} photo is automatically selected as the demo image.
                     </Text>
                   )}
 
-                  <View style={{ flexDirection: 'row', gap: 10 }}>
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
                     <TouchableOpacity
                       disabled={pickingManualImage}
                       onPress={handleTakeAdminManualPhoto}
@@ -3493,12 +3445,12 @@ export default function DashboardScreen() {
                         flexDirection: 'row',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        paddingVertical: 11,
+                        paddingVertical: 12,
                         borderRadius: 12,
                         backgroundColor: '#f0fdf4',
                         borderWidth: 1.5,
                         borderColor: '#bbf7d0',
-                        gap: 6,
+                        gap: 8,
                       }}
                     >
                       <Camera size={16} color="#16a34a" />
@@ -3513,12 +3465,12 @@ export default function DashboardScreen() {
                         flexDirection: 'row',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        paddingVertical: 11,
+                        paddingVertical: 12,
                         borderRadius: 12,
                         backgroundColor: '#eff6ff',
                         borderWidth: 1.5,
                         borderColor: '#bfdbfe',
-                        gap: 6,
+                        gap: 8,
                       }}
                     >
                       <ImageIcon size={16} color="#2563eb" />
@@ -3534,7 +3486,7 @@ export default function DashboardScreen() {
                   onPress={handleAdminCreateManualService}
                   style={{
                     backgroundColor: '#16a34a',
-                    paddingVertical: 14,
+                    paddingVertical: 16,
                     borderRadius: 14,
                     alignItems: 'center',
                     shadowColor: '#16a34a',
@@ -3565,13 +3517,13 @@ export default function DashboardScreen() {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
           <View style={{ flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.65)', justifyContent: 'flex-end' }}>
-            <View style={{ backgroundColor: '#ffffff', borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 20, paddingBottom: 20 + BOTTOM, maxHeight: '90%' }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+            <View style={{ backgroundColor: '#ffffff', borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 16, paddingBottom: 20 + BOTTOM, maxHeight: '90%' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
                 <View>
-                  <Text style={{ fontSize: 18, fontWeight: '900', color: '#0f172a' }}>
-                    + Add Digital Service
+                  <Text style={{ fontSize: 16, fontWeight: '900', color: '#0f172a' }}>
+                    Add Digital Service
                   </Text>
-                  <Text style={{ fontSize: 11, color: '#7c3aed', fontWeight: '700', marginTop: 2 }}>
+                  <Text style={{ fontSize: 12, color: '#7c3aed', fontWeight: '700', marginTop: 4 }}>
                     Publish to Digital Services Directory (Super Admin)
                   </Text>
                 </View>
@@ -3586,7 +3538,7 @@ export default function DashboardScreen() {
               <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
                 {/* 1. Specialist / Provider Name */}
                 <View style={{ marginBottom: 12 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Specialist / Agency / Provider Name *
                   </Text>
                   <TextInput
@@ -3595,16 +3547,16 @@ export default function DashboardScreen() {
                     maxLength={50}
                     placeholder="e.g. Rohit Digital Studios"
                     placeholderTextColor="#94a3b8"
-                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 13, fontWeight: '600' }}
+                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 14, fontWeight: '600' }}
                   />
                 </View>
 
                 {/* 2. Digital Domain Chips */}
                 <View style={{ marginBottom: 12 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Digital Domain / Category *
                   </Text>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
                     {ADMIN_DIGITAL_DOMAINS.map((domain) => (
                       <TouchableOpacity
                         key={domain}
@@ -3614,11 +3566,11 @@ export default function DashboardScreen() {
                           borderColor: adminDigitalDomain === domain ? '#7c3aed' : '#e9d5ff',
                           borderWidth: 1,
                           paddingHorizontal: 12,
-                          paddingVertical: 7,
-                          borderRadius: 10,
+                          paddingVertical: 8,
+                          borderRadius: 12,
                         }}
                       >
-                        <Text style={{ fontSize: 11, fontWeight: '800', color: adminDigitalDomain === domain ? '#ffffff' : '#6b21a8' }}>
+                        <Text style={{ fontSize: 12, fontWeight: '800', color: adminDigitalDomain === domain ? '#ffffff' : '#6b21a8' }}>
                           {domain}
                         </Text>
                       </TouchableOpacity>
@@ -3628,7 +3580,7 @@ export default function DashboardScreen() {
 
                 {/* 3. Offering Description */}
                 <View style={{ marginBottom: 12 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Service Offering / Package Title *
                   </Text>
                   <TextInput
@@ -3637,14 +3589,14 @@ export default function DashboardScreen() {
                     maxLength={60}
                     placeholder="e.g. Modern responsive website, local SEO & domain setup"
                     placeholderTextColor="#94a3b8"
-                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 13, fontWeight: '600' }}
+                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 14, fontWeight: '600' }}
                   />
                 </View>
 
                 {/* 4. Phone & Price */}
-                <View style={{ flexDirection: 'row', gap: 10, marginBottom: 12 }}>
+                <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
                   <View style={{ flex: 1 }}>
-                    <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                    <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                       Contact Phone
                     </Text>
                     <TextInput
@@ -3654,11 +3606,11 @@ export default function DashboardScreen() {
                       keyboardType="phone-pad"
                       placeholder="e.g. 9845112244"
                       placeholderTextColor="#94a3b8"
-                      style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 13, fontWeight: '600' }}
+                      style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 14, fontWeight: '600' }}
                     />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                    <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                       Price Label
                     </Text>
                     <TextInput
@@ -3667,15 +3619,15 @@ export default function DashboardScreen() {
                       maxLength={30}
                       placeholder="e.g. ₹2,999 onwards"
                       placeholderTextColor="#94a3b8"
-                      style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 13, fontWeight: '600' }}
+                      style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 14, fontWeight: '600' }}
                     />
                   </View>
                 </View>
 
                 {/* 5. Location & Badge */}
-                <View style={{ flexDirection: 'row', gap: 10, marginBottom: 12 }}>
+                <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
                   <View style={{ flex: 1 }}>
-                    <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                    <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                       Operating Mode / City
                     </Text>
                     <TextInput
@@ -3684,11 +3636,11 @@ export default function DashboardScreen() {
                       maxLength={80}
                       placeholder="e.g. Online & Haveri Region"
                       placeholderTextColor="#94a3b8"
-                      style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 13, fontWeight: '600' }}
+                      style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 14, fontWeight: '600' }}
                     />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                    <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                       Quality Badge
                     </Text>
                     <TextInput
@@ -3697,39 +3649,39 @@ export default function DashboardScreen() {
                       maxLength={30}
                       placeholder="Verified / Top Rated"
                       placeholderTextColor="#94a3b8"
-                      style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 13, fontWeight: '600' }}
+                      style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 14, fontWeight: '600' }}
                     />
                   </View>
                 </View>
 
                 {/* 6. Portfolio / Banner Photo (Camera & Gallery) */}
                 <View style={{ marginBottom: 16 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
                     <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a' }}>
                       Portfolio / Banner Photo <Text style={{ color: '#ef4444' }}>*</Text>
                     </Text>
-                    <Text style={{ fontSize: 10, color: '#ef4444', fontWeight: '800' }}>
+                    <Text style={{ fontSize: 12, color: '#ef4444', fontWeight: '800' }}>
                       Required *
                     </Text>
                   </View>
 
                   {adminDigitalImage ? (
-                    <View style={{ height: 130, borderRadius: 14, overflow: 'hidden', marginBottom: 10, position: 'relative', borderWidth: 1, borderColor: '#cbd5e1' }}>
+                    <View style={{ height: 130, borderRadius: 12, overflow: 'hidden', marginBottom: 12, position: 'relative', borderWidth: 1, borderColor: '#cbd5e1' }}>
                       <Image source={{ uri: adminDigitalImage }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
                       <TouchableOpacity
                         onPress={() => setAdminDigitalImage(null)}
-                        style={{ position: 'absolute', top: 8, right: 8, backgroundColor: 'rgba(15,23,42,0.7)', padding: 6, borderRadius: 20 }}
+                        style={{ position: 'absolute', top: 8, right: 8, backgroundColor: 'rgba(15,23,42,0.7)', padding: 8, borderRadius: 16 }}
                       >
                         <X size={14} color="#ffffff" />
                       </TouchableOpacity>
                     </View>
                   ) : (
-                    <Text style={{ fontSize: 11, color: '#64748b', marginBottom: 8, lineHeight: 16 }}>
+                    <Text style={{ fontSize: 12, color: '#64748b', marginBottom: 8, lineHeight: 16 }}>
                       💡 If left blank, a verified professional {adminDigitalDomain} cover photo is automatically selected as the demo image.
                     </Text>
                   )}
 
-                  <View style={{ flexDirection: 'row', gap: 10 }}>
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
                     <TouchableOpacity
                       disabled={pickingDigitalImage}
                       onPress={handleTakeAdminDigitalPhoto}
@@ -3738,12 +3690,12 @@ export default function DashboardScreen() {
                         flexDirection: 'row',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        paddingVertical: 11,
+                        paddingVertical: 12,
                         borderRadius: 12,
                         backgroundColor: '#faf5ff',
                         borderWidth: 1.5,
                         borderColor: '#e9d5ff',
-                        gap: 6,
+                        gap: 8,
                       }}
                     >
                       <Camera size={16} color="#7c3aed" />
@@ -3758,12 +3710,12 @@ export default function DashboardScreen() {
                         flexDirection: 'row',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        paddingVertical: 11,
+                        paddingVertical: 12,
                         borderRadius: 12,
                         backgroundColor: '#eff6ff',
                         borderWidth: 1.5,
                         borderColor: '#bfdbfe',
-                        gap: 6,
+                        gap: 8,
                       }}
                     >
                       <ImageIcon size={16} color="#2563eb" />
@@ -3779,7 +3731,7 @@ export default function DashboardScreen() {
                   onPress={handleAdminCreateDigitalService}
                   style={{
                     backgroundColor: '#7c3aed',
-                    paddingVertical: 14,
+                    paddingVertical: 16,
                     borderRadius: 14,
                     alignItems: 'center',
                     shadowColor: '#7c3aed',
@@ -3815,19 +3767,19 @@ export default function DashboardScreen() {
               borderTopLeftRadius: 28,
               borderTopRightRadius: 28,
               maxHeight: '90%',
-              paddingHorizontal: 20,
+              paddingHorizontal: 16,
               paddingTop: 16,
               paddingBottom: 28 + BOTTOM,
             }}
           >
             {/* Modal Header */}
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 14, borderBottomWidth: 1, borderColor: '#f1f5f9' }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 16, borderBottomWidth: 1, borderColor: '#f1f5f9' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <View style={{ width: 42, height: 42, borderRadius: 12, backgroundColor: '#f5f3ff', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#ddd6fe' }}>
                   <Rocket size={22} color="#7c3aed" />
                 </View>
                 <View>
-                  <Text style={{ fontSize: 17, fontWeight: '800', color: '#0f172a' }}>Release App Update</Text>
+                  <Text style={{ fontSize: 16, fontWeight: '800', color: '#0f172a' }}>Release App Update</Text>
                   <Text style={{ fontSize: 12, color: '#64748b' }}>Broadcasts mandatory update card to all users</Text>
                 </View>
               </View>
@@ -3839,17 +3791,17 @@ export default function DashboardScreen() {
               </TouchableOpacity>
             </View>
 
-            <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: 16, paddingBottom: 20 }}>
+            <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: 16, paddingBottom: 16 }}>
               {/* Active Release Status Callout if one exists */}
               {currentActiveRelease && (
-                <View style={{ backgroundColor: '#f0fdf4', borderColor: '#bbf7d0', borderWidth: 1, borderRadius: 14, padding: 12, marginBottom: 16 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 2 }}>
+                <View style={{ backgroundColor: '#f0fdf4', borderColor: '#bbf7d0', borderWidth: 1, borderRadius: 12, padding: 12, marginBottom: 16 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 }}>
                     <Sparkles size={14} color="#16a34a" />
                     <Text style={{ fontSize: 12, fontWeight: '800', color: '#166534' }}>
                       Currently Active Version: {currentActiveRelease.version}
                     </Text>
                   </View>
-                  <Text style={{ fontSize: 11, color: '#15803d' }} numberOfLines={1}>
+                  <Text style={{ fontSize: 12, color: '#15803d' }} numberOfLines={1}>
                     Link: {currentActiveRelease.updateUrl}
                   </Text>
                 </View>
@@ -3857,7 +3809,7 @@ export default function DashboardScreen() {
 
               {/* Version Code Input */}
               <View style={{ marginBottom: 16 }}>
-                <Text style={{ fontSize: 13, fontWeight: '700', color: '#334155', marginBottom: 6 }}>
+                <Text style={{ fontSize: 14, fontWeight: '700', color: '#334155', marginBottom: 8 }}>
                   Version Code / Tag <Text style={{ color: '#ef4444' }}>*</Text>
                 </Text>
                 <TextInput
@@ -3870,8 +3822,8 @@ export default function DashboardScreen() {
                     backgroundColor: '#f8fafc',
                     borderWidth: 1.5,
                     borderColor: '#e2e8f0',
-                    borderRadius: 14,
-                    paddingHorizontal: 14,
+                    borderRadius: 12,
+                    paddingHorizontal: 16,
                     paddingVertical: 12,
                     fontSize: 14,
                     color: '#0f172a',
@@ -3882,7 +3834,7 @@ export default function DashboardScreen() {
 
               {/* Update Download URL Input */}
               <View style={{ marginBottom: 16 }}>
-                <Text style={{ fontSize: 13, fontWeight: '700', color: '#334155', marginBottom: 6 }}>
+                <Text style={{ fontSize: 14, fontWeight: '700', color: '#334155', marginBottom: 8 }}>
                   Update Download Link / URL <Text style={{ color: '#ef4444' }}>*</Text>
                 </Text>
                 <TextInput
@@ -3898,22 +3850,22 @@ export default function DashboardScreen() {
                     backgroundColor: '#f8fafc',
                     borderWidth: 1.5,
                     borderColor: releaseUrl.trim() ? '#7c3aed' : '#e2e8f0',
-                    borderRadius: 14,
-                    paddingHorizontal: 14,
+                    borderRadius: 12,
+                    paddingHorizontal: 16,
                     paddingVertical: 12,
-                    fontSize: 13,
+                    fontSize: 14,
                     color: '#0f172a',
                   }}
                 />
-                <Text style={{ fontSize: 11, color: '#64748b', marginTop: 4 }}>
+                <Text style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>
                   Citizens will be redirected to this link when they click "Update & Launch Now".
                 </Text>
               </View>
 
               {/* Release Notes (Optional) */}
-              <View style={{ marginBottom: 20 }}>
-                <Text style={{ fontSize: 13, fontWeight: '700', color: '#334155', marginBottom: 6 }}>
-                  Release Notes / What's New <Text style={{ fontSize: 12, color: '#94a3b8', fontWeight: '400' }}>(Optional)</Text>
+              <View style={{ marginBottom: 16 }}>
+                <Text style={{ fontSize: 14, fontWeight: '700', color: '#334155', marginBottom: 8 }}>
+                  Release Notes / What's New <Text style={{ fontSize: 12, color: '#64748b', fontWeight: '400' }}>(Optional)</Text>
                 </Text>
                 <TextInput
                   value={releaseNotes}
@@ -3928,10 +3880,10 @@ export default function DashboardScreen() {
                     backgroundColor: '#f8fafc',
                     borderWidth: 1.5,
                     borderColor: '#e2e8f0',
-                    borderRadius: 14,
-                    paddingHorizontal: 14,
+                    borderRadius: 12,
+                    paddingHorizontal: 16,
                     paddingVertical: 12,
-                    fontSize: 13,
+                    fontSize: 14,
                     color: '#0f172a',
                     minHeight: 90,
                   }}
@@ -3939,11 +3891,11 @@ export default function DashboardScreen() {
               </View>
 
               {/* Behavior Note Box */}
-              <View style={{ backgroundColor: '#fef3c7', borderColor: '#fde68a', borderWidth: 1, borderRadius: 14, padding: 12, marginBottom: 20 }}>
-                <Text style={{ fontSize: 11, fontWeight: '700', color: '#92400e', marginBottom: 2 }}>
+              <View style={{ backgroundColor: '#fef3c7', borderColor: '#fde68a', borderWidth: 1, borderRadius: 12, padding: 12, marginBottom: 16 }}>
+                <Text style={{ fontSize: 12, fontWeight: '700', color: '#92400e', marginBottom: 4 }}>
                   ℹ️ User Experience Behavior:
                 </Text>
-                <Text style={{ fontSize: 11, color: '#b45309', lineHeight: 16 }}>
+                <Text style={{ fontSize: 12, color: '#b45309', lineHeight: 16 }}>
                   Upon clicking submit, all users will receive a mobile push notification, an in-app alert in the Notifications tab, and a locked Update Card on their screen that only disappears after clicking Update.
                 </Text>
               </View>
@@ -3955,7 +3907,7 @@ export default function DashboardScreen() {
                 onPress={handlePublishAppRelease}
                 style={{
                   backgroundColor: '#7c3aed',
-                  paddingVertical: 15,
+                  paddingVertical: 16,
                   borderRadius: 16,
                   alignItems: 'center',
                   flexDirection: 'row',
@@ -3972,7 +3924,7 @@ export default function DashboardScreen() {
                 ) : (
                   <>
                     <Rocket size={18} color="#ffffff" style={{ marginRight: 8 }} />
-                    <Text style={{ fontSize: 15, fontWeight: '800', color: '#ffffff' }}>
+                    <Text style={{ fontSize: 16, fontWeight: '800', color: '#ffffff' }}>
                       Publish & Broadcast Update
                     </Text>
                   </>
@@ -3995,19 +3947,19 @@ export default function DashboardScreen() {
               borderTopLeftRadius: 28,
               borderTopRightRadius: 28,
               maxHeight: '90%',
-              paddingHorizontal: 20,
+              paddingHorizontal: 16,
               paddingTop: 16,
               paddingBottom: 28 + BOTTOM,
             }}
           >
             {/* Modal Header */}
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 14, borderBottomWidth: 1, borderColor: '#f1f5f9' }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 16, borderBottomWidth: 1, borderColor: '#f1f5f9' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <View style={{ width: 42, height: 42, borderRadius: 12, backgroundColor: '#ecfdf5', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#a7f3d0' }}>
                   <CreditCard size={22} color="#059669" />
                 </View>
                 <View>
-                  <Text style={{ fontSize: 17, fontWeight: '800', color: '#0f172a' }}>Payment Gateway Settings</Text>
+                  <Text style={{ fontSize: 16, fontWeight: '800', color: '#0f172a' }}>Payment Gateway Settings</Text>
                   <Text style={{ fontSize: 12, color: '#64748b' }}>Configure Cashfree PG for cart orders</Text>
                 </View>
               </View>
@@ -4019,34 +3971,34 @@ export default function DashboardScreen() {
               </TouchableOpacity>
             </View>
 
-            <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: 16, paddingBottom: 20 }}>
+            <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: 16, paddingBottom: 16 }}>
               {loadingGatewayConfig ? (
-                <View style={{ padding: 40, alignItems: 'center' }}>
+                <View style={{ padding: 32, alignItems: 'center' }}>
                   <ActivityIndicator size="large" color="#059669" />
-                  <Text style={{ fontSize: 12, color: '#64748b', marginTop: 10 }}>Loading credentials...</Text>
+                  <Text style={{ fontSize: 12, color: '#64748b', marginTop: 12 }}>Loading credentials...</Text>
                 </View>
               ) : (
                 <>
                   {/* Environment Selector: Sandbox vs Production */}
-                  <View style={{ marginBottom: 18 }}>
-                    <Text style={{ fontSize: 13, fontWeight: '700', color: '#334155', marginBottom: 6 }}>
+                  <View style={{ marginBottom: 16 }}>
+                    <Text style={{ fontSize: 14, fontWeight: '700', color: '#334155', marginBottom: 8 }}>
                       Gateway Environment <Text style={{ color: '#ef4444' }}>*</Text>
                     </Text>
-                    <View style={{ flexDirection: 'row', gap: 10 }}>
+                    <View style={{ flexDirection: 'row', gap: 8 }}>
                       <TouchableOpacity
                         activeOpacity={0.8}
                         onPress={() => setGatewayEnv('SANDBOX')}
                         style={{
                           flex: 1,
                           paddingVertical: 12,
-                          borderRadius: 14,
+                          borderRadius: 12,
                           borderWidth: 1.5,
                           borderColor: gatewayEnv === 'SANDBOX' ? '#059669' : '#e2e8f0',
                           backgroundColor: gatewayEnv === 'SANDBOX' ? '#ecfdf5' : '#f8fafc',
                           alignItems: 'center',
                         }}
                       >
-                        <Text style={{ fontSize: 13, fontWeight: '800', color: gatewayEnv === 'SANDBOX' ? '#059669' : '#64748b' }}>
+                        <Text style={{ fontSize: 14, fontWeight: '800', color: gatewayEnv === 'SANDBOX' ? '#059669' : '#64748b' }}>
                           SANDBOX (Test)
                         </Text>
                       </TouchableOpacity>
@@ -4057,14 +4009,14 @@ export default function DashboardScreen() {
                         style={{
                           flex: 1,
                           paddingVertical: 12,
-                          borderRadius: 14,
+                          borderRadius: 12,
                           borderWidth: 1.5,
                           borderColor: gatewayEnv === 'PRODUCTION' ? '#059669' : '#e2e8f0',
                           backgroundColor: gatewayEnv === 'PRODUCTION' ? '#ecfdf5' : '#f8fafc',
                           alignItems: 'center',
                         }}
                       >
-                        <Text style={{ fontSize: 13, fontWeight: '800', color: gatewayEnv === 'PRODUCTION' ? '#059669' : '#64748b' }}>
+                        <Text style={{ fontSize: 14, fontWeight: '800', color: gatewayEnv === 'PRODUCTION' ? '#059669' : '#64748b' }}>
                           PRODUCTION (Live)
                         </Text>
                       </TouchableOpacity>
@@ -4073,7 +4025,7 @@ export default function DashboardScreen() {
 
                   {/* Cashfree App ID Input */}
                   <View style={{ marginBottom: 16 }}>
-                    <Text style={{ fontSize: 13, fontWeight: '700', color: '#334155', marginBottom: 6 }}>
+                    <Text style={{ fontSize: 14, fontWeight: '700', color: '#334155', marginBottom: 8 }}>
                       CASHFREE_APP_ID <Text style={{ color: '#ef4444' }}>*</Text>
                     </Text>
                     <TextInput
@@ -4087,10 +4039,10 @@ export default function DashboardScreen() {
                         backgroundColor: '#f8fafc',
                         borderWidth: 1.5,
                         borderColor: '#e2e8f0',
-                        borderRadius: 14,
-                        paddingHorizontal: 14,
+                        borderRadius: 12,
+                        paddingHorizontal: 16,
                         paddingVertical: 12,
-                        fontSize: 13,
+                        fontSize: 14,
                         color: '#0f172a',
                         fontWeight: '600',
                       }}
@@ -4099,7 +4051,7 @@ export default function DashboardScreen() {
 
                   {/* Cashfree Secret Key Input */}
                   <View style={{ marginBottom: 16 }}>
-                    <Text style={{ fontSize: 13, fontWeight: '700', color: '#334155', marginBottom: 6 }}>
+                    <Text style={{ fontSize: 14, fontWeight: '700', color: '#334155', marginBottom: 8 }}>
                       CASHFREE_SECRET_KEY <Text style={{ color: '#ef4444' }}>*</Text>
                     </Text>
                     <TextInput
@@ -4114,10 +4066,10 @@ export default function DashboardScreen() {
                         backgroundColor: '#f8fafc',
                         borderWidth: 1.5,
                         borderColor: '#e2e8f0',
-                        borderRadius: 14,
-                        paddingHorizontal: 14,
+                        borderRadius: 12,
+                        paddingHorizontal: 16,
                         paddingVertical: 12,
-                        fontSize: 13,
+                        fontSize: 14,
                         color: '#0f172a',
                         fontWeight: '600',
                       }}
@@ -4125,11 +4077,11 @@ export default function DashboardScreen() {
                   </View>
 
                   {/* Information Box */}
-                  <View style={{ backgroundColor: '#ecfdf5', borderColor: '#a7f3d0', borderWidth: 1, borderRadius: 14, padding: 12, marginBottom: 20 }}>
-                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#065f46', marginBottom: 2 }}>
+                  <View style={{ backgroundColor: '#ecfdf5', borderColor: '#a7f3d0', borderWidth: 1, borderRadius: 12, padding: 12, marginBottom: 16 }}>
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: '#065f46', marginBottom: 4 }}>
                       🔒 Secure Storage & Live Activation:
                     </Text>
-                    <Text style={{ fontSize: 11, color: '#047857', lineHeight: 16 }}>
+                    <Text style={{ fontSize: 12, color: '#047857', lineHeight: 16 }}>
                       These credentials are encrypted and stored in PostgreSQL SystemSettings. Customers checking out in the Cart will instantly use this gateway for real UPI, card, and netbanking transactions.
                     </Text>
                   </View>
@@ -4141,7 +4093,7 @@ export default function DashboardScreen() {
                     onPress={handleSaveGatewayConfig}
                     style={{
                       backgroundColor: '#059669',
-                      paddingVertical: 15,
+                      paddingVertical: 16,
                       borderRadius: 16,
                       alignItems: 'center',
                       flexDirection: 'row',
@@ -4158,7 +4110,7 @@ export default function DashboardScreen() {
                     ) : (
                       <>
                         <ShieldCheck size={18} color="#ffffff" style={{ marginRight: 8 }} />
-                        <Text style={{ fontSize: 15, fontWeight: '800', color: '#ffffff' }}>
+                        <Text style={{ fontSize: 16, fontWeight: '800', color: '#ffffff' }}>
                           Save & Activate Gateway
                         </Text>
                       </>
@@ -4179,13 +4131,13 @@ export default function DashboardScreen() {
         onRequestClose={() => !deletingRole && setShowDeleteRoleConfirm(false)}
       >
         <View className="flex-1 bg-black/50 justify-center items-center px-6">
-          <View className="bg-white rounded-3xl p-6 w-full max-w-sm items-center shadow-2xl border border-rose-100">
+          <View className="bg-white rounded-2xl p-6 w-full max-w-sm items-center shadow-2xl border border-rose-100">
             {/* Warning Icon */}
             <View className="w-14 h-14 rounded-full bg-rose-100 justify-center items-center mb-4 border border-rose-200">
               <AlertTriangle size={28} color="#e11d48" />
             </View>
 
-            <Text className="text-xl font-bold text-slate-900 mb-1 text-center">
+            <Text className="text-base font-bold text-slate-900 mb-1 text-center">
               Delete Role Account
             </Text>
 
@@ -4198,16 +4150,16 @@ export default function DashboardScreen() {
             </Text>
 
             {/* Consequence checklist */}
-            <View className="w-full bg-rose-50/70 border border-rose-200/70 rounded-2xl p-3.5 mb-5">
-              <Text className="text-[11px] font-bold text-rose-900 mb-2">
+            <View className="w-full bg-rose-50/70 border border-rose-200/70 rounded-2xl p-4 mb-4">
+              <Text className="text-xs font-bold text-rose-900 mb-2">
                 The following will be permanently erased:
               </Text>
-              <View className="gap-1.5">
-                <Text className="text-[11px] text-rose-700">• Storefront, business profile & settings</Text>
-                <Text className="text-[11px] text-rose-700">• All listings, products, services & deals</Text>
-                <Text className="text-[11px] text-rose-700">• Vehicles and driver fleet registrations</Text>
-                <Text className="text-[11px] text-rose-700">• All uploaded photos from DB & Cloudflare</Text>
-                <Text className="text-[11px] text-emerald-700 font-medium">✓ Your login stays active as a Customer</Text>
+              <View className="gap-2">
+                <Text className="text-xs text-rose-700">• Storefront, business profile & settings</Text>
+                <Text className="text-xs text-rose-700">• All listings, products, services & deals</Text>
+                <Text className="text-xs text-rose-700">• Vehicles and driver fleet registrations</Text>
+                <Text className="text-xs text-rose-700">• All uploaded photos from DB & Cloudflare</Text>
+                <Text className="text-xs text-emerald-700 font-medium">✓ Your login stays active as a Customer</Text>
               </View>
             </View>
 
@@ -4217,7 +4169,7 @@ export default function DashboardScreen() {
                 activeOpacity={0.7}
                 disabled={deletingRole}
                 onPress={() => setShowDeleteRoleConfirm(false)}
-                className="flex-1 py-3.5 rounded-xl bg-slate-100 items-center justify-center"
+                className="flex-1 py-4 rounded-xl bg-slate-100 items-center justify-center"
               >
                 <Text className="text-slate-700 font-semibold text-sm">
                   Cancel
@@ -4228,7 +4180,7 @@ export default function DashboardScreen() {
                 activeOpacity={0.8}
                 disabled={deletingRole}
                 onPress={handleDeleteRoleAccount}
-                className="flex-1 py-3.5 rounded-xl bg-rose-600 items-center justify-center shadow-sm shadow-rose-300"
+                className="flex-1 py-4 rounded-xl bg-rose-600 items-center justify-center shadow-sm shadow-rose-300"
               >
                 {deletingRole ? (
                   <ActivityIndicator size="small" color="#ffffff" />

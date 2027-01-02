@@ -43,8 +43,8 @@ export default function NoInternetModal() {
               </View>
             </View>
             <View className="absolute -bottom-2 bg-rose-600 px-3 py-1 rounded-full shadow-sm flex-row items-center">
-              <View className="w-2 h-2 rounded-full bg-white mr-1.5 animate-pulse" />
-              <Text className="text-white text-[11px] font-bold tracking-wide uppercase">Offline</Text>
+              <View className="w-2 h-2 rounded-full bg-white mr-2 animate-pulse" />
+              <Text className="text-white text-xs font-bold">Offline</Text>
             </View>
           </View>
 
@@ -57,7 +57,7 @@ export default function NoInternetModal() {
           </Text>
 
           {/* Auto detection badge */}
-          <View className="flex-row items-center bg-slate-50 border border-slate-200/80 rounded-2xl px-4 py-2.5 mb-8">
+          <View className="flex-row items-center bg-slate-50 border border-slate-200/80 rounded-2xl px-4 py-3 mb-8">
             <ActivityIndicator size="small" color="#2563eb" style={{ marginRight: 8 }} />
             <Text className="text-xs text-slate-600 font-medium">
               Continuously checking for connection...

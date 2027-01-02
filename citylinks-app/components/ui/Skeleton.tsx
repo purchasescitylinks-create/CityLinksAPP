@@ -15,7 +15,7 @@ export function ListSkeleton({ count = 4 }: { count?: number }) {
   return (
     <Animated.View style={{ opacity: pulse }} accessible accessibilityLabel="Loading" accessibilityRole="progressbar">
       {Array.from({ length: count }, (_, i) => (
-        <View key={i} className="bg-white rounded-2xl border border-slate-200 p-4 mb-3.5 flex-row">
+        <View key={i} className="bg-white rounded-2xl border border-slate-200 p-4 mb-3 flex-row">
           <View className="w-16 h-16 rounded-xl bg-slate-200 mr-3" />
           <View className="flex-1 gap-y-2 justify-center">
             <View className="h-3.5 rounded bg-slate-200 w-3/4" />

@@ -21,7 +21,7 @@ interface Draft { id: string; name: string; skill: string; price: string; priceF
 const INPUT = 'bg-white border border-slate-300 rounded-xl px-3 min-h-[44px] text-sm text-slate-900';
 const digits = (text: string) => text.replace(/\D/g, '').slice(0, 6);
 
-const Label = ({ children }: { children: string }) => <Text className="text-xs font-bold text-slate-700 mb-1.5 mt-3">{children}</Text>;
+const Label = ({ children }: { children: string }) => <Text className="text-xs font-bold text-slate-700 mb-2 mt-3">{children}</Text>;
 
 function PriceRow({ service, busy, onSave, onEdit }: { service: HomeService; busy: boolean; onSave: (change: object, done: string) => void; onEdit: () => void }) {
   const [typed, setTyped] = useState<string | null>(null);
@@ -32,12 +32,12 @@ function PriceRow({ service, busy, onSave, onEdit }: { service: HomeService; bus
       <View className="flex-row items-start">
         <View className="flex-1 mr-2">
           <Text className="text-sm font-extrabold text-slate-900">{service.name}</Text>
-          <Text className="text-xs text-slate-600 mt-0.5">{service.skillName}, {service.hours} {service.hours === 1 ? 'hour' : 'hours'}</Text>
+          <Text className="text-xs text-slate-600 mt-1">{service.skillName}, {service.hours} {service.hours === 1 ? 'hour' : 'hours'}</Text>
         </View>
         <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Edit ${service.name}`} onPress={onEdit} className="w-11 h-11 -mt-2 -mr-2 items-center justify-center"><Pencil size={17} color="#1d4ed8" /></TouchableOpacity>
       </View>
       {!service.workers && <Text className="text-xs font-bold text-amber-800 mt-1">No worker does this yet, so nobody can book it</Text>}
-      <View className="flex-row items-center mt-2.5">
+      <View className="flex-row items-center mt-2">
         <Text className="text-xs font-bold text-slate-700 mr-2">{service.priceFrom ? 'From ₹' : '₹'}</Text>
         <TextInput
           accessibilityLabel={`Price of ${service.name} in rupees`} value={typed ?? String(service.price)} onChangeText={(text) => setTyped(digits(text))}
@@ -63,7 +63,7 @@ function ServiceForm({ start, skills, busy, onSave, onClose }: { start: Draft; s
   const set = (change: Partial<Draft>) => setDraft({ ...draft, ...change });
   return (
     <Sheet title={start.id ? 'Edit Service' : 'Add Service'} onClose={onClose}>
-      <Text className="text-xs font-bold text-slate-700 mb-1.5">Name</Text>
+      <Text className="text-xs font-bold text-slate-700 mb-2">Name</Text>
       <TextInput accessibilityLabel="Name" value={draft.name} onChangeText={(name) => set({ name })} maxLength={100} placeholder="For example Tap repair" placeholderTextColor="#64748b" className={INPUT} />
       <Label>Who does it?</Label>
       <View className="flex-row flex-wrap gap-2">{skills.map(({ id, name }) => <Chip key={id} label={name} chosen={draft.skill === id} onPress={() => set({ skill: id })} />)}</View>
@@ -84,7 +84,7 @@ function ServiceForm({ start, skills, busy, onSave, onClose }: { start: Draft; s
       <Label>What is done?</Label>
       <TextInput
         accessibilityLabel="What is done?" value={draft.description} onChangeText={(description) => set({ description })} maxLength={300} multiline
-        className={`${INPUT} py-2.5 min-h-[64px]`} style={{ textAlignVertical: 'top' }}
+        className={`${INPUT} py-3 min-h-[64px]`} style={{ textAlignVertical: 'top' }}
       />
       <View className="flex-row justify-end gap-2 mt-4 mb-3">
         <ActionButton kind="plain" label="Cancel" onPress={onClose} />

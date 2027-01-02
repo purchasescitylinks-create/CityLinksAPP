@@ -33,21 +33,21 @@ export function ShopOrderCard({ order, step, onEnlarge }: {
   });
 
   return (
-    <View className="bg-white rounded-2xl p-4 border border-slate-200 mb-3.5">
+    <View className="bg-white rounded-2xl p-4 border border-slate-200 mb-3">
       <View className="flex-row items-start justify-between">
         <View className="flex-1 mr-2">
           <Text className="font-extrabold text-sm text-slate-900">#{order.id}</Text>
-          <Text className="text-[11px] text-slate-600 mt-0.5">{dateOf(order)} • {paymentLabel(order)}</Text>
+          <Text className="text-xs text-slate-600 mt-1">{dateOf(order)} • {paymentLabel(order)}</Text>
         </View>
         <StatusBadge order={order} />
       </View>
       <OrderProgress order={order} />
 
-      {isNew && <Text className="text-xs text-slate-700 mb-2.5">Accept by <Text className="font-bold">{acceptBy(order)}</Text>, or the order is cancelled.</Text>}
+      {isNew && <Text className="text-xs text-slate-700 mb-2">Accept by <Text className="font-bold">{acceptBy(order)}</Text>, or the order is cancelled.</Text>}
       {!!order.stockWarnings?.length && (
         <Notice>
           <Text className="text-xs font-extrabold text-slate-900">Check your shelf before you accept</Text>
-          {order.stockWarnings.map((warning) => <Text key={warning} className="text-xs text-slate-700 mt-0.5 leading-4">{warning}</Text>)}
+          {order.stockWarnings.map((warning) => <Text key={warning} className="text-xs text-slate-700 mt-1 leading-4">{warning}</Text>)}
         </Notice>
       )}
       <Cancelled order={order} />
@@ -55,7 +55,7 @@ export function ShopOrderCard({ order, step, onEnlarge }: {
 
       <View className="bg-slate-50 border border-slate-200 rounded-xl p-3 mb-1">
         <Text className="text-xs font-bold text-slate-900">{order.userName || 'Customer'}</Text>
-        <Text className="text-xs text-slate-700 mt-0.5 leading-4">{isPickup(order) ? 'Collects the order at your shop' : order.userAddress}</Text>
+        <Text className="text-xs text-slate-700 mt-1 leading-4">{isPickup(order) ? 'Collects the order at your shop' : order.userAddress}</Text>
       </View>
       <OrderItems order={order} onEnlarge={onEnlarge} />
 

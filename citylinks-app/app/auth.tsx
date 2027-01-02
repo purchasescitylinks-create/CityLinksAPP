@@ -302,12 +302,12 @@ const AuthPage = () => {
           <View className="w-full max-w-md mx-auto">
             <View className={`items-center ${isKeyboardVisible ? 'mb-4' : 'mb-8'}`}>
               <Image 
-                source={require('../assets/images/logo.png')} 
+                source={require('../assets/images/logo-mark.png')} 
                 style={{ width: isKeyboardVisible ? 52 : 84, height: isKeyboardVisible ? 52 : 84 }} 
                 resizeMode="contain" 
                 className={isKeyboardVisible ? "mb-2" : "mb-4"}
               />
-              <Text className={`${isKeyboardVisible ? 'text-xl' : 'text-2xl'} font-bold text-foreground mb-1`}>
+              <Text className={`${isKeyboardVisible ? 'text-base' : 'text-2xl'} font-bold text-foreground mb-1`}>
                 {isLogin ? "Sign in to " : "Join "}
                 <Text className="text-primary">CityLinks</Text>
               </Text>
@@ -427,7 +427,7 @@ const AuthPage = () => {
                     </Text>
                   </View>
                 ) : (
-                  <Text className="text-primary-foreground font-semibold text-lg">
+                  <Text className="text-primary-foreground font-semibold text-base">
                     {isLogin ? "Sign In" : "Create Account"}
                   </Text>
                 )}
@@ -437,7 +437,7 @@ const AuthPage = () => {
               <View className="flex-row items-center my-4">
                 <View className="flex-1 h-[1px] bg-slate-200" />
                 <View className="px-3 py-1 rounded-full bg-slate-100 mx-2 border border-slate-200">
-                  <Text className="text-[10.5px] text-slate-500 font-bold uppercase tracking-wider">
+                  <Text className="text-xs text-slate-500 font-bold">
                     Or continue with
                   </Text>
                 </View>
@@ -497,7 +497,7 @@ const AuthPage = () => {
                     <Text
                       style={{
                         color: '#1e293b',
-                        fontSize: 15.5,
+                        fontSize: 16,
                         fontWeight: '700',
                         letterSpacing: 0.1,
                       }}
@@ -509,9 +509,9 @@ const AuthPage = () => {
               </TouchableOpacity>
 
               {/* Free & Secure Google Trust Badge */}
-              <View className="flex-row items-center justify-center gap-1.5 mt-2.5">
+              <View className="flex-row items-center justify-center gap-2 mt-2">
                 <ShieldCheck size={13} color="#10b981" />
-                <Text className="text-[11.5px] text-slate-500 font-medium">
+                <Text className="text-xs text-slate-500 font-medium">
                   100% Free & Secure Google Authorization
                 </Text>
               </View>

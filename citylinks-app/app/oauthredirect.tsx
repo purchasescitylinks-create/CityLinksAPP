@@ -172,7 +172,7 @@ export default function OAuthRedirectScreen() {
         ]}
       >
         <Image
-          source={require('../assets/images/logo.png')}
+          source={require('../assets/images/logo-mark.png')}
           style={styles.logo}
           resizeMode="contain"
         />
@@ -204,20 +204,20 @@ const styles = StyleSheet.create({
   logo: {
     width: 110,
     height: 110,
-    marginBottom: 14,
+    marginBottom: 12,
   },
   brandTitle: {
-    fontSize: 30,
+    fontSize: 24,
     fontWeight: '800',
     color: '#0f172a',
     letterSpacing: -0.5,
-    marginBottom: 6,
+    marginBottom: 8,
   },
   brandAccent: {
     color: '#2563eb',
   },
   subtitle: {
-    fontSize: 13,
+    fontSize: 14,
     color: '#64748b',
     fontWeight: '500',
     textAlign: 'center',

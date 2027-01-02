@@ -10,7 +10,7 @@ export function BookingTop({ booking, who, extra }: { booking: ServiceBooking; w
       <View className="flex-row items-start justify-between">
         <View className="flex-1 mr-2">
           <Text className="text-base font-extrabold text-slate-900">{booking.serviceTitle}</Text>
-          <Text className="text-xs text-slate-600 mt-0.5">{who}</Text>
+          <Text className="text-xs text-slate-600 mt-1">{who}</Text>
         </View>
         <Badge label={bookingLabel(booking)} tone={toneOf(booking.status, 'REQUESTED', 'COMPLETED')} />
       </View>
@@ -26,7 +26,7 @@ export function BookingTop({ booking, who, extra }: { booking: ServiceBooking; w
 export function Facts({ rows }: { rows: [string, string | null | undefined][] }) {
   const filled = rows.filter(([, value]) => value);
   return filled.length ? (
-    <View className="bg-slate-50 border border-slate-200 rounded-xl p-3 mb-2.5 gap-y-1.5">
+    <View className="bg-slate-50 border border-slate-200 rounded-xl p-3 mb-2 gap-y-2">
       {filled.map(([name, value]) => (
         <View key={name} className="flex-row">
           <Text className="w-20 text-xs text-slate-600">{name}</Text>

@@ -14,7 +14,6 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
 import {
-  ChevronLeft,
   Wrench,
   MapPin,
   Phone,
@@ -63,6 +62,7 @@ import { LazyImage } from '../components/ui/LazyImage';
 import { uploadImageToCloudflare } from '../services/imageUpload';
 import { approvedBusiness, rowsOf } from '../services/business';
 import { BOTTOM } from '../utils/insets';
+import { ScreenHeader } from '../components/ui/ScreenHeader';
 
 export default function ManualServiceDashboardScreen() {
   const { userData, setUserData, setUserToken } = useApp();
@@ -621,65 +621,13 @@ export default function ManualServiceDashboardScreen() {
     <View style={{ flex: 1, backgroundColor: '#f8fafc' }}>
       {/* Top Navbar */}
       <SafeAreaView edges={['top']} style={{ backgroundColor: '#ffffff' }}>
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            paddingHorizontal: 16,
-            paddingVertical: 14,
-            borderBottomWidth: 1,
-            borderBottomColor: '#f1f5f9',
-          }}
-        >
-          <TouchableOpacity
-            onPress={() => router.back()}
-            activeOpacity={0.7}
-            style={{
-              width: 40,
-              height: 40,
-              borderRadius: 20,
-              backgroundColor: '#f1f5f9',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <ChevronLeft size={22} color="#1e293b" />
-          </TouchableOpacity>
-
-          <View style={{ alignItems: 'center' }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Text style={{ fontSize: 17, fontWeight: '800', color: '#0f172a' }}>
-                Service Provider Hub
-              </Text>
-              <View
-                style={{
-                  backgroundColor: '#f0fdf4',
-                  borderColor: '#bbf7d0',
-                  borderWidth: 1,
-                  paddingHorizontal: 6,
-                  paddingVertical: 1.5,
-                  borderRadius: 8,
-                }}
-              >
-                <Text style={{ fontSize: 9, fontWeight: '800', color: '#16a34a' }}>
-                  MANUAL
-                </Text>
-              </View>
-            </View>
-            <Text style={{ fontSize: 11, fontWeight: '600', color: '#64748b' }}>
-              Bookable Services, Jobs & Directory Sync
-            </Text>
-          </View>
-
-          <View style={{ width: 40 }} />
-        </View>
+        <ScreenHeader title="Service Provider Hub" tag="Manual" hint="Bookable Services, Jobs & Directory Sync" />
       </SafeAreaView>
 
       {loading ? (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator size="large" color="#16a34a" />
-          <Text style={{ fontSize: 13, fontWeight: '600', color: '#64748b', marginTop: 12 }}>
+          <Text style={{ fontSize: 14, fontWeight: '600', color: '#64748b', marginTop: 12 }}>
             Loading Service Provider Console...
           </Text>
         </View>
@@ -696,10 +644,10 @@ export default function ManualServiceDashboardScreen() {
             style={{
               backgroundColor: '#ffffff',
               borderRadius: 22,
-              padding: 18,
+              padding: 16,
               borderWidth: 1,
               borderColor: '#e2e8f0',
-              marginBottom: 18,
+              marginBottom: 16,
               shadowColor: '#000',
               shadowOffset: { width: 0, height: 2 },
               shadowOpacity: 0.04,
@@ -709,28 +657,28 @@ export default function ManualServiceDashboardScreen() {
           >
             {/* Header row */}
             <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 12 }}>
-              <View style={{ flex: 1, marginRight: 10 }}>
+              <View style={{ flex: 1, marginRight: 8 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 4 }}>
-                  <Text style={{ fontSize: 18, fontWeight: '800', color: '#0f172a' }}>
+                  <Text style={{ fontSize: 16, fontWeight: '800', color: '#0f172a' }}>
                     {providerName}
                   </Text>
                   <View
                     style={{
                       backgroundColor: '#f0fdf4',
                       paddingHorizontal: 8,
-                      paddingVertical: 2.5,
+                      paddingVertical: 4,
                       borderRadius: 8,
                       borderWidth: 1,
                       borderColor: '#bbf7d0',
                     }}
                   >
-                    <Text style={{ fontSize: 11, fontWeight: '800', color: '#16a34a' }}>
+                    <Text style={{ fontSize: 12, fontWeight: '800', color: '#16a34a' }}>
                       {primaryTrade}
                     </Text>
                   </View>
                 </View>
 
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                   <MapPin size={13} color="#64748b" />
                   <Text style={{ fontSize: 12, color: '#64748b' }} numberOfLines={1}>
                     {locationStr}
@@ -750,7 +698,7 @@ export default function ManualServiceDashboardScreen() {
                 style={{
                   width: 36,
                   height: 36,
-                  borderRadius: 10,
+                  borderRadius: 12,
                   backgroundColor: '#f8fafc',
                   borderWidth: 1,
                   borderColor: '#e2e8f0',
@@ -763,16 +711,16 @@ export default function ManualServiceDashboardScreen() {
             </View>
 
             {/* Quick Stats Grid */}
-            <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
+            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
               <View style={{ flex: 1, backgroundColor: '#f8fafc', borderRadius: 12, padding: 12, borderWidth: 1, borderColor: '#f1f5f9' }}>
-                <Text style={{ fontSize: 11, fontWeight: '600', color: '#64748b' }}>Active Services</Text>
-                <Text style={{ fontSize: 18, fontWeight: '800', color: '#0f172a', marginTop: 2 }}>
+                <Text style={{ fontSize: 12, fontWeight: '600', color: '#64748b' }}>Active Services</Text>
+                <Text style={{ fontSize: 16, fontWeight: '800', color: '#0f172a', marginTop: 4 }}>
                   {services.length} Listed
                 </Text>
               </View>
               <View style={{ flex: 1, backgroundColor: '#f0fdf4', borderRadius: 12, padding: 12, borderWidth: 1, borderColor: '#dcfce7' }}>
-                <Text style={{ fontSize: 11, fontWeight: '700', color: '#16a34a' }}>Sync Status</Text>
-                <Text style={{ fontSize: 13, fontWeight: '800', color: '#15803d', marginTop: 3 }}>
+                <Text style={{ fontSize: 12, fontWeight: '700', color: '#16a34a' }}>Sync Status</Text>
+                <Text style={{ fontSize: 14, fontWeight: '800', color: '#15803d', marginTop: 4 }}>
                   Live in Bookings
                 </Text>
               </View>
@@ -791,10 +739,10 @@ export default function ManualServiceDashboardScreen() {
             style={{
               backgroundColor: '#ffffff',
               borderRadius: 22,
-              padding: 18,
+              padding: 16,
               borderWidth: 1,
               borderColor: '#e2e8f0',
-              marginBottom: 18,
+              marginBottom: 16,
               shadowColor: '#000',
               shadowOffset: { width: 0, height: 2 },
               shadowOpacity: 0.04,
@@ -808,11 +756,11 @@ export default function ManualServiceDashboardScreen() {
                 flexDirection: 'row',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                marginBottom: 14,
-                gap: 10,
+                marginBottom: 12,
+                gap: 8,
               }}
             >
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
                 <View
                   style={{
                     width: 40,
@@ -833,17 +781,17 @@ export default function ManualServiceDashboardScreen() {
                   >
                     Services Offered
                   </Text>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }}>
                     <View
                       style={{
                         backgroundColor: '#dcfce7',
-                        paddingHorizontal: 6,
+                        paddingHorizontal: 8,
                         paddingVertical: 1.5,
                         borderRadius: 6,
                         flexShrink: 0,
                       }}
                     >
-                      <Text style={{ fontSize: 10, fontWeight: '800', color: '#15803d' }}>
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: '#15803d' }}>
                         {services.length} ACTIVE
                       </Text>
                     </View>
@@ -857,7 +805,7 @@ export default function ManualServiceDashboardScreen() {
                 onPress={() => setAddServiceModalOpen(true)}
                 style={{
                   backgroundColor: '#16a34a',
-                  paddingHorizontal: 13,
+                  paddingHorizontal: 12,
                   paddingVertical: 8,
                   borderRadius: 12,
                   flexDirection: 'row',
@@ -881,7 +829,7 @@ export default function ManualServiceDashboardScreen() {
             {loadingServices ? (
               <View style={{ padding: 24, alignItems: 'center' }}>
                 <ActivityIndicator size="small" color="#16a34a" />
-                <Text style={{ fontSize: 11, color: '#64748b', marginTop: 8 }}>
+                <Text style={{ fontSize: 12, color: '#64748b', marginTop: 8 }}>
                   Loading your trade services...
                 </Text>
               </View>
@@ -893,7 +841,7 @@ export default function ManualServiceDashboardScreen() {
                   alignItems: 'center',
                   justifyContent: 'center',
                   backgroundColor: '#f0fdf4',
-                  borderRadius: 18,
+                  borderRadius: 16,
                   borderWidth: 1.5,
                   borderColor: '#bbf7d0',
                   borderStyle: 'dashed',
@@ -907,12 +855,12 @@ export default function ManualServiceDashboardScreen() {
                     backgroundColor: '#dcfce7',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    marginBottom: 10,
+                    marginBottom: 12,
                   }}
                 >
                   <Wrench size={24} color="#16a34a" />
                 </View>
-                <Text style={{ fontSize: 15, fontWeight: '800', color: '#0f172a' }}>
+                <Text style={{ fontSize: 16, fontWeight: '800', color: '#0f172a' }}>
                   No Services Listed Yet
                 </Text>
                 <Text
@@ -923,7 +871,7 @@ export default function ManualServiceDashboardScreen() {
                     marginTop: 4,
                     marginBottom: 16,
                     lineHeight: 18,
-                    paddingHorizontal: 10,
+                    paddingHorizontal: 12,
                   }}
                 >
                   Add your first trade service (e.g. Electrical wiring, Tap leak fix, Painting) so nearby customers can discover and book you.
@@ -933,8 +881,8 @@ export default function ManualServiceDashboardScreen() {
                   onPress={() => setAddServiceModalOpen(true)}
                   style={{
                     backgroundColor: '#16a34a',
-                    paddingHorizontal: 20,
-                    paddingVertical: 10,
+                    paddingHorizontal: 16,
+                    paddingVertical: 12,
                     borderRadius: 12,
                     flexDirection: 'row',
                     alignItems: 'center',
@@ -943,17 +891,17 @@ export default function ManualServiceDashboardScreen() {
                     shadowOpacity: 0.25,
                     shadowRadius: 4,
                     elevation: 2,
-                    gap: 6,
+                    gap: 8,
                   }}
                 >
                   <Plus size={16} color="#ffffff" strokeWidth={3} />
-                  <Text style={{ fontSize: 13, fontWeight: '800', color: '#ffffff' }}>
+                  <Text style={{ fontSize: 14, fontWeight: '800', color: '#ffffff' }}>
                     Add Your First Service
                   </Text>
                 </TouchableOpacity>
               </View>
             ) : (
-              <View style={{ gap: 10 }}>
+              <View style={{ gap: 8 }}>
                 {services.map((svc) => {
                   const coverUrl = getManualServiceCoverImage(svc);
                   return (
@@ -964,7 +912,7 @@ export default function ManualServiceDashboardScreen() {
                         backgroundColor: '#f8fafc',
                         borderWidth: 1,
                         borderColor: '#e2e8f0',
-                        padding: 14,
+                        padding: 16,
                       }}
                     >
                       {/* Image Thumbnail with Tap to Enlarge */}
@@ -983,7 +931,7 @@ export default function ManualServiceDashboardScreen() {
                           height: 105,
                           borderRadius: 12,
                           overflow: 'hidden',
-                          marginBottom: 10,
+                          marginBottom: 12,
                           borderWidth: 1,
                           borderColor: '#e2e8f0',
                         }}
@@ -1000,16 +948,16 @@ export default function ManualServiceDashboardScreen() {
                             top: 6,
                             right: 6,
                             backgroundColor: 'rgba(0,0,0,0.6)',
-                            paddingHorizontal: 7,
-                            paddingVertical: 3,
-                            borderRadius: 10,
+                            paddingHorizontal: 8,
+                            paddingVertical: 4,
+                            borderRadius: 12,
                             flexDirection: 'row',
                             alignItems: 'center',
-                            gap: 3,
+                            gap: 4,
                           }}
                         >
                           <Maximize2 size={10} color="#ffffff" />
-                          <Text style={{ fontSize: 9, fontWeight: '800', color: '#ffffff' }}>Enlarge</Text>
+                          <Text style={{ fontSize: 12, fontWeight: '800', color: '#ffffff' }}>Enlarge</Text>
                         </View>
                         <TouchableOpacity
                           activeOpacity={0.85}
@@ -1030,32 +978,32 @@ export default function ManualServiceDashboardScreen() {
                           }}
                         >
                           <Camera size={11} color="#ffffff" />
-                          <Text style={{ fontSize: 10, fontWeight: '700', color: '#ffffff' }}>Edit Photo</Text>
+                          <Text style={{ fontSize: 12, fontWeight: '700', color: '#ffffff' }}>Edit Photo</Text>
                         </TouchableOpacity>
                       </TouchableOpacity>
 
-                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                           <View
                             style={{
                               backgroundColor: '#f0fdf4',
                               borderColor: '#bbf7d0',
                               borderWidth: 1,
                               paddingHorizontal: 8,
-                              paddingVertical: 3,
+                              paddingVertical: 4,
                               borderRadius: 8,
                             }}
                           >
-                            <Text style={{ fontSize: 10, fontWeight: '800', color: '#16a34a' }}>
+                            <Text style={{ fontSize: 12, fontWeight: '800', color: '#16a34a' }}>
                               {svc.category}
                             </Text>
                           </View>
-                          <Text style={{ fontSize: 13, fontWeight: '900', color: '#16a34a' }}>
+                          <Text style={{ fontSize: 14, fontWeight: '900', color: '#16a34a' }}>
                             {svc.priceLabel}
                           </Text>
                         </View>
 
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                           <TouchableOpacity
                             activeOpacity={0.7}
                             onPress={() => handleOpenServicePhotoAction(svc)}
@@ -1101,26 +1049,26 @@ export default function ManualServiceDashboardScreen() {
                         </View>
                       </View>
 
-                      <Text style={{ fontSize: 14, fontWeight: '800', color: '#0f172a', marginBottom: 4, lineHeight: 19 }}>
+                      <Text style={{ fontSize: 14, fontWeight: '800', color: '#0f172a', marginBottom: 4, lineHeight: 20 }}>
                         {svc.title}
                       </Text>
 
                       {Boolean(svc.description) && (
-                        <Text style={{ fontSize: 11, color: '#64748b', lineHeight: 16, marginBottom: 8 }} numberOfLines={2}>
+                        <Text style={{ fontSize: 12, color: '#64748b', lineHeight: 16, marginBottom: 8 }} numberOfLines={2}>
                           {svc.description}
                         </Text>
                       )}
 
-                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 6, borderTopWidth: 1, borderTopColor: '#f1f5f9' }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 8, borderTopWidth: 1, borderTopColor: '#f1f5f9' }}>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                           <MapPin size={11} color="#64748b" />
-                          <Text style={{ fontSize: 11, color: '#64748b' }}>
+                          <Text style={{ fontSize: 12, color: '#64748b' }}>
                             {svc.location}
                           </Text>
                         </View>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                           <Phone size={11} color="#16a34a" />
-                          <Text style={{ fontSize: 11, fontWeight: '700', color: '#16a34a' }}>
+                          <Text style={{ fontSize: 12, fontWeight: '700', color: '#16a34a' }}>
                             {svc.phone || phoneStr}
                           </Text>
                         </View>
@@ -1137,7 +1085,7 @@ export default function ManualServiceDashboardScreen() {
             style={{
               backgroundColor: '#ffffff',
               borderRadius: 22,
-              padding: 18,
+              padding: 16,
               borderWidth: 1,
               borderColor: '#e2e8f0',
               marginBottom: 24,
@@ -1154,11 +1102,11 @@ export default function ManualServiceDashboardScreen() {
                 flexDirection: 'row',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                marginBottom: 14,
-                gap: 10,
+                marginBottom: 12,
+                gap: 8,
               }}
             >
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
                 <View
                   style={{
                     width: 40,
@@ -1179,17 +1127,17 @@ export default function ManualServiceDashboardScreen() {
                   >
                     Trade Deals & Offers
                   </Text>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }}>
                     <View
                       style={{
                         backgroundColor: '#fef3c7',
-                        paddingHorizontal: 6,
+                        paddingHorizontal: 8,
                         paddingVertical: 1.5,
                         borderRadius: 6,
                         flexShrink: 0,
                       }}
                     >
-                      <Text style={{ fontSize: 10, fontWeight: '800', color: '#b45309' }}>
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: '#b45309' }}>
                         {providerDeals.length} ACTIVE
                       </Text>
                     </View>
@@ -1203,7 +1151,7 @@ export default function ManualServiceDashboardScreen() {
                 onPress={() => setAddDealModalOpen(true)}
                 style={{
                   backgroundColor: '#d97706',
-                  paddingHorizontal: 13,
+                  paddingHorizontal: 12,
                   paddingVertical: 8,
                   borderRadius: 12,
                   flexDirection: 'row',
@@ -1225,9 +1173,9 @@ export default function ManualServiceDashboardScreen() {
             </View>
 
             {loadingDeals ? (
-              <View style={{ padding: 20, alignItems: 'center' }}>
+              <View style={{ padding: 16, alignItems: 'center' }}>
                 <ActivityIndicator size="small" color="#d97706" />
-                <Text style={{ fontSize: 11, color: '#64748b', marginTop: 6 }}>
+                <Text style={{ fontSize: 12, color: '#64748b', marginTop: 8 }}>
                   Loading trade offers...
                 </Text>
               </View>
@@ -1239,7 +1187,7 @@ export default function ManualServiceDashboardScreen() {
                   alignItems: 'center',
                   justifyContent: 'center',
                   backgroundColor: '#fffbeb',
-                  borderRadius: 18,
+                  borderRadius: 16,
                   borderWidth: 1.5,
                   borderColor: '#fde68a',
                   borderStyle: 'dashed',
@@ -1253,12 +1201,12 @@ export default function ManualServiceDashboardScreen() {
                     backgroundColor: '#fef3c7',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    marginBottom: 10,
+                    marginBottom: 12,
                   }}
                 >
                   <Sparkles size={24} color="#d97706" />
                 </View>
-                <Text style={{ fontSize: 15, fontWeight: '800', color: '#0f172a', textAlign: 'center' }}>
+                <Text style={{ fontSize: 16, fontWeight: '800', color: '#0f172a', textAlign: 'center' }}>
                   No Active Trade Offers Yet
                 </Text>
                 <Text
@@ -1269,7 +1217,7 @@ export default function ManualServiceDashboardScreen() {
                     marginTop: 4,
                     marginBottom: 16,
                     lineHeight: 18,
-                    paddingHorizontal: 10,
+                    paddingHorizontal: 12,
                   }}
                 >
                   Publish discount offers (e.g. 20% OFF Inspection, FLAT ₹100 OFF) to get featured in the Deals feed and send instant push notifications to citizens.
@@ -1279,8 +1227,8 @@ export default function ManualServiceDashboardScreen() {
                   onPress={() => setAddDealModalOpen(true)}
                   style={{
                     backgroundColor: '#d97706',
-                    paddingHorizontal: 20,
-                    paddingVertical: 10,
+                    paddingHorizontal: 16,
+                    paddingVertical: 12,
                     borderRadius: 12,
                     flexDirection: 'row',
                     alignItems: 'center',
@@ -1289,17 +1237,17 @@ export default function ManualServiceDashboardScreen() {
                     shadowOpacity: 0.25,
                     shadowRadius: 4,
                     elevation: 2,
-                    gap: 6,
+                    gap: 8,
                   }}
                 >
                   <Plus size={16} color="#ffffff" strokeWidth={3} />
-                  <Text style={{ fontSize: 13, fontWeight: '800', color: '#ffffff' }}>
+                  <Text style={{ fontSize: 14, fontWeight: '800', color: '#ffffff' }}>
                     Publish First Deal
                   </Text>
                 </TouchableOpacity>
               </View>
             ) : (
-              <View style={{ gap: 10 }}>
+              <View style={{ gap: 8 }}>
                 {providerDeals.map((deal) => (
                   <View
                     key={deal.id}
@@ -1308,7 +1256,7 @@ export default function ManualServiceDashboardScreen() {
                       backgroundColor: '#f8fafc',
                       borderWidth: 1,
                       borderColor: '#e2e8f0',
-                      padding: 14,
+                      padding: 16,
                     }}
                   >
                     {/* Optional Deal Image */}
@@ -1319,7 +1267,7 @@ export default function ManualServiceDashboardScreen() {
                           height: 110,
                           borderRadius: 12,
                           overflow: 'hidden',
-                          marginBottom: 10,
+                          marginBottom: 12,
                           backgroundColor: '#e2e8f0',
                           position: 'relative',
                         }}
@@ -1349,7 +1297,7 @@ export default function ManualServiceDashboardScreen() {
                           }}
                         >
                           <Camera size={11} color="#ffffff" />
-                          <Text style={{ fontSize: 10, fontWeight: '700', color: '#ffffff' }}>Edit Photo</Text>
+                          <Text style={{ fontSize: 12, fontWeight: '700', color: '#ffffff' }}>Edit Photo</Text>
                         </TouchableOpacity>
                       </View>
                     ) : (
@@ -1359,33 +1307,33 @@ export default function ManualServiceDashboardScreen() {
                         style={{
                           flexDirection: 'row',
                           alignItems: 'center',
-                          gap: 6,
+                          gap: 8,
                           backgroundColor: '#f8fafc',
-                          paddingVertical: 6,
-                          paddingHorizontal: 10,
-                          borderRadius: 10,
+                          paddingVertical: 8,
+                          paddingHorizontal: 12,
+                          borderRadius: 12,
                           borderWidth: 1,
                           borderColor: '#e2e8f0',
                           borderStyle: 'dashed',
-                          marginBottom: 10,
+                          marginBottom: 12,
                         }}
                       >
                         <Camera size={12} color="#64748b" />
-                        <Text style={{ fontSize: 11, fontWeight: '700', color: '#64748b' }}>
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: '#64748b' }}>
                           + Add Photo to this Deal
                         </Text>
                       </TouchableOpacity>
                     )}
 
-                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                         <View
                           style={{
                             backgroundColor: '#fef3c7',
                             borderColor: '#fde68a',
                             borderWidth: 1,
                             paddingHorizontal: 8,
-                            paddingVertical: 3,
+                            paddingVertical: 4,
                             borderRadius: 8,
                             flexDirection: 'row',
                             alignItems: 'center',
@@ -1393,18 +1341,18 @@ export default function ManualServiceDashboardScreen() {
                           }}
                         >
                           <Tag size={11} color="#d97706" />
-                          <Text style={{ fontSize: 11, fontWeight: '800', color: '#d97706' }}>
+                          <Text style={{ fontSize: 12, fontWeight: '800', color: '#d97706' }}>
                             {deal.discount}
                           </Text>
                         </View>
-                        <View style={{ backgroundColor: '#e2e8f0', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6 }}>
-                          <Text style={{ fontSize: 10, fontWeight: '700', color: '#475569' }}>
+                        <View style={{ backgroundColor: '#e2e8f0', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 }}>
+                          <Text style={{ fontSize: 12, fontWeight: '700', color: '#475569' }}>
                             {deal.category}
                           </Text>
                         </View>
                       </View>
 
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                         <TouchableOpacity
                           activeOpacity={0.7}
                           onPress={() => handleOpenDealPhotoAction(deal)}
@@ -1455,16 +1403,16 @@ export default function ManualServiceDashboardScreen() {
                       {deal.title}
                     </Text>
 
-                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 6, borderTopWidth: 1, borderTopColor: '#f1f5f9' }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 8, borderTopWidth: 1, borderTopColor: '#f1f5f9' }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                         <Clock size={11} color="#64748b" />
-                        <Text style={{ fontSize: 11, color: '#64748b' }}>
+                        <Text style={{ fontSize: 12, color: '#64748b' }}>
                           {deal.validUntil || 'Active Offer'}
                         </Text>
                       </View>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#ecfdf5', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#ecfdf5', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 }}>
                         <Bell size={10} color="#059669" />
-                        <Text style={{ fontSize: 9, fontWeight: '700', color: '#059669' }}>
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: '#059669' }}>
                           Broadcast Alert Sent
                         </Text>
                       </View>
@@ -1489,16 +1437,16 @@ export default function ManualServiceDashboardScreen() {
                 backgroundColor: '#ffffff',
                 borderTopLeftRadius: 30,
                 borderTopRightRadius: 30,
-                padding: 20, paddingBottom: 20 + BOTTOM,
+                padding: 16, paddingBottom: 20 + BOTTOM,
                 maxHeight: '92%',
               }}
             >
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
                 <View>
-                  <Text style={{ fontSize: 18, fontWeight: '900', color: '#0f172a' }}>
+                  <Text style={{ fontSize: 16, fontWeight: '900', color: '#0f172a' }}>
                     Add Trade Service
                   </Text>
-                  <Text style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>
+                  <Text style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>
                     Will be displayed immediately in the Book Services section
                   </Text>
                 </View>
@@ -1513,7 +1461,7 @@ export default function ManualServiceDashboardScreen() {
               <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
                 {/* Title */}
                 <View style={{ marginBottom: 12 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Service Title / Offering *
                   </Text>
                   <TextInput
@@ -1522,12 +1470,12 @@ export default function ManualServiceDashboardScreen() {
                     maxLength={60}
                     placeholder="e.g. Complete Bathroom & Pipe Leakage Repair"
                     placeholderTextColor="#94a3b8"
-                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 13, fontWeight: '600' }}
+                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 14, fontWeight: '600' }}
                   />
                   {/* The usual names, so that customers find the same work under the same name */}
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 6, paddingTop: 8 }}>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8, paddingTop: 8 }}>
                     {ideas.map((idea) => (
-                      <TouchableOpacity key={idea} accessibilityRole="button" onPress={() => setServiceTitle(idea)} style={{ backgroundColor: '#f1f5f9', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9 }}>
+                      <TouchableOpacity key={idea} accessibilityRole="button" onPress={() => setServiceTitle(idea)} style={{ backgroundColor: '#f1f5f9', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 }}>
                         <Text style={{ fontSize: 12, fontWeight: '600', color: '#334155' }}>{idea}</Text>
                       </TouchableOpacity>
                     ))}
@@ -1536,10 +1484,10 @@ export default function ManualServiceDashboardScreen() {
 
                 {/* Category Picker */}
                 <View style={{ marginBottom: 12 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Trade Category *
                   </Text>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, marginBottom: 8 }}>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, marginBottom: 8 }}>
                     {manualTradeCategories.map((cat) => (
                       <TouchableOpacity
                         key={cat}
@@ -1549,8 +1497,8 @@ export default function ManualServiceDashboardScreen() {
                           borderColor: serviceCategory === cat ? '#16a34a' : '#bbf7d0',
                           borderWidth: 1,
                           paddingHorizontal: 12,
-                          paddingVertical: 6,
-                          borderRadius: 10,
+                          paddingVertical: 8,
+                          borderRadius: 12,
                         }}
                       >
                         <Text style={{ fontSize: 12, fontWeight: '700', color: serviceCategory === cat ? '#ffffff' : '#15803d' }}>
@@ -1565,13 +1513,13 @@ export default function ManualServiceDashboardScreen() {
                     maxLength={40}
                     placeholder="Or type custom trade category"
                     placeholderTextColor="#94a3b8"
-                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 10, padding: 10, fontSize: 12 }}
+                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 12 }}
                   />
                 </View>
 
                 {/* Price Label */}
                 <View style={{ marginBottom: 12 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Starting Rate / Price Label *
                   </Text>
                   <TextInput
@@ -1580,9 +1528,9 @@ export default function ManualServiceDashboardScreen() {
                     maxLength={30}
                     placeholder="e.g. ₹249 onwards / ₹150/hr"
                     placeholderTextColor="#94a3b8"
-                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 13, fontWeight: '700', color: '#16a34a', marginBottom: 6 }}
+                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 14, fontWeight: '700', color: '#16a34a', marginBottom: 8 }}
                   />
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
                     {['₹149 onwards', '₹199 onwards', '₹249 onwards', '₹349 onwards', '₹499 onwards', '₹150/hr', 'Free Inspection'].map((preset) => (
                       <TouchableOpacity
                         key={preset}
@@ -1591,12 +1539,12 @@ export default function ManualServiceDashboardScreen() {
                           backgroundColor: servicePriceLabel === preset ? '#16a34a' : '#f0fdf4',
                           borderColor: servicePriceLabel === preset ? '#16a34a' : '#bbf7d0',
                           borderWidth: 1,
-                          paddingHorizontal: 9,
-                          paddingVertical: 5,
+                          paddingHorizontal: 8,
+                          paddingVertical: 4,
                           borderRadius: 8,
                         }}
                       >
-                        <Text style={{ fontSize: 11, fontWeight: '700', color: servicePriceLabel === preset ? '#ffffff' : '#15803d' }}>
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: servicePriceLabel === preset ? '#ffffff' : '#15803d' }}>
                           {preset}
                         </Text>
                       </TouchableOpacity>
@@ -1606,7 +1554,7 @@ export default function ManualServiceDashboardScreen() {
 
                 {/* Service Phone */}
                 <View style={{ marginBottom: 12 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Contact Phone Number *
                   </Text>
                   <TextInput
@@ -1616,13 +1564,13 @@ export default function ManualServiceDashboardScreen() {
                     keyboardType="phone-pad"
                     placeholder="Phone number for customer calls"
                     placeholderTextColor="#94a3b8"
-                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 13, fontWeight: '600' }}
+                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 14, fontWeight: '600' }}
                   />
                 </View>
 
                 {/* Service Location */}
                 <View style={{ marginBottom: 12 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Service Area / Town
                   </Text>
                   <TextInput
@@ -1631,13 +1579,13 @@ export default function ManualServiceDashboardScreen() {
                     maxLength={80}
                     placeholder="Haveri Town / Haveri Region"
                     placeholderTextColor="#94a3b8"
-                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 13, fontWeight: '600' }}
+                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 14, fontWeight: '600' }}
                   />
                 </View>
 
                 {/* Description */}
-                <View style={{ marginBottom: 14 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                <View style={{ marginBottom: 12 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Service Details & Included Work (Optional)
                   </Text>
                   <TextInput
@@ -1648,40 +1596,40 @@ export default function ManualServiceDashboardScreen() {
                     numberOfLines={3}
                     placeholder="Describe tools provided, warranty, emergency timing..."
                     placeholderTextColor="#94a3b8"
-                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 13, minHeight: 70 }}
+                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 14, minHeight: 70 }}
                   />
                 </View>
 
                 {/* Service Banner Photo - Camera & Gallery */}
                 <View style={{ marginBottom: 16 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
                     <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a' }}>
                       Service Banner Photo <Text style={{ color: '#ef4444' }}>*</Text>
                     </Text>
-                    <Text style={{ fontSize: 10, color: '#ef4444', fontWeight: '800' }}>
+                    <Text style={{ fontSize: 12, color: '#ef4444', fontWeight: '800' }}>
                       Required *
                     </Text>
                   </View>
 
                   {/* Selected Photo Preview */}
                   {serviceImageUrl.trim().length > 0 ? (
-                    <View style={{ height: 130, borderRadius: 14, overflow: 'hidden', marginBottom: 10, position: 'relative', borderWidth: 1, borderColor: '#cbd5e1' }}>
+                    <View style={{ height: 130, borderRadius: 12, overflow: 'hidden', marginBottom: 12, position: 'relative', borderWidth: 1, borderColor: '#cbd5e1' }}>
                       <Image source={{ uri: serviceImageUrl.trim() }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
                       <TouchableOpacity
                         onPress={() => setServiceImageUrl('')}
-                        style={{ position: 'absolute', top: 8, right: 8, backgroundColor: 'rgba(15,23,42,0.7)', padding: 6, borderRadius: 20 }}
+                        style={{ position: 'absolute', top: 8, right: 8, backgroundColor: 'rgba(15,23,42,0.7)', padding: 8, borderRadius: 16 }}
                       >
                         <X size={14} color="#ffffff" />
                       </TouchableOpacity>
                     </View>
                   ) : (
-                    <Text style={{ fontSize: 11, color: '#64748b', marginBottom: 8, lineHeight: 16 }}>
+                    <Text style={{ fontSize: 12, color: '#64748b', marginBottom: 8, lineHeight: 16 }}>
                       💡 If you don't choose a photo, a verified professional {serviceCategory || 'trade'} photo is automatically used as the demo image.
                     </Text>
                   )}
 
                   {/* Camera & Gallery Buttons */}
-                  <View style={{ flexDirection: 'row', gap: 10 }}>
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
                     <TouchableOpacity
                       disabled={pickingServiceImage}
                       onPress={handleTakeServicePhoto}
@@ -1690,12 +1638,12 @@ export default function ManualServiceDashboardScreen() {
                         flexDirection: 'row',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        paddingVertical: 11,
+                        paddingVertical: 12,
                         borderRadius: 12,
                         backgroundColor: '#f0fdf4',
                         borderWidth: 1.5,
                         borderColor: '#bbf7d0',
-                        gap: 6,
+                        gap: 8,
                       }}
                     >
                       <Camera size={16} color="#16a34a" />
@@ -1710,12 +1658,12 @@ export default function ManualServiceDashboardScreen() {
                         flexDirection: 'row',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        paddingVertical: 11,
+                        paddingVertical: 12,
                         borderRadius: 12,
                         backgroundColor: '#eff6ff',
                         borderWidth: 1.5,
                         borderColor: '#bfdbfe',
-                        gap: 6,
+                        gap: 8,
                       }}
                     >
                       <ImageIcon size={16} color="#2563eb" />
@@ -1730,7 +1678,7 @@ export default function ManualServiceDashboardScreen() {
                   onPress={handleAddService}
                   style={{
                     backgroundColor: '#16a34a',
-                    paddingVertical: 14,
+                    paddingVertical: 16,
                     borderRadius: 14,
                     alignItems: 'center',
                     shadowColor: '#16a34a',
@@ -1761,13 +1709,13 @@ export default function ManualServiceDashboardScreen() {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
           <View style={{ flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.65)', justifyContent: 'flex-end' }}>
-            <View style={{ backgroundColor: '#ffffff', borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 20, paddingBottom: 20 + BOTTOM, maxHeight: '90%' }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+            <View style={{ backgroundColor: '#ffffff', borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 16, paddingBottom: 20 + BOTTOM, maxHeight: '90%' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
                 <View>
-                  <Text style={{ fontSize: 18, fontWeight: '900', color: '#0f172a' }}>
+                  <Text style={{ fontSize: 16, fontWeight: '900', color: '#0f172a' }}>
                     Publish Trade Offer & Deal
                   </Text>
-                  <Text style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>
+                  <Text style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>
                     Broadcasts push alert to all users and lists in Deals & Offers
                   </Text>
                 </View>
@@ -1778,7 +1726,7 @@ export default function ManualServiceDashboardScreen() {
 
               <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
                 <View style={{ marginBottom: 12 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Deal Title *
                   </Text>
                   <TextInput
@@ -1787,12 +1735,12 @@ export default function ManualServiceDashboardScreen() {
                     maxLength={60}
                     placeholder="e.g. 20% Off on Home Deep Cleaning & Plumbing"
                     placeholderTextColor="#94a3b8"
-                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 13, fontWeight: '600' }}
+                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 14, fontWeight: '600' }}
                   />
                 </View>
 
                 <View style={{ marginBottom: 12 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Discount Badge *
                   </Text>
                   <TextInput
@@ -1801,9 +1749,9 @@ export default function ManualServiceDashboardScreen() {
                     maxLength={30}
                     placeholder="e.g. 20% OFF, FLAT ₹100 OFF"
                     placeholderTextColor="#94a3b8"
-                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 13, fontWeight: '700', color: '#d97706', marginBottom: 6 }}
+                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 14, fontWeight: '700', color: '#d97706', marginBottom: 8 }}
                   />
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
                     {['15% OFF', '20% OFF', '25% OFF', '30% OFF', '50% OFF', 'FLAT ₹50 OFF', 'FLAT ₹100 OFF'].map((preset) => (
                       <TouchableOpacity
                         key={preset}
@@ -1812,12 +1760,12 @@ export default function ManualServiceDashboardScreen() {
                           backgroundColor: dealDiscount === preset ? '#d97706' : '#fffbeb',
                           borderColor: dealDiscount === preset ? '#d97706' : '#fde68a',
                           borderWidth: 1,
-                          paddingHorizontal: 9,
-                          paddingVertical: 5,
+                          paddingHorizontal: 8,
+                          paddingVertical: 4,
                           borderRadius: 8,
                         }}
                       >
-                        <Text style={{ fontSize: 11, fontWeight: '700', color: dealDiscount === preset ? '#ffffff' : '#92400e' }}>
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: dealDiscount === preset ? '#ffffff' : '#92400e' }}>
                           {preset}
                         </Text>
                       </TouchableOpacity>
@@ -1826,7 +1774,7 @@ export default function ManualServiceDashboardScreen() {
                 </View>
 
                 <View style={{ marginBottom: 16 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Validity Period
                   </Text>
                   <TextInput
@@ -1835,7 +1783,7 @@ export default function ManualServiceDashboardScreen() {
                     maxLength={40}
                     placeholder="Valid till Sunday / This week only"
                     placeholderTextColor="#94a3b8"
-                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 13, fontWeight: '600' }}
+                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 14, fontWeight: '600' }}
                   />
                 </View>
 
@@ -1845,7 +1793,7 @@ export default function ManualServiceDashboardScreen() {
                   onPress={handleAddDeal}
                   style={{
                     backgroundColor: '#d97706',
-                    paddingVertical: 14,
+                    paddingVertical: 16,
                     borderRadius: 14,
                     alignItems: 'center',
                     shadowColor: '#d97706',
@@ -1876,9 +1824,9 @@ export default function ManualServiceDashboardScreen() {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
           <View style={{ flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.65)', justifyContent: 'flex-end' }}>
-            <View style={{ backgroundColor: '#ffffff', borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 20, paddingBottom: 20 + BOTTOM, maxHeight: '90%' }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
-                <Text style={{ fontSize: 18, fontWeight: '900', color: '#0f172a' }}>
+            <View style={{ backgroundColor: '#ffffff', borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 16, paddingBottom: 20 + BOTTOM, maxHeight: '90%' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+                <Text style={{ fontSize: 16, fontWeight: '900', color: '#0f172a' }}>
                   Edit Service Profile
                 </Text>
                 <TouchableOpacity onPress={() => setEditProfileModal(false)} style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: '#f1f5f9', alignItems: 'center', justifyContent: 'center' }}>
@@ -1888,7 +1836,7 @@ export default function ManualServiceDashboardScreen() {
 
               <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
                 <View style={{ marginBottom: 12 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Provider / Business Name *
                   </Text>
                   <TextInput
@@ -1897,12 +1845,12 @@ export default function ManualServiceDashboardScreen() {
                     maxLength={50}
                     placeholder="e.g. Ramesh Plumbing Works"
                     placeholderTextColor="#94a3b8"
-                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 13, fontWeight: '600' }}
+                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 14, fontWeight: '600' }}
                   />
                 </View>
 
                 <View style={{ marginBottom: 12 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Primary Trade
                   </Text>
                   <TextInput
@@ -1911,12 +1859,12 @@ export default function ManualServiceDashboardScreen() {
                     maxLength={40}
                     placeholder="e.g. Plumbing, Electrician, Cleaning"
                     placeholderTextColor="#94a3b8"
-                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 13, fontWeight: '600' }}
+                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 14, fontWeight: '600' }}
                   />
                 </View>
 
                 <View style={{ marginBottom: 12 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Contact Phone Number
                   </Text>
                   <TextInput
@@ -1926,12 +1874,12 @@ export default function ManualServiceDashboardScreen() {
                     keyboardType="phone-pad"
                     placeholder="Phone number"
                     placeholderTextColor="#94a3b8"
-                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 13, fontWeight: '600' }}
+                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 14, fontWeight: '600' }}
                   />
                 </View>
 
                 <View style={{ marginBottom: 16 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
                     <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a' }}>
                       Location / Base Town
                     </Text>
@@ -1941,7 +1889,7 @@ export default function ManualServiceDashboardScreen() {
                       style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
                     >
                       <Crosshair size={13} color="#16a34a" />
-                      <Text style={{ fontSize: 11, fontWeight: '700', color: '#16a34a' }}>
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: '#16a34a' }}>
                         {fetchingGps ? 'Detecting...' : 'Detect GPS'}
                       </Text>
                     </TouchableOpacity>
@@ -1952,14 +1900,14 @@ export default function ManualServiceDashboardScreen() {
                     maxLength={80}
                     placeholder="Haveri Town, Karnataka"
                     placeholderTextColor="#94a3b8"
-                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 13, fontWeight: '600' }}
+                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 14, fontWeight: '600' }}
                   />
                 </View>
 
                 <TouchableOpacity
                   activeOpacity={0.85}
                   onPress={handleSaveProfile}
-                  style={{ backgroundColor: '#16a34a', paddingVertical: 14, borderRadius: 14, alignItems: 'center' }}
+                  style={{ backgroundColor: '#16a34a', paddingVertical: 16, borderRadius: 12, alignItems: 'center' }}
                 >
                   <Text style={{ fontSize: 14, fontWeight: '800', color: '#ffffff' }}>
                     Save Profile Changes
@@ -1973,7 +1921,7 @@ export default function ManualServiceDashboardScreen() {
 
       {/* CONFIRMATION CARD MODAL */}
       <Modal visible={deleteConfirmTarget !== null} transparent animationType="fade">
-        <View style={{ flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.65)', justifyContent: 'center', alignItems: 'center', padding: 20 }}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.65)', justifyContent: 'center', alignItems: 'center', padding: 16 }}>
           <View
             style={{
               backgroundColor: '#ffffff',
@@ -2006,11 +1954,11 @@ export default function ManualServiceDashboardScreen() {
               <Trash2 size={28} color="#dc2626" />
             </View>
 
-            <Text style={{ fontSize: 18, fontWeight: '900', color: '#0f172a', textAlign: 'center', marginBottom: 6 }}>
+            <Text style={{ fontSize: 16, fontWeight: '900', color: '#0f172a', textAlign: 'center', marginBottom: 8 }}>
               {deleteConfirmTarget?.type === 'service' ? 'Delete Trade Service?' : 'Delete Deal & Offer?'}
             </Text>
 
-            <Text style={{ fontSize: 13, color: '#64748b', textAlign: 'center', lineHeight: 18, marginBottom: 16 }}>
+            <Text style={{ fontSize: 14, color: '#64748b', textAlign: 'center', lineHeight: 20, marginBottom: 16 }}>
               {deleteConfirmTarget?.type === 'service'
                 ? `Are you sure you want to delete "${deleteConfirmTarget?.title}"? It will be removed immediately from the Book Services section.`
                 : `Are you sure you want to delete this offer? It will be removed from all listings in Deals & Offers and citizen notifications.`}
@@ -2024,22 +1972,22 @@ export default function ManualServiceDashboardScreen() {
                   padding: 12,
                   borderWidth: 1,
                   borderColor: '#fde68a',
-                  marginBottom: 20,
+                  marginBottom: 16,
                 }}
               >
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 }}>
                   <Tag size={13} color="#d97706" />
-                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#d97706' }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#d97706' }}>
                     {deleteConfirmTarget?.discount || 'SPECIAL OFFER'}
                   </Text>
                 </View>
-                <Text style={{ fontSize: 13, fontWeight: '800', color: '#78350f' }} numberOfLines={2}>
+                <Text style={{ fontSize: 14, fontWeight: '800', color: '#78350f' }} numberOfLines={2}>
                   {deleteConfirmTarget?.title}
                 </Text>
               </View>
             )}
 
-            <View style={{ flexDirection: 'row', gap: 10 }}>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
               <TouchableOpacity
                 activeOpacity={0.8}
                 disabled={deletingId !== null}
@@ -2047,13 +1995,13 @@ export default function ManualServiceDashboardScreen() {
                 style={{
                   flex: 1,
                   backgroundColor: '#f1f5f9',
-                  borderRadius: 14,
-                  paddingVertical: 13,
+                  borderRadius: 12,
+                  paddingVertical: 12,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
-                <Text style={{ fontSize: 13, fontWeight: '700', color: '#475569' }}>
+                <Text style={{ fontSize: 14, fontWeight: '700', color: '#475569' }}>
                   Cancel
                 </Text>
               </TouchableOpacity>
@@ -2066,7 +2014,7 @@ export default function ManualServiceDashboardScreen() {
                   flex: 1,
                   backgroundColor: '#dc2626',
                   borderRadius: 14,
-                  paddingVertical: 13,
+                  paddingVertical: 12,
                   alignItems: 'center',
                   justifyContent: 'center',
                   shadowColor: '#dc2626',
@@ -2079,7 +2027,7 @@ export default function ManualServiceDashboardScreen() {
                 {deletingId !== null ? (
                   <ActivityIndicator size="small" color="#ffffff" />
                 ) : (
-                  <Text style={{ fontSize: 13, fontWeight: '800', color: '#ffffff' }}>
+                  <Text style={{ fontSize: 14, fontWeight: '800', color: '#ffffff' }}>
                     Yes, Delete
                   </Text>
                 )}
@@ -2120,10 +2068,10 @@ export default function ManualServiceDashboardScreen() {
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
               <View>
-                <Text style={{ fontSize: 17, fontWeight: '900', color: '#0f172a' }}>
+                <Text style={{ fontSize: 16, fontWeight: '900', color: '#0f172a' }}>
                   {targetPhotoService ? 'Update Service Photo' : 'Update Deal Photo'}
                 </Text>
-                <Text style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
+                <Text style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>
                   {targetPhotoService ? targetPhotoService.title : targetPhotoDeal?.title || 'Offer Banner'}
                 </Text>
               </View>
@@ -2137,14 +2085,14 @@ export default function ManualServiceDashboardScreen() {
             </View>
 
             {uploadingPhoto ? (
-              <View style={{ paddingVertical: 30, alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ paddingVertical: 32, alignItems: 'center', justifyContent: 'center' }}>
                 <ActivityIndicator size="large" color="#16a34a" />
-                <Text style={{ fontSize: 13, fontWeight: '700', color: '#0f172a', marginTop: 12 }}>
+                <Text style={{ fontSize: 14, fontWeight: '700', color: '#0f172a', marginTop: 12 }}>
                   Uploading & updating photo...
                 </Text>
               </View>
             ) : (
-              <View style={{ gap: 10 }}>
+              <View style={{ gap: 8 }}>
                 <TouchableOpacity
                   activeOpacity={0.8}
                   onPress={() => handlePickTargetPhoto('camera')}
@@ -2152,19 +2100,19 @@ export default function ManualServiceDashboardScreen() {
                     backgroundColor: '#f8fafc',
                     borderWidth: 1,
                     borderColor: '#e2e8f0',
-                    borderRadius: 14,
-                    padding: 14,
+                    borderRadius: 12,
+                    padding: 16,
                     flexDirection: 'row',
                     alignItems: 'center',
                     gap: 12,
                   }}
                 >
-                  <View style={{ width: 40, height: 40, borderRadius: 10, backgroundColor: '#eff6ff', alignItems: 'center', justifyContent: 'center' }}>
+                  <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: '#eff6ff', alignItems: 'center', justifyContent: 'center' }}>
                     <Camera size={20} color="#2563eb" />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={{ fontSize: 14, fontWeight: '800', color: '#0f172a' }}>Take New Photo</Text>
-                    <Text style={{ fontSize: 11, color: '#64748b' }}>Capture job photo, tool setup, or business banner</Text>
+                    <Text style={{ fontSize: 12, color: '#64748b' }}>Capture job photo, tool setup, or business banner</Text>
                   </View>
                 </TouchableOpacity>
 
@@ -2175,19 +2123,19 @@ export default function ManualServiceDashboardScreen() {
                     backgroundColor: '#f8fafc',
                     borderWidth: 1,
                     borderColor: '#e2e8f0',
-                    borderRadius: 14,
-                    padding: 14,
+                    borderRadius: 12,
+                    padding: 16,
                     flexDirection: 'row',
                     alignItems: 'center',
                     gap: 12,
                   }}
                 >
-                  <View style={{ width: 40, height: 40, borderRadius: 10, backgroundColor: '#fef3c7', alignItems: 'center', justifyContent: 'center' }}>
+                  <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: '#fef3c7', alignItems: 'center', justifyContent: 'center' }}>
                     <ImageIcon size={20} color="#d97706" />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={{ fontSize: 14, fontWeight: '800', color: '#0f172a' }}>Choose from Gallery</Text>
-                    <Text style={{ fontSize: 11, color: '#64748b' }}>Select high quality photo from phone gallery</Text>
+                    <Text style={{ fontSize: 12, color: '#64748b' }}>Select high quality photo from phone gallery</Text>
                   </View>
                 </TouchableOpacity>
 
@@ -2199,19 +2147,19 @@ export default function ManualServiceDashboardScreen() {
                       backgroundColor: '#fff1f2',
                       borderWidth: 1,
                       borderColor: '#fecdd3',
-                      borderRadius: 14,
-                      padding: 14,
+                      borderRadius: 12,
+                      padding: 16,
                       flexDirection: 'row',
                       alignItems: 'center',
                       gap: 12,
                     }}
                   >
-                    <View style={{ width: 40, height: 40, borderRadius: 10, backgroundColor: '#fee2e2', alignItems: 'center', justifyContent: 'center' }}>
+                    <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: '#fee2e2', alignItems: 'center', justifyContent: 'center' }}>
                       <Trash2 size={20} color="#e11d48" />
                     </View>
                     <View style={{ flex: 1 }}>
                       <Text style={{ fontSize: 14, fontWeight: '800', color: '#e11d48' }}>Reset to Default</Text>
-                      <Text style={{ fontSize: 11, color: '#9f1239' }}>Revert back to default trade category image</Text>
+                      <Text style={{ fontSize: 12, color: '#9f1239' }}>Revert back to default trade category image</Text>
                     </View>
                   </TouchableOpacity>
                 )}

@@ -63,7 +63,7 @@ export default function WorkingHoursScreen() {
           </>
         ) : state === 'loading' ? <ListSkeleton /> : (
           <>
-            <View className="bg-white rounded-2xl border border-slate-200 p-4 mb-3.5">
+            <View className="bg-white rounded-2xl border border-slate-200 p-4 mb-3">
               <View className="flex-row items-center justify-between min-h-[44px]">
                 <Text className="text-sm font-extrabold text-slate-900">Customers can book me</Text>
                 <Switch accessibilityLabel="Customers can book me" value={takes} onValueChange={setTakes} />
@@ -73,11 +73,11 @@ export default function WorkingHoursScreen() {
                 : <Text className="text-xs text-slate-600 leading-4">Customers still see your services, but cannot reach you through them. Work you already accepted stays booked.</Text>}
             </View>
             {takes && (
-              <View className="bg-white rounded-2xl border border-slate-200 p-4 mb-3.5">
+              <View className="bg-white rounded-2xl border border-slate-200 p-4 mb-3">
                 <Text className="text-sm font-extrabold text-slate-900">Where you start from</Text>
-                <Text className="text-xs text-slate-600 mt-0.5 leading-4">Customers up to 25 km away find you. They see only about how far you are, never this point.</Text>
+                <Text className="text-xs text-slate-600 mt-1 leading-4">Customers up to 25 km away find you. They see only about how far you are, never this point.</Text>
                 <PlaceMap place={place} onPick={setPlace} />
-                <Text className="text-xs text-slate-600 mt-1.5">{place ? 'Press another point on the map to move it.' : 'Press the map to set the point.'}</Text>
+                <Text className="text-xs text-slate-600 mt-2">{place ? 'Press another point on the map to move it.' : 'Press the map to set the point.'}</Text>
               </View>
             )}
           </>

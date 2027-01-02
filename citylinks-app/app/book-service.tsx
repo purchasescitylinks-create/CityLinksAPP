@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { apiClient } from '../api/apiClient';
 import { Chip } from '../components/ui/Chip';
+import { AddressChoice } from '../components/addresses/AddressChoice';
 import { PlaceMap } from '../components/ui/PlaceMap';
 import { ListSkeleton } from '../components/ui/Skeleton';
 import { ScreenHeader } from '../components/ui/ScreenHeader';
@@ -14,12 +15,13 @@ import { useApp } from '../context/AppContext';
 import { useToast } from '../context/ToastContext';
 import { useLive } from '../hooks/useLive';
 import { useHomeServices } from '../queries/marketplaceQueries';
+import { useAddresses } from '../services/addresses';
 import { dayTimeOf, nextDays, timeOf } from '../services/bookings';
 import { useFeature } from '../services/features';
 import { Place } from '../services/location';
 import { errorOf } from '../services/orders';
 
-const Label = ({ children }: { children: React.ReactNode }) => <Text className="text-xs font-bold text-slate-700 mb-1.5 mt-4">{children}</Text>;
+const Label = ({ children }: { children: React.ReactNode }) => <Text className="text-xs font-bold text-slate-700 mb-2 mt-4">{children}</Text>;
 
 /** The chosen service with its price, when and where. We choose the worker: the best rated one nearby who is free. */
 export default function BookServiceScreen() {
@@ -32,9 +34,11 @@ export default function BookServiceScreen() {
 
   const days = useMemo(() => nextDays(), []);
   const [date, setDate] = useState(days[0].date);
+  const { chosen } = useAddresses();
   const [typed, setTyped] = useState<string | null>(null);
-  const address = typed ?? userData?.address ?? ''; // the saved one, until something else is typed
-  const [place, setPlace] = useState<Place | null>(null);
+  const [point, setPoint] = useState<Place | null>(null);
+  const address = chosen?.address ?? typed ?? userData?.address ?? ''; // the one in the profile, until something else is typed
+  const place: Place | null = chosen ?? point;
   const [note, setNote] = useState('');
   const [time, setTime] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -61,7 +65,7 @@ export default function BookServiceScreen() {
     }
     setBusy(true);
     try {
-      await apiClient.post('/service-bookings', { homeServiceId: service.id, price: service.price, startsAt: slot, address: address.trim(), ...place, note: note.trim() });
+      await apiClient.post('/service-bookings', { homeServiceId: service.id, price: service.price, startsAt: slot, address: address.trim(), latitude: place.latitude, longitude: place.longitude, note: note.trim() });
       showSuccess('We are finding a worker, and you see here who comes', 'Booked');
       router.replace({ pathname: '/orders', params: { tab: 'services' } } as any);
     } catch (err) {
@@ -83,16 +87,16 @@ export default function BookServiceScreen() {
                 <ServiceIcon service={service} />
                 <View className="flex-1">
                   <Text className="text-base font-extrabold text-slate-900">{service.name}</Text>
-                  <Text className="text-base font-bold text-blue-700 mt-0.5">{service.priceLabel}</Text>
-                  <Text className="text-xs text-slate-600 mt-0.5">{service.hours === 1 ? 'Takes up to 1 hour' : `Takes about ${service.hours} hours`}</Text>
+                  <Text className="text-base font-bold text-blue-700 mt-1">{service.priceLabel}</Text>
+                  <Text className="text-xs text-slate-600 mt-1">{service.hours === 1 ? 'Takes up to 1 hour' : `Takes about ${service.hours} hours`}</Text>
                 </View>
               </View>
-              {!!service.description && <Text className="text-xs text-slate-600 leading-4 mt-2.5">{service.description}</Text>}
+              {!!service.description && <Text className="text-xs text-slate-600 leading-4 mt-2">{service.description}</Text>}
               <View className="self-start mt-3"><ActionButton kind="plain" label="Choose Another Service" onPress={() => router.dismissTo('/services' as any)} /></View>
             </View>
           ) : loading ? <ListSkeleton count={1} /> : (
             <Notice>
-              <Text className="text-xs text-slate-700 leading-4 mb-2.5">{!services.length && error ? errorOf(error) : params.service ? 'This service cannot be booked at the moment.' : 'Choose what you need, and you see the price and the free times.'}</Text>
+              <Text className="text-xs text-slate-700 leading-4 mb-2">{!services.length && error ? errorOf(error) : params.service ? 'This service cannot be booked at the moment.' : 'Choose what you need, and you see the price and the free times.'}</Text>
               <View className="self-start"><ActionButton label="Choose a Service" onPress={() => router.dismissTo('/services' as any)} /></View>
             </Notice>
           )}
@@ -114,17 +118,19 @@ export default function BookServiceScreen() {
           )}
 
           <Label>Address of the work</Label>
-          <TextInput
-            accessibilityLabel="Address of the work" value={address} onChangeText={setTyped} maxLength={300} placeholder="House, street and area" placeholderTextColor="#64748b"
-            className="bg-white border border-slate-300 rounded-xl px-3 min-h-[44px] text-sm text-slate-900"
-          />
-          <PlaceMap place={place} onPick={setPlace} />
-          <Text className="text-xs text-slate-600 mt-1.5">{place ? 'On the map. Press another point to move it.' : 'Press the point on the map where the work is.'}</Text>
+          <AddressChoice draft={{ address, place }}>
+            <TextInput
+              accessibilityLabel="Address of the work" value={address} onChangeText={setTyped} maxLength={300} placeholder="House, street and area" placeholderTextColor="#64748b"
+              className="bg-white border border-slate-300 rounded-xl px-3 min-h-[44px] text-base text-slate-900"
+            />
+            <PlaceMap place={point} onPick={setPoint} />
+            <Text className="text-xs text-slate-600 mt-1">{point ? 'On the map. Press to move it.' : 'Press the point on the map where the work is.'}</Text>
+          </AddressChoice>
 
           <Label>What should the worker know? (optional)</Label>
           <TextInput
             accessibilityLabel="What should the worker know?" value={note} onChangeText={setNote} maxLength={500} multiline placeholder="The kitchen tap leaks" placeholderTextColor="#64748b"
-            className="bg-white border border-slate-300 rounded-xl px-3 py-2.5 min-h-[64px] text-sm text-slate-900" style={{ textAlignVertical: 'top' }}
+            className="bg-white border border-slate-300 rounded-xl px-3 py-3 min-h-[64px] text-sm text-slate-900" style={{ textAlignVertical: 'top' }}
           />
           {service && (
             <Text className="text-xs text-slate-600 mt-4 leading-4">

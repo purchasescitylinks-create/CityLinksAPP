@@ -96,8 +96,8 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     color: '#94a3b8',
-    fontSize: 11,
-    marginTop: 2,
+    fontSize: 12,
+    marginTop: 4,
   },
   closeBtn: {
     width: 38,

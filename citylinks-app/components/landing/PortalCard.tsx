@@ -49,13 +49,13 @@ const PortalCard = ({ title, subtitle, description, icon: Icon, colorHex, route,
         className="bg-card border border-border rounded-2xl p-6 md:p-8 shadow-sm h-full"
       >
         <View 
-          className="w-14 h-14 rounded-xl flex items-center justify-center mb-5"
+          className="w-14 h-14 rounded-xl flex items-center justify-center mb-4"
           style={{ backgroundColor: `${colorHex}15` }}
         >
           <Icon color={colorHex} size={28} />
         </View>
 
-        <Text className="text-xl font-bold text-foreground mb-1">
+        <Text className="text-base font-bold text-foreground mb-1">
           {title}
         </Text>
         <Text 

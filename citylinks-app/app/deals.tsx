@@ -11,8 +11,6 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
 import {
-  ArrowLeft,
-  TrendingUp,
   Percent,
   Tag,
   ArrowRight,
@@ -21,13 +19,14 @@ import {
   Search,
   X,
 } from 'lucide-react-native';
-import { apiClient } from '../api/apiClient';
+
 import { useToast } from '../context/ToastContext';
 import { AppRefreshControl } from '../components/ui/RefreshableScrollView';
 import { PausedNotice } from '../components/PausedNotice';
 import { useFeature } from '../services/features';
 import { useApp } from '../context/AppContext';
 import { useDeals, DealItem } from '../queries/marketplaceQueries';
+import { ScreenHeader } from '../components/ui/ScreenHeader';
 
 export default function DealsScreen() {
   const { showSuccess, showError } = useToast();
@@ -74,29 +73,8 @@ export default function DealsScreen() {
     <View className="flex-1 bg-white">
       {/* Top Header with White Status Bar */}
       <SafeAreaView edges={['top']} className="bg-white">
-        <View className="px-5 pt-3 pb-3 bg-white">
-          {/* Back link */}
-          <TouchableOpacity
-            activeOpacity={0.7}
-            onPress={() => router.back()}
-            className="flex-row items-center mb-3 self-start py-1"
-          >
-            <ArrowLeft size={18} color="#1e293b" />
-            <Text className="ml-2 text-base font-semibold text-slate-800">
-              Back
-            </Text>
-          </TouchableOpacity>
-
-          {/* Heading */}
-          <View className="flex-row items-center mb-1">
-            <TrendingUp size={24} color="#2563eb" className="mr-2" />
-            <Text className="text-2xl font-bold text-slate-900 tracking-tight ml-2">
-              Deals & Offers
-            </Text>
-          </View>
-          <Text className="text-slate-500 text-sm mt-0.5 mb-3">
-            Today's best deals and trending items
-          </Text>
+        <ScreenHeader title="Deals & Offers" hint="Today's best deals and trending items" />
+        <View className="px-4 py-3 bg-white">
           <PausedNotice feature="offers" />
 
           {/* Search box if user wants to filter deals */}
@@ -108,7 +86,7 @@ export default function DealsScreen() {
               maxLength={60}
               value={searchQuery}
               onChangeText={setSearchQuery}
-              className="flex-1 ml-2.5 text-slate-800 text-sm font-normal"
+              className="flex-1 ml-2 text-slate-800 text-sm font-normal"
               returnKeyType="search"
             />
             {searchQuery.length > 0 && (
@@ -122,7 +100,7 @@ export default function DealsScreen() {
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ gap: 6, paddingTop: 8, paddingBottom: 2 }}
+            contentContainerStyle={{ gap: 8, paddingTop: 8, paddingBottom: 4 }}
           >
             {['All', 'Shopping', 'Services', 'Food', 'Electronics', 'Salon', 'Transport'].map((cat) => (
               <TouchableOpacity
@@ -134,13 +112,13 @@ export default function DealsScreen() {
                   borderColor: selectedCategory === cat ? '#2563eb' : '#e2e8f0',
                   borderWidth: 1,
                   paddingHorizontal: 12,
-                  paddingVertical: 5,
-                  borderRadius: 10,
+                  paddingVertical: 4,
+                  borderRadius: 12,
                 }}
               >
                 <Text
                   style={{
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: '700',
                     color: selectedCategory === cat ? '#ffffff' : '#475569',
                   }}
@@ -164,8 +142,8 @@ export default function DealsScreen() {
           <ScrollView
             contentContainerStyle={{
               paddingHorizontal: 16,
-              paddingTop: 14,
-              paddingBottom: 40,
+              paddingTop: 16,
+              paddingBottom: 32,
               flexGrow: 1,
             }}
             showsVerticalScrollIndicator={false}
@@ -176,10 +154,10 @@ export default function DealsScreen() {
             {!isOn ? null : deals.length === 0 ? (
               /* Empty state matching attachment */
               <View className="flex-1 items-center justify-center py-24 px-6">
-                <View className="w-20 h-20 items-center justify-center mb-5">
+                <View className="w-20 h-20 items-center justify-center mb-4">
                   <Percent size={72} color="#94a3b8" strokeWidth={1.5} />
                 </View>
-                <Text className="text-xl font-bold text-slate-800 text-center mb-2">
+                <Text className="text-base font-bold text-slate-800 text-center mb-2">
                   No deals available yet
                 </Text>
                 <Text className="text-sm text-slate-500 text-center mb-8 px-4 leading-relaxed">
@@ -189,7 +167,7 @@ export default function DealsScreen() {
                 <TouchableOpacity
                   activeOpacity={0.85}
                   onPress={() => router.push('/')}
-                  className="bg-[#2563eb] px-8 py-3.5 rounded-xl shadow-md shadow-blue-400/30 items-center justify-center"
+                  className="bg-[#2563eb] px-8 py-4 rounded-xl shadow-md shadow-blue-400/30 items-center justify-center"
                 >
                   <Text className="text-white font-semibold text-base">
                     Browse Marketplace
@@ -200,7 +178,7 @@ export default function DealsScreen() {
               deals.map((deal) => (
                 <View
                   key={deal.id}
-                  className="bg-white rounded-3xl p-5 mb-3.5 shadow-sm border border-slate-100"
+                  className="bg-white rounded-2xl p-4 mb-3 shadow-sm border border-slate-100"
                 >
                   {/* Optional Deal Cover Photo */}
                   {Boolean(deal.imageUrl) && (
@@ -225,25 +203,25 @@ export default function DealsScreen() {
                   <View className="flex-row items-center justify-between mb-2">
                     <View className="bg-amber-50 px-3 py-1 rounded-full flex-row items-center">
                       <Tag size={12} color="#d97706" />
-                      <Text className="text-xs font-extrabold text-amber-700 ml-1.5">
+                      <Text className="text-xs font-extrabold text-amber-700 ml-2">
                         {deal.discount}
                       </Text>
                     </View>
 
-                    <View className="bg-slate-100 px-2.5 py-0.5 rounded-full">
-                      <Text className="text-[11px] font-bold text-slate-600">
+                    <View className="bg-slate-100 px-2 py-1 rounded-full">
+                      <Text className="text-xs font-bold text-slate-600">
                         {deal.category}
                       </Text>
                     </View>
                   </View>
 
-                  <Text className="text-base font-bold text-slate-900 tracking-tight mb-1.5">
+                  <Text className="text-base font-bold text-slate-900 tracking-tight mb-2">
                     {deal.title}
                   </Text>
 
                   <View className="flex-row items-center mb-3">
                     <Store size={13} color="#64748b" />
-                    <Text className="text-xs text-slate-600 font-medium ml-1.5">
+                    <Text className="text-xs text-slate-600 font-medium ml-2">
                       {deal.merchantName}
                     </Text>
                   </View>
@@ -251,7 +229,7 @@ export default function DealsScreen() {
                   <View className="flex-row items-center justify-between pt-3 border-t border-slate-100">
                     <View className="flex-row items-center">
                       <Clock size={12} color="#94a3b8" />
-                      <Text className="text-[11px] text-slate-400 ml-1.5">
+                      <Text className="text-xs text-slate-500 ml-2">
                         {deal.validUntil || 'Active Offer'}
                       </Text>
                     </View>

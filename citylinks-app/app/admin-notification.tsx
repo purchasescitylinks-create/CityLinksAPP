@@ -12,8 +12,6 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import {
-  ChevronLeft,
-  Bell,
   Send,
   Users,
   Store,
@@ -33,6 +31,7 @@ import {
 import { apiClient } from '../api/apiClient';
 import { useToast } from '../context/ToastContext';
 import { AppRefreshControl } from '../components/ui/RefreshableScrollView';
+import { ScreenHeader } from '../components/ui/ScreenHeader';
 
 interface DepartmentOption {
   id: string;
@@ -199,56 +198,7 @@ export default function AdminNotificationScreen() {
     <View style={{ flex: 1, backgroundColor: '#f8fafc' }}>
       <SafeAreaView edges={['top']} style={{ backgroundColor: '#ffffff' }}>
         {/* Header Navbar */}
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            paddingHorizontal: 16,
-            paddingVertical: 14,
-            borderBottomWidth: 1,
-            borderBottomColor: '#f1f5f9',
-          }}
-        >
-          <TouchableOpacity
-            onPress={() => router.back()}
-            activeOpacity={0.7}
-            style={{
-              width: 40,
-              height: 40,
-              borderRadius: 20,
-              backgroundColor: '#f1f5f9',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <ChevronLeft size={22} color="#1e293b" />
-          </TouchableOpacity>
-
-          <View style={{ alignItems: 'center' }}>
-            <Text style={{ fontSize: 17, fontWeight: '800', color: '#0f172a' }}>
-              Broadcast Dispatch
-            </Text>
-            <Text style={{ fontSize: 11, fontWeight: '600', color: '#64748b' }}>
-              Timed Expiry Notification Desk
-            </Text>
-          </View>
-
-          <View
-            style={{
-              width: 40,
-              height: 40,
-              borderRadius: 20,
-              backgroundColor: '#f5f3ff',
-              alignItems: 'center',
-              justifyContent: 'center',
-              borderWidth: 1,
-              borderColor: '#ede9fe',
-            }}
-          >
-            <Bell size={20} color="#7c3aed" />
-          </View>
-        </View>
+        <ScreenHeader title="Broadcast Dispatch" hint="Timed Expiry Notification Desk" />
       </SafeAreaView>
 
       <KeyboardAvoidingView
@@ -256,7 +206,7 @@ export default function AdminNotificationScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView
-          contentContainerStyle={{ padding: 18, paddingBottom: 60 }}
+          contentContainerStyle={{ padding: 16, paddingBottom: 60 }}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           refreshControl={
@@ -271,14 +221,14 @@ export default function AdminNotificationScreen() {
               padding: 16,
               borderWidth: 1,
               borderColor: '#e2e8f0',
-              marginBottom: 20,
+              marginBottom: 16,
               shadowColor: '#0f172a',
               shadowOffset: { width: 0, height: 2 },
               shadowOpacity: 0.04,
               shadowRadius: 6,
             }}
           >
-            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
               <View
                 style={{
                   width: 28,
@@ -287,7 +237,7 @@ export default function AdminNotificationScreen() {
                   backgroundColor: '#fef3c7',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  marginRight: 10,
+                  marginRight: 8,
                 }}
               >
                 <Clock size={16} color="#d97706" />
@@ -310,7 +260,7 @@ export default function AdminNotificationScreen() {
             style={{
               backgroundColor: '#ffffff',
               borderRadius: 24,
-              padding: 20,
+              padding: 16,
               borderWidth: 1,
               borderColor: '#e2e8f0',
               shadowColor: '#0f172a',
@@ -321,12 +271,12 @@ export default function AdminNotificationScreen() {
             }}
           >
             {/* Input 1: Notification Title */}
-            <View style={{ marginBottom: 20 }}>
+            <View style={{ marginBottom: 16 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-                <Text style={{ fontSize: 13, fontWeight: '800', color: '#0f172a' }}>
+                <Text style={{ fontSize: 14, fontWeight: '800', color: '#0f172a' }}>
                   Notification Title *
                 </Text>
-                <Text style={{ fontSize: 11, fontWeight: '600', color: '#94a3b8' }}>
+                <Text style={{ fontSize: 12, fontWeight: '600', color: '#64748b' }}>
                   {title.length}/80
                 </Text>
               </View>
@@ -342,7 +292,7 @@ export default function AdminNotificationScreen() {
                   borderColor: title.trim() ? '#cbd5e1' : '#e2e8f0',
                   borderRadius: 16,
                   paddingHorizontal: 16,
-                  paddingVertical: 14,
+                  paddingVertical: 16,
                   fontSize: 14,
                   fontWeight: '600',
                   color: '#0f172a',
@@ -351,12 +301,12 @@ export default function AdminNotificationScreen() {
             </View>
 
             {/* Input 2: Notification Description */}
-            <View style={{ marginBottom: 22 }}>
+            <View style={{ marginBottom: 24 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-                <Text style={{ fontSize: 13, fontWeight: '800', color: '#0f172a' }}>
+                <Text style={{ fontSize: 14, fontWeight: '800', color: '#0f172a' }}>
                   Notification Description *
                 </Text>
-                <Text style={{ fontSize: 11, fontWeight: '600', color: '#94a3b8' }}>
+                <Text style={{ fontSize: 12, fontWeight: '600', color: '#64748b' }}>
                   {description.length}/400
                 </Text>
               </View>
@@ -375,7 +325,7 @@ export default function AdminNotificationScreen() {
                   borderColor: description.trim() ? '#cbd5e1' : '#e2e8f0',
                   borderRadius: 16,
                   paddingHorizontal: 16,
-                  paddingVertical: 14,
+                  paddingVertical: 16,
                   fontSize: 14,
                   fontWeight: '500',
                   color: '#0f172a',
@@ -386,20 +336,20 @@ export default function AdminNotificationScreen() {
             </View>
 
             {/* Department Selection (Drop Down with ALL as default) */}
-            <View style={{ marginBottom: 22 }}>
+            <View style={{ marginBottom: 24 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-                <Text style={{ fontSize: 13, fontWeight: '800', color: '#0f172a' }}>
+                <Text style={{ fontSize: 14, fontWeight: '800', color: '#0f172a' }}>
                   Target Department *
                 </Text>
                 <View
                   style={{
                     backgroundColor: activeDepartment.bg,
                     paddingHorizontal: 8,
-                    paddingVertical: 2,
+                    paddingVertical: 4,
                     borderRadius: 8,
                   }}
                 >
-                  <Text style={{ fontSize: 11, fontWeight: '800', color: activeDepartment.color }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: activeDepartment.color }}>
                     {activeDepartment.label}
                   </Text>
                 </View>
@@ -417,8 +367,8 @@ export default function AdminNotificationScreen() {
                   borderWidth: 1.5,
                   borderColor: activeDepartment.color + '60',
                   borderRadius: 16,
-                  paddingHorizontal: 14,
-                  paddingVertical: 14,
+                  paddingHorizontal: 16,
+                  paddingVertical: 16,
                 }}
               >
                 <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 8 }}>
@@ -430,7 +380,7 @@ export default function AdminNotificationScreen() {
                       backgroundColor: '#ffffff',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      marginRight: 10,
+                      marginRight: 8,
                       borderWidth: 1,
                       borderColor: activeDepartment.color + '30',
                     }}
@@ -441,7 +391,7 @@ export default function AdminNotificationScreen() {
                     <Text style={{ fontSize: 14, fontWeight: '800', color: '#0f172a' }}>
                       {activeDepartment.label}
                     </Text>
-                    <Text style={{ fontSize: 11, fontWeight: '500', color: '#475569' }} numberOfLines={1}>
+                    <Text style={{ fontSize: 12, fontWeight: '500', color: '#475569' }} numberOfLines={1}>
                       {activeDepartment.description}
                     </Text>
                   </View>
@@ -450,14 +400,14 @@ export default function AdminNotificationScreen() {
                 <View
                   style={{
                     backgroundColor: '#ffffff',
-                    paddingHorizontal: 10,
-                    paddingVertical: 5,
-                    borderRadius: 10,
+                    paddingHorizontal: 12,
+                    paddingVertical: 4,
+                    borderRadius: 12,
                     borderWidth: 1,
                     borderColor: '#e2e8f0',
                   }}
                 >
-                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#0f172a' }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a' }}>
                     {showDeptDropdown ? 'Close ▲' : 'Change ▼'}
                   </Text>
                 </View>
@@ -471,9 +421,9 @@ export default function AdminNotificationScreen() {
                     borderRadius: 18,
                     borderWidth: 1.5,
                     borderColor: '#cbd5e1',
-                    marginTop: 10,
+                    marginTop: 12,
                     padding: 8,
-                    gap: 6,
+                    gap: 8,
                     shadowColor: '#000000',
                     shadowOffset: { width: 0, height: 4 },
                     shadowOpacity: 0.08,
@@ -496,7 +446,7 @@ export default function AdminNotificationScreen() {
                         style={{
                           flexDirection: 'row',
                           alignItems: 'center',
-                          padding: 10,
+                          padding: 12,
                           borderRadius: 12,
                           backgroundColor: isSelected ? dept.bg : '#f8fafc',
                           borderWidth: 1,
@@ -507,37 +457,37 @@ export default function AdminNotificationScreen() {
                           style={{
                             width: 32,
                             height: 32,
-                            borderRadius: 10,
+                            borderRadius: 12,
                             backgroundColor: dept.bg,
                             alignItems: 'center',
                             justifyContent: 'center',
-                            marginRight: 10,
+                            marginRight: 8,
                           }}
                         >
                           <ItemIcon size={16} color={dept.color} />
                         </View>
                         <View style={{ flex: 1 }}>
                           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                            <Text style={{ fontSize: 13, fontWeight: '800', color: '#0f172a' }}>
+                            <Text style={{ fontSize: 14, fontWeight: '800', color: '#0f172a' }}>
                               {dept.label}
                             </Text>
                             {dept.id === 'ALL' && (
                               <View
                                 style={{
                                   backgroundColor: '#dbeafe',
-                                  paddingHorizontal: 6,
+                                  paddingHorizontal: 8,
                                   paddingVertical: 1,
                                   borderRadius: 6,
-                                  marginLeft: 6,
+                                  marginLeft: 8,
                                 }}
                               >
-                                <Text style={{ fontSize: 9, fontWeight: '800', color: '#1e40af' }}>
+                                <Text style={{ fontSize: 12, fontWeight: '800', color: '#1e40af' }}>
                                   DEFAULT
                                 </Text>
                               </View>
                             )}
                           </View>
-                          <Text style={{ fontSize: 11, fontWeight: '500', color: '#64748b' }}>
+                          <Text style={{ fontSize: 12, fontWeight: '500', color: '#64748b' }}>
                             {dept.description}
                           </Text>
                         </View>
@@ -552,11 +502,11 @@ export default function AdminNotificationScreen() {
             </View>
 
             {/* SECTION: TIME OF DELETION (WITH 24HRS AS DEFAULT) */}
-            <View style={{ marginBottom: 26 }}>
+            <View style={{ marginBottom: 24 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                   <Timer size={16} color="#7c3aed" />
-                  <Text style={{ fontSize: 13, fontWeight: '800', color: '#0f172a', marginLeft: 6 }}>
+                  <Text style={{ fontSize: 14, fontWeight: '800', color: '#0f172a', marginLeft: 8 }}>
                     Time of Deletion (Expiry) *
                   </Text>
                 </View>
@@ -564,17 +514,17 @@ export default function AdminNotificationScreen() {
                   style={{
                     backgroundColor: '#f3e8ff',
                     paddingHorizontal: 8,
-                    paddingVertical: 2,
+                    paddingVertical: 4,
                     borderRadius: 8,
                   }}
                 >
-                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#7c3aed' }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#7c3aed' }}>
                     {effectiveHours} Hours
                   </Text>
                 </View>
               </View>
 
-              <Text style={{ fontSize: 11, fontWeight: '500', color: '#64748b', marginBottom: 10 }}>
+              <Text style={{ fontSize: 12, fontWeight: '500', color: '#64748b', marginBottom: 12 }}>
                 Select when this notification should be permanently purged. Default is 24 hours.
               </Text>
 
@@ -614,15 +564,15 @@ export default function AdminNotificationScreen() {
                         <View
                           style={{
                             backgroundColor: isSelected ? '#ffffff' : '#f1f5f9',
-                            paddingHorizontal: 5,
+                            paddingHorizontal: 4,
                             paddingVertical: 1,
                             borderRadius: 6,
-                            marginLeft: 5,
+                            marginLeft: 4,
                           }}
                         >
                           <Text
                             style={{
-                              fontSize: 9,
+                              fontSize: 12,
                               fontWeight: '900',
                               color: isSelected ? '#7c3aed' : '#64748b',
                             }}
@@ -671,7 +621,7 @@ export default function AdminNotificationScreen() {
                     borderColor: '#d8b4fe',
                   }}
                 >
-                  <Text style={{ fontSize: 12, fontWeight: '700', color: '#6b21a8', marginBottom: 6 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: '#6b21a8', marginBottom: 8 }}>
                     Specify Custom Deletion Duration:
                   </Text>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -695,7 +645,7 @@ export default function AdminNotificationScreen() {
                         color: '#0f172a',
                       }}
                     />
-                    <Text style={{ fontSize: 13, fontWeight: '700', color: '#6b21a8' }}>
+                    <Text style={{ fontSize: 14, fontWeight: '700', color: '#6b21a8' }}>
                       Hours from now
                     </Text>
                   </View>
@@ -725,14 +675,14 @@ export default function AdminNotificationScreen() {
               {sending ? (
                 <>
                   <ActivityIndicator size="small" color="#ffffff" />
-                  <Text style={{ fontSize: 15, fontWeight: '800', color: '#ffffff', marginLeft: 8 }}>
+                  <Text style={{ fontSize: 16, fontWeight: '800', color: '#ffffff', marginLeft: 8 }}>
                     Broadcasting...
                   </Text>
                 </>
               ) : (
                 <>
                   <Send size={18} color="#ffffff" strokeWidth={2.5} />
-                  <Text style={{ fontSize: 15, fontWeight: '800', color: '#ffffff', marginLeft: 8 }}>
+                  <Text style={{ fontSize: 16, fontWeight: '800', color: '#ffffff', marginLeft: 8 }}>
                     Send Notification
                   </Text>
                 </>

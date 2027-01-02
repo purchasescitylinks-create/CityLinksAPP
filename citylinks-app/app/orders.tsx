@@ -5,17 +5,14 @@ import {
   TouchableOpacity,
   Modal,
   Pressable,
-  Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
-  ArrowLeft,
   Package,
   User,
   ChevronDown,
   ShoppingCart,
-  Store,
   Sparkles,
 } from 'lucide-react-native';
 import { useToast } from '../context/ToastContext';
@@ -31,6 +28,7 @@ import { CustomerBookings } from '../components/services/CustomerBookings';
 import { ListSkeleton } from '../components/ui/Skeleton';
 import { ServiceBooking } from '../services/bookings';
 import { AppOrder, errorOf } from '../services/orders';
+import { ScreenHeader } from '../components/ui/ScreenHeader';
 
 export default function OrdersScreen() {
   const { showError } = useToast();
@@ -77,28 +75,7 @@ export default function OrdersScreen() {
     <View className="flex-1 bg-white">
       <SafeAreaView edges={['top']} className="bg-white">
         {/* Top Navigation Bar with Logo + My Orders and User Avatar */}
-        <View className="flex-row items-center justify-between px-4 py-3 bg-white border-b border-slate-100">
-          <View className="flex-row items-center">
-            <TouchableOpacity activeOpacity={0.8} onPress={() => router.push('/')}>
-              <Image
-                source={require('../assets/images/logo.png')}
-                style={{ width: 36, height: 36 }}
-                resizeMode="contain"
-              />
-            </TouchableOpacity>
-            <View className="ml-2.5">
-              <Text className="text-lg font-extrabold text-slate-900 tracking-tight">
-                {activeShopName ? `${activeShopName} Orders` : 'My Orders'}
-              </Text>
-              {activeShopName && (
-                <Text className="text-[10px] text-slate-500 font-medium">
-                  Store orders dashboard
-                </Text>
-              )}
-            </View>
-          </View>
-
-          {/* User Avatar with Dropdown */}
+        <ScreenHeader title={activeShopName ? `${activeShopName} Orders` : 'My Orders'} hint={services ? `${bookings.length} booking${bookings.length === 1 ? '' : 's'}` : `${orders.length}${more ? '+' : ''} order${orders.length === 1 ? '' : 's'}`} right={
           <TouchableOpacity
             activeOpacity={0.8}
             onPress={() => setShowUserMenu(!showUserMenu)}
@@ -110,9 +87,9 @@ export default function OrdersScreen() {
               email={userData?.email}
               size={34}
             />
-            <ChevronDown size={16} color="#64748b" className="ml-1" />
+            <ChevronDown size={16} color="#64748b" style={{ marginLeft: 4 }} />
           </TouchableOpacity>
-        </View>
+        } />
       </SafeAreaView>
 
       {/* Main Content Area */}
@@ -121,29 +98,11 @@ export default function OrdersScreen() {
           refreshing={refreshing || booked.refreshing}
           onRefresh={services ? booked.refresh : handleRefresh}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ flexGrow: 1, paddingBottom: 40 }}
+          contentContainerStyle={{ flexGrow: 1, paddingBottom: 32 }}
           className="flex-1 px-4 pt-3"
         >
-          {/* Back Link with Arrow & Subtitle */}
-          <View className="flex-row items-center justify-between mb-3">
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={() => router.back()}
-              className="flex-row items-center self-start py-1"
-            >
-              <ArrowLeft size={17} color="#1e293b" />
-              <Text className="ml-2 text-sm font-semibold text-slate-800">
-                Back
-              </Text>
-            </TouchableOpacity>
-
-            <Text className="text-slate-600 text-xs">
-              {services ? `${bookings.length} booking${bookings.length === 1 ? '' : 's'}` : `${orders.length}${more ? '+' : ''} order${orders.length === 1 ? '' : 's'}`}
-            </Text>
-          </View>
-
           {!activeShopId && (
-            <View className="flex-row bg-slate-200 rounded-xl p-1 mb-3.5">
+            <View className="flex-row bg-slate-200 rounded-xl p-1 mb-3">
               {[['orders', 'Orders'], ['services', 'Services']].map(([id, name]) => (
                 <TouchableOpacity
                   key={id} accessibilityRole="tab" accessibilityState={{ selected: tab === id }} activeOpacity={0.8} onPress={() => setTab(id)}
@@ -164,7 +123,7 @@ export default function OrdersScreen() {
               <View className="w-20 h-20 items-center justify-center mb-4 bg-slate-100 rounded-full">
                 <Package size={44} color="#64748b" strokeWidth={1.5} />
               </View>
-              <Text className="text-lg font-bold text-slate-800 mb-1.5 text-center">
+              <Text className="text-base font-bold text-slate-800 mb-2 text-center">
                 No orders yet
               </Text>
               <Text className="text-xs text-slate-500 text-center mb-6 px-6">
@@ -183,7 +142,7 @@ export default function OrdersScreen() {
               </TouchableOpacity>
             </View>
           ) : (
-            <View className="gap-y-3.5">
+            <View className="gap-y-3">
               {orders.map((order) => (
                 <CustomerOrderCard key={order.id} order={order} step={step} onReceived={handleReceiveOrder} onEnlarge={setEnlargedImage} />
               ))}
@@ -235,14 +194,14 @@ export default function OrdersScreen() {
                   shadowRadius: 8,
                 }}
               >
-                <Text style={{ fontSize: 44 }}>🎉</Text>
+                <Text style={{ fontSize: 24 }}>🎉</Text>
               </View>
 
-              <Text style={{ fontSize: 20, fontWeight: '900', color: '#0f172a', textAlign: 'center', marginBottom: 6 }}>
+              <Text style={{ fontSize: 24, fontWeight: '900', color: '#0f172a', textAlign: 'center', marginBottom: 8 }}>
                 Order Received! 🎉
               </Text>
 
-              <Text style={{ fontSize: 13, color: '#475569', textAlign: 'center', lineHeight: 19, marginBottom: 18, paddingHorizontal: 4 }}>
+              <Text style={{ fontSize: 14, color: '#475569', textAlign: 'center', lineHeight: 20, marginBottom: 16, paddingHorizontal: 4 }}>
                 Thank you for shopping with <Text style={{ fontWeight: 'bold', color: '#16a34a' }}>CityLinks</Text>! We hope you loved your order from{' '}
                 <Text style={{ fontWeight: 'bold', color: '#0f172a' }}>
                   {receivedOrderDetails?.shopName || 'the store'}
@@ -251,20 +210,20 @@ export default function OrdersScreen() {
               </Text>
 
               {/* Call-to-action suggestions: More shopping & other services */}
-              <View style={{ width: '100%', backgroundColor: '#f8fafc', borderRadius: 16, padding: 12, marginBottom: 18, borderWidth: 1, borderColor: '#e2e8f0' }}>
+              <View style={{ width: '100%', backgroundColor: '#f8fafc', borderRadius: 16, padding: 12, marginBottom: 16, borderWidth: 1, borderColor: '#e2e8f0' }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
                   <Sparkles size={14} color="#f59e0b" />
-                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#0f172a', marginLeft: 4 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginLeft: 4 }}>
                     DISCOVER MORE ON CITYLINKS
                   </Text>
                 </View>
-                <Text style={{ fontSize: 11, color: '#64748b', lineHeight: 16 }}>
+                <Text style={{ fontSize: 12, color: '#64748b', lineHeight: 16 }}>
                   Continue shopping local deals or explore our digital amenities, transports, and professional services across Haveri.
                 </Text>
               </View>
 
               {/* Action Buttons */}
-              <View style={{ width: '100%', gap: 10 }}>
+              <View style={{ width: '100%', gap: 8 }}>
                 {/* Shop More Button */}
                 <TouchableOpacity
                   activeOpacity={0.85}
@@ -275,7 +234,7 @@ export default function OrdersScreen() {
                   style={{
                     backgroundColor: '#2563eb',
                     borderRadius: 14,
-                    paddingVertical: 13,
+                    paddingVertical: 12,
                     alignItems: 'center',
                     justifyContent: 'center',
                     flexDirection: 'row',
@@ -286,7 +245,7 @@ export default function OrdersScreen() {
                   }}
                 >
                   <ShoppingCart size={16} color="#ffffff" />
-                  <Text style={{ color: '#ffffff', fontWeight: '800', fontSize: 13, marginLeft: 8 }}>
+                  <Text style={{ color: '#ffffff', fontWeight: '800', fontSize: 14, marginLeft: 8 }}>
                     Shop More Local Products
                   </Text>
                 </TouchableOpacity>
@@ -300,7 +259,7 @@ export default function OrdersScreen() {
                   }}
                   style={{
                     backgroundColor: '#f1f5f9',
-                    borderRadius: 14,
+                    borderRadius: 12,
                     paddingVertical: 12,
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -308,7 +267,7 @@ export default function OrdersScreen() {
                     borderColor: '#cbd5e1',
                   }}
                 >
-                  <Text style={{ color: '#334155', fontWeight: '800', fontSize: 13 }}>
+                  <Text style={{ color: '#334155', fontWeight: '800', fontSize: 14 }}>
                     Explore Other Services 🚀
                   </Text>
                 </TouchableOpacity>
@@ -323,7 +282,7 @@ export default function OrdersScreen() {
                     justifyContent: 'center',
                   }}
                 >
-                  <Text style={{ color: '#94a3b8', fontWeight: '700', fontSize: 12 }}>
+                  <Text style={{ color: '#64748b', fontWeight: '700', fontSize: 12 }}>
                     Close
                   </Text>
                 </TouchableOpacity>
@@ -390,8 +349,8 @@ export default function OrdersScreen() {
                   </Text>
                 </View>
                 {cartCount > 0 && (
-                  <View style={{ backgroundColor: '#2563eb', borderRadius: 10, paddingHorizontal: 7, paddingVertical: 1.5 }}>
-                    <Text style={{ color: '#ffffff', fontSize: 11, fontWeight: '700' }}>
+                  <View style={{ backgroundColor: '#2563eb', borderRadius: 12, paddingHorizontal: 8, paddingVertical: 1.5 }}>
+                    <Text style={{ color: '#ffffff', fontSize: 12, fontWeight: '700' }}>
                       {cartCount}
                     </Text>
                   </View>

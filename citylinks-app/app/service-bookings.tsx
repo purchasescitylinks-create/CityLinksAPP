@@ -36,7 +36,7 @@ export default function ServiceBookingsScreen() {
   return (
     <SafeAreaView edges={['top', 'bottom']} className="flex-1 bg-white">
       <ScreenHeader title="Bookings" hint="Enter the customer's start code at the door, and their finish code when the work is done" home="/manual-service-dashboard" />
-      <RefreshableScrollView refreshing={refreshing} onRefresh={refresh} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 40 }} className="flex-1 bg-[#f8fafc]">
+      <RefreshableScrollView refreshing={refreshing} onRefresh={refresh} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 32 }} className="flex-1 bg-[#f8fafc]">
         <HoursNotice />
         <View className="self-start mb-3"><ActionButton kind="plain" icon={Clock} label="Working Hours" onPress={() => router.push('/working-hours' as any)} /></View>
         {waiting > 0 && <Text className="text-sm font-bold text-slate-900 mb-3">{waiting} {waiting === 1 ? 'request waits' : 'requests wait'} for your answer</Text>}
@@ -49,7 +49,7 @@ export default function ServiceBookingsScreen() {
         ) : bookings.map((booking) => {
           const busy = step.busy === booking.id;
           return (
-            <View key={booking.id} className="bg-white rounded-2xl p-4 border border-slate-200 mb-3.5">
+            <View key={booking.id} className="bg-white rounded-2xl p-4 border border-slate-200 mb-3">
               <BookingTop booking={booking} who={`${booking.userName ?? 'Customer'} • ${booking.priceLabel}`} extra={`${booking.distanceKm} km away`} />
               {booking.status === 'REQUESTED' && !!booking.answerBy && (
                 <Notice>{`Answer by ${dayTimeOf(booking.answerBy)}, or the request goes to another worker. You see the address and phone number after you accept.`}</Notice>

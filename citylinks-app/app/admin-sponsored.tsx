@@ -11,9 +11,8 @@ import {
   Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
+
 import {
-  ChevronLeft,
   Sparkles,
   Store,
   Wrench,
@@ -32,6 +31,7 @@ import { getShopCoverImage } from './shop-detail';
 import { AskSheet, Question } from '../components/orders/OrderParts';
 import { errorOf } from '../services/orders';
 import { AppRefreshControl } from '../components/ui/RefreshableScrollView';
+import { HeaderButton, ScreenHeader } from '../components/ui/ScreenHeader';
 
 export interface ShopRecord {
   id: string;
@@ -292,35 +292,7 @@ export default function AdminSponsoredScreen() {
     <View style={styles.container}>
       <SafeAreaView edges={['top']} style={styles.headerSafeArea}>
         {/* Top Header */}
-        <View style={styles.headerRow}>
-          <TouchableOpacity
-            onPress={() => router.back()}
-            activeOpacity={0.7}
-            style={styles.backButton}
-          >
-            <ChevronLeft size={22} color="#1e293b" />
-          </TouchableOpacity>
-
-          <View style={{ flex: 1, marginRight: 8 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <Sparkles size={17} color="#d97706" />
-              <Text style={styles.headerTitle} numberOfLines={1}>
-                Sponsored & Featured
-              </Text>
-            </View>
-            <Text style={styles.headerSubtitle} numberOfLines={1}>
-              Super Admin Console • Homepage
-            </Text>
-          </View>
-
-          <TouchableOpacity
-            onPress={onRefresh}
-            activeOpacity={0.7}
-            style={styles.refreshButton}
-          >
-            <RefreshCw size={17} color="#d97706" />
-          </TouchableOpacity>
-        </View>
+        <ScreenHeader title="Sponsored & Featured" hint="Super Admin Console • Homepage" right={<HeaderButton label="Refresh" icon={RefreshCw} onPress={onRefresh} />} />
 
         {/* Stats Summary Bar - 3 balanced metric pill tiles */}
         <View style={styles.statsBar}>
@@ -468,7 +440,7 @@ export default function AdminSponsoredScreen() {
           <ScrollView
             style={{ flex: 1 }}
             showsVerticalScrollIndicator={false}
-            contentContainerStyle={{ paddingBottom: 50, paddingTop: 2 }}
+            contentContainerStyle={{ paddingBottom: 50, paddingTop: 4 }}
             refreshControl={
               <AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
             }
@@ -542,7 +514,7 @@ export default function AdminSponsoredScreen() {
                       {/* Bottom Action Strip: Status Badge on left, Toggle Button on right */}
                       <View style={styles.shopCardFooter}>
                         {/* Status Badge */}
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                           <View
                             style={[
                               styles.badge,
@@ -692,7 +664,7 @@ export default function AdminSponsoredScreen() {
                         </View>
 
                         {/* Dual Toggle Action Buttons */}
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                           {/* 1. Toggle Sponsored */}
                           <TouchableOpacity
                             activeOpacity={0.8}
@@ -765,46 +737,6 @@ const styles = StyleSheet.create({
   headerSafeArea: {
     backgroundColor: '#ffffff',
   },
-  headerRow: {
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 10,
-    backgroundColor: '#ffffff',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  backButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: '#f1f5f9',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 10,
-  },
-  headerTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#0f172a',
-    marginLeft: 6,
-  },
-  headerSubtitle: {
-    fontSize: 11,
-    color: '#64748b',
-    fontWeight: '500',
-    marginTop: 1,
-  },
-  refreshButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: '#fffbeb',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: '#fde68a',
-  },
   statsBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -824,9 +756,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#ffffff',
-    paddingVertical: 5,
-    paddingHorizontal: 6,
-    borderRadius: 10,
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: '#fef3c7',
   },
@@ -834,30 +766,30 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    marginRight: 5,
+    marginRight: 4,
   },
   statCount: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
     color: '#0f172a',
     marginRight: 4,
   },
   statLabel: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '600',
     color: '#64748b',
   },
   tabBar: {
     flexDirection: 'row',
     paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingVertical: 12,
     backgroundColor: '#ffffff',
     borderBottomWidth: 1,
     borderBottomColor: '#f1f5f9',
   },
   tabButton: {
     flex: 1,
-    paddingVertical: 9,
+    paddingVertical: 8,
     borderRadius: 12,
     flexDirection: 'row',
     alignItems: 'center',
@@ -875,20 +807,20 @@ const styles = StyleSheet.create({
     backgroundColor: '#f1f5f9',
   },
   tabButtonText: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '700',
-    marginLeft: 6,
+    marginLeft: 8,
   },
   contentArea: {
     flex: 1,
     paddingHorizontal: 16,
-    paddingTop: 10,
+    paddingTop: 12,
   },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#ffffff',
-    borderRadius: 14,
+    borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderWidth: 1,
@@ -897,7 +829,7 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '500',
     color: '#1e293b',
     marginLeft: 8,
@@ -912,17 +844,17 @@ const styles = StyleSheet.create({
   filterPillsScroll: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 2,
+    paddingHorizontal: 4,
     height: 38,
   },
   filterPill: {
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     height: 34,
     borderRadius: 17,
     borderWidth: 1.5,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 6,
+    marginRight: 8,
   },
   filterPillActive: {
     backgroundColor: '#0f172a',
@@ -953,8 +885,8 @@ const styles = StyleSheet.create({
   },
   emptyCard: {
     backgroundColor: '#ffffff',
-    borderRadius: 20,
-    padding: 30,
+    borderRadius: 16,
+    padding: 32,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
@@ -962,10 +894,10 @@ const styles = StyleSheet.create({
     marginTop: 16,
   },
   emptyTitle: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '700',
     color: '#334155',
-    marginTop: 10,
+    marginTop: 12,
   },
   emptySubtitle: {
     fontSize: 12,
@@ -979,7 +911,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
     borderRadius: 16,
     padding: 12,
-    marginBottom: 10,
+    marginBottom: 12,
     borderWidth: 1,
     shadowColor: '#0f172a',
     shadowOffset: { width: 0, height: 1 },
@@ -1027,7 +959,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   shopName: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '700',
     color: '#0f172a',
     flex: 1,
@@ -1035,7 +967,7 @@ const styles = StyleSheet.create({
   shopMeta: {
     fontSize: 12,
     color: '#64748b',
-    marginTop: 2,
+    marginTop: 4,
   },
   shopCategoryHighlight: {
     fontWeight: '700',
@@ -1047,37 +979,37 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   shopRating: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: '#d97706',
   },
   shopDot: {
     color: '#cbd5e1',
-    marginHorizontal: 5,
+    marginHorizontal: 4,
   },
   shopPhone: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#64748b',
   },
   shopCardFooter: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: 10,
-    marginTop: 10,
+    paddingTop: 12,
+    marginTop: 12,
     borderTopWidth: 1,
     borderTopColor: '#f1f5f9',
   },
   verifiedBadge: {
     backgroundColor: '#eff6ff',
     paddingHorizontal: 8,
-    paddingVertical: 2.5,
+    paddingVertical: 4,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: '#dbeafe',
   },
   verifiedBadgeText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
     color: '#2563eb',
   },
@@ -1087,7 +1019,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
     borderRadius: 16,
     padding: 12,
-    marginBottom: 10,
+    marginBottom: 12,
     borderWidth: 1,
     shadowColor: '#0f172a',
     shadowOffset: { width: 0, height: 1 },
@@ -1114,10 +1046,10 @@ const styles = StyleSheet.create({
   serviceIconBox: {
     width: 38,
     height: 38,
-    borderRadius: 10,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 10,
+    marginRight: 8,
     borderWidth: 1,
   },
   serviceIconSponsored: {
@@ -1138,9 +1070,9 @@ const styles = StyleSheet.create({
     color: '#0f172a',
   },
   serviceSubtitle: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#64748b',
-    marginTop: 2,
+    marginTop: 4,
   },
   serviceFooterRow: {
     flexDirection: 'row',
@@ -1157,10 +1089,10 @@ const styles = StyleSheet.create({
   },
   serviceDot: {
     color: '#cbd5e1',
-    marginHorizontal: 5,
+    marginHorizontal: 4,
   },
   serviceRating: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     color: '#475569',
   },
@@ -1168,7 +1100,7 @@ const styles = StyleSheet.create({
   /* COMMON BADGES & BUTTONS */
   badge: {
     paddingHorizontal: 8,
-    paddingVertical: 2.5,
+    paddingVertical: 4,
     borderRadius: 12,
     borderWidth: 1,
   },
@@ -1185,13 +1117,13 @@ const styles = StyleSheet.create({
     borderColor: '#e2e8f0',
   },
   badgeText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '800',
   },
   toggleBtn: {
     paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 10,
+    paddingVertical: 8,
+    borderRadius: 12,
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
@@ -1205,14 +1137,14 @@ const styles = StyleSheet.create({
     borderColor: '#0f172a',
   },
   toggleBtnText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: '#ffffff',
-    marginLeft: 3,
+    marginLeft: 4,
   },
   actionBtn: {
-    paddingHorizontal: 9,
-    paddingVertical: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
     borderRadius: 8,
     flexDirection: 'row',
     alignItems: 'center',
@@ -1235,9 +1167,9 @@ const styles = StyleSheet.create({
     borderColor: '#334155',
   },
   actionBtnText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
     color: '#ffffff',
-    marginLeft: 3,
+    marginLeft: 4,
   },
 });

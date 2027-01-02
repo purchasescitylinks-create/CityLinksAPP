@@ -14,7 +14,7 @@ function Message({ title, text, tone, children }: { title: string; text: string;
   return (
     <Notice tone={tone}>
       <Text className="text-sm font-extrabold text-slate-900">{title}</Text>
-      <Text className="text-xs text-slate-700 leading-4 mt-0.5">{text}</Text>
+      <Text className="text-xs text-slate-700 leading-4 mt-1">{text}</Text>
       {children}
     </Notice>
   );
@@ -75,7 +75,7 @@ function ShopLicence({ shop, due, onSent }: { shop: ShopItem; due: boolean; onSe
   return (
     <View className="bg-white rounded-2xl border border-slate-200 p-4 mb-4">
       <Text className="text-sm font-extrabold text-slate-900">Food Licence (FSSAI)</Text>
-      <Text className="text-xs text-slate-600 mt-0.5 mb-3 leading-4">
+      <Text className="text-xs text-slate-600 mt-1 mb-3 leading-4">
         {foodLicence
           ? `${foodLicence}${foodLicenceExpiry ? `, ${daysLeft(foodLicenceExpiry) < 0 ? 'ended on' : 'valid until'} ${dayOf(foodLicenceExpiry)}` : ''}`
           : 'Needed if you sell food, groceries or drinks. Our team checks it.'}

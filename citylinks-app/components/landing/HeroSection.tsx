@@ -17,7 +17,7 @@ const HeroSection = () => {
 
       <Animated.Text 
         entering={FadeInUp.delay(200).duration(600)}
-        className="text-4xl sm:text-5xl md:text-6xl font-bold tracking-tight mb-6 text-foreground text-center"
+        className="text-2xl sm:text-2xl md:text-2xl font-bold tracking-tight mb-6 text-foreground text-center"
       >
         Welcome to{' '}
         <Text className="text-primary">CityLinks</Text>
@@ -25,7 +25,7 @@ const HeroSection = () => {
 
       <Animated.Text 
         entering={FadeInUp.delay(300).duration(600)}
-        className="text-lg md:text-xl text-muted-foreground text-center max-w-2xl"
+        className="text-base md:text-base text-muted-foreground text-center max-w-2xl"
       >
         Connecting customers, merchants, service providers, and administrators in one unified hyperlocal marketplace.
       </Animated.Text>

@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
-import { ArrowLeft, MapPin, Phone, Truck } from 'lucide-react-native';
+
+import { MapPin, Phone, Truck } from 'lucide-react-native';
 import RefreshableScrollView from '../components/ui/RefreshableScrollView';
 import { ActionButton, AskSheet, Cancelled, CodeEntry, Notice, OlderButton, OrderItems, OrderProgress, Question, StatusBadge } from '../components/orders/OrderParts';
 import { useLiveOrders, useOrderStep } from '../hooks/useLiveOrders';
 import { AppOrder, call, comesBack, dateOf, directions, NOT_DELIVERED } from '../services/orders';
+import { ScreenHeader } from '../components/ui/ScreenHeader';
 
 function DeliveryCard({ order, step }: { order: AppOrder; step: ReturnType<typeof useOrderStep> }) {
   const [question, setQuestion] = useState<Question | null>(null);
@@ -27,18 +28,18 @@ function DeliveryCard({ order, step }: { order: AppOrder; step: ReturnType<typeo
   });
 
   return (
-    <View className="bg-white rounded-2xl p-4 border border-slate-200 mb-3.5">
+    <View className="bg-white rounded-2xl p-4 border border-slate-200 mb-3">
       <View className="flex-row items-start justify-between">
         <View className="flex-1 mr-2">
           <Text className="font-extrabold text-base text-slate-900">{order.shopName}</Text>
-          <Text className="text-[11px] text-slate-600 mt-0.5">#{order.id} • {dateOf(order)}</Text>
+          <Text className="text-xs text-slate-600 mt-1">#{order.id} • {dateOf(order)}</Text>
         </View>
         <StatusBadge order={order} />
       </View>
       <OrderProgress order={order} />
       <Cancelled order={order} />
 
-      <View className="bg-slate-50 border border-slate-200 rounded-xl p-3 mb-1 gap-y-1.5">
+      <View className="bg-slate-50 border border-slate-200 rounded-xl p-3 mb-1 gap-y-2">
         <Text className="text-xs text-slate-600">Pick up at <Text className="font-bold text-slate-900">{shopAddress || shop}</Text></Text>
         {status === 'READY' && <Text className="text-xs text-slate-600">Deliver to: shown after you enter the pickup OTP</Text>}
         {status === 'DISPATCHED' && <Text className="text-xs text-slate-600">Deliver to <Text className="font-bold text-slate-900">{order.userName}, {order.userAddress}</Text></Text>}
@@ -85,16 +86,8 @@ export default function DeliveriesScreen() {
   const step = useOrderStep(reload);
   return (
     <SafeAreaView edges={['top', 'bottom']} className="flex-1 bg-white">
-      <View className="flex-row items-center px-4 py-3 border-b border-slate-100">
-        <TouchableOpacity accessibilityLabel="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/transport-dashboard' as any))} className="p-2 -ml-2">
-          <ArrowLeft size={20} color="#1e293b" />
-        </TouchableOpacity>
-        <View className="flex-1 ml-1.5">
-          <Text className="text-lg font-extrabold text-slate-900">Deliveries</Text>
-          <Text className="text-[11px] text-slate-600">Pick up at the shop, then bring the order to the customer</Text>
-        </View>
-      </View>
-      <RefreshableScrollView keyboardShouldPersistTaps="handled" refreshing={refreshing} onRefresh={refresh} contentContainerStyle={{ flexGrow: 1, paddingBottom: 40 }} className="flex-1 bg-[#f8fafc] px-4 pt-3.5">
+      <ScreenHeader title="Deliveries" hint="Pick up at the shop, then bring the order to the customer" home="/transport-dashboard" />
+      <RefreshableScrollView keyboardShouldPersistTaps="handled" refreshing={refreshing} onRefresh={refresh} contentContainerStyle={{ flexGrow: 1, paddingBottom: 32 }} className="flex-1 bg-[#f8fafc] px-4 pt-4">
         {loading ? <ActivityIndicator size="large" color="#2563eb" style={{ marginTop: 60 }} /> : orders.length === 0 ? (
           <View className="items-center py-16 px-6">
             <Truck size={40} color="#94a3b8" />

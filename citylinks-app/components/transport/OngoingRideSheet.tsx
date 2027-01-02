@@ -80,7 +80,7 @@ export const OngoingRideSheet: React.FC<OngoingRideSheetProps> = ({
         </View>
       ) : (
         <View style={styles.ongoingTripCard}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Car size={16} color="#2563eb" />
             <Text style={styles.ongoingTripTitle}>Ride In Progress</Text>
           </View>
@@ -147,8 +147,8 @@ export const OngoingRideSheet: React.FC<OngoingRideSheetProps> = ({
 const styles = StyleSheet.create({
   sheetContainer: {
     backgroundColor: '#ffffff',
-    paddingHorizontal: 20,
-    paddingTop: 10,
+    paddingHorizontal: 16,
+    paddingTop: 12,
     paddingBottom: 64 + 16 + BOTTOM, // above the menu of the ride screen
     gap: 12,
   },
@@ -162,16 +162,16 @@ const styles = StyleSheet.create({
   },
   destinationReachedCard: {
     backgroundColor: '#ecfdf5',
-    borderRadius: 18,
-    padding: 14,
+    borderRadius: 16,
+    padding: 16,
     borderWidth: 1.5,
     borderColor: '#a7f3d0',
-    marginBottom: 2,
+    marginBottom: 4,
   },
   reachedTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
     marginBottom: 4,
   },
   greenDotPulse: {
@@ -186,7 +186,7 @@ const styles = StyleSheet.create({
     color: '#065f46',
   },
   reachedSubText: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '600',
     color: '#047857',
     lineHeight: 16,
@@ -210,9 +210,9 @@ const styles = StyleSheet.create({
   },
   fareBadge: {
     backgroundColor: '#10b981',
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     paddingVertical: 4,
-    borderRadius: 10,
+    borderRadius: 12,
   },
   fareBadgeText: {
     fontSize: 14,
@@ -225,7 +225,7 @@ const styles = StyleSheet.create({
     padding: 12,
     borderWidth: 1,
     borderColor: '#e2e8f0',
-    marginBottom: 2,
+    marginBottom: 4,
   },
   ongoingTripTitle: {
     fontSize: 12,
@@ -233,15 +233,15 @@ const styles = StyleSheet.create({
     color: '#1e293b',
   },
   ongoingTripSub: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '500',
     color: '#64748b',
-    marginTop: 2,
+    marginTop: 4,
   },
   completeBtn: {
     backgroundColor: '#eff6ff',
-    borderRadius: 18,
-    paddingVertical: 14,
+    borderRadius: 16,
+    paddingVertical: 16,
     borderWidth: 1.5,
     borderColor: '#bfdbfe',
     flexDirection: 'row',
@@ -269,7 +269,7 @@ const styles = StyleSheet.create({
   sosBtn: {
     backgroundColor: '#dc2626',
     borderRadius: 18,
-    paddingVertical: 14,
+    paddingVertical: 16,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -287,8 +287,8 @@ const styles = StyleSheet.create({
   },
   messageBtn: {
     backgroundColor: '#eff6ff',
-    borderRadius: 18,
-    paddingVertical: 13,
+    borderRadius: 16,
+    paddingVertical: 12,
     borderWidth: 1.5,
     borderColor: '#bfdbfe',
     flexDirection: 'row',

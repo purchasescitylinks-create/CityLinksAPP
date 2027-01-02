@@ -14,7 +14,7 @@ export function HoursNotice() {
   return (
     <Notice>
       <Text className="text-sm font-extrabold text-slate-900">Customers cannot book you yet</Text>
-      <Text className="text-xs text-slate-700 mt-0.5 mb-2.5 leading-4">Set your working hours and the place you start from.</Text>
+      <Text className="text-xs text-slate-700 mt-1 mb-2 leading-4">Set your working hours and the place you start from.</Text>
       <View className="self-start"><ActionButton label="Set Working Hours" onPress={() => router.push('/working-hours' as any)} /></View>
     </Notice>
   );

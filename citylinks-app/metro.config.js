@@ -23,4 +23,5 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
   return (defaultResolve ?? context.resolveRequest)(context, moduleName, platform);
 };
 
-module.exports = withNativeWind(config, { input: "./app/global.css" });
+// 1 rem is 16, as on the website, so p-4 is the same 16 as a padding of 16 in code (the default here is 14).
+module.exports = withNativeWind(config, { input: "./app/global.css", inlineRem: 16 });

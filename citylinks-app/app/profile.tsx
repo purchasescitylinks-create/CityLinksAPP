@@ -17,13 +17,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 import { WEB_PAGES, webPage } from '../services/webPages';
 import { 
-  ArrowLeft, 
   User, 
   CreditCard, 
   ShieldCheck, 
   X, 
   Check, 
-  Phone, 
   MapPin,
   Trash2,
   AlertTriangle,
@@ -40,7 +38,10 @@ import { useApp } from '../context/AppContext';
 import { AppRefreshControl } from '../components/ui/RefreshableScrollView';
 import { useProfile, UserProfile } from '../queries/marketplaceQueries';
 import { UserAvatar } from '../components/ui/UserAvatar';
+import { AddressSheet } from '../components/addresses/AddressSheet';
+import { useAddresses } from '../services/addresses';
 import { BOTTOM } from '../utils/insets';
+import { ScreenHeader } from '../components/ui/ScreenHeader';
 
 /** Sign-up asks for the full name only, so first and last name come from it until the profile is saved. */
 const nameParts = (p?: { firstName?: string | null; lastName?: string | null; fullName?: string | null } | null) => {
@@ -64,6 +65,8 @@ export default function ProfileScreen() {
     deleteAccount 
   } = useProfile();
 
+  const saved = useAddresses();
+  const [addressesOpen, setAddressesOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [editModalVisible, setEditModalVisible] = useState(false);
   const [deleteModalVisible, setDeleteModalVisible] = useState(false);
@@ -288,23 +291,7 @@ export default function ProfileScreen() {
     <View className="flex-1 bg-white">
       <SafeAreaView edges={['top']} className="bg-white">
         {/* Top Header */}
-        <View className="px-5 pt-3 pb-4 bg-white">
-        <View className="flex-row items-center mb-1">
-          <TouchableOpacity 
-            activeOpacity={0.7}
-            onPress={() => router.back()}
-            className="w-9 h-9 rounded-full bg-white items-center justify-center mr-3 shadow-sm"
-          >
-            <ArrowLeft size={20} color="#1e293b" />
-          </TouchableOpacity>
-          <Text className="text-2xl font-bold text-slate-900 tracking-tight">
-            My Profile
-          </Text>
-        </View>
-        <Text className="text-slate-500 text-sm ml-12">
-          Manage your personal information
-        </Text>
-      </View>
+        <ScreenHeader title="My Profile" hint="Manage your personal information" />
       </SafeAreaView>
 
       <SafeAreaView edges={['bottom']} className="flex-1 bg-[#f4f6fc]">
@@ -316,7 +303,7 @@ export default function ProfileScreen() {
         </View>
       ) : (
         <ScrollView keyboardShouldPersistTaps="handled" 
-          contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 40 }}
+          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32 }}
           showsVerticalScrollIndicator={false}
           refreshControl={
             <AppRefreshControl
@@ -326,7 +313,7 @@ export default function ProfileScreen() {
           }
         >
           {/* Card 1: User Banner */}
-          <View className="bg-white rounded-3xl p-5 mb-4 shadow-sm border border-slate-100 flex-row items-center">
+          <View className="bg-white rounded-2xl p-4 mb-4 shadow-sm border border-slate-100 flex-row items-center">
             <UserAvatar
               avatarUrl={profile?.avatarUrl}
               name={displayName}
@@ -336,24 +323,24 @@ export default function ProfileScreen() {
               style={{ marginRight: 16 }}
             />
             <View className="flex-1 justify-center">
-              <View className="flex-row items-center flex-wrap gap-1.5 mb-0.5">
-                <Text className="text-lg font-bold text-slate-900" numberOfLines={1}>
+              <View className="flex-row items-center flex-wrap gap-2 mb-1">
+                <Text className="text-base font-bold text-slate-900" numberOfLines={1}>
                   {displayName}
                 </Text>
-                <View className="bg-indigo-50 border border-indigo-200/60 rounded-full px-2 py-0.5">
-                  <Text className="text-[10px] font-bold text-indigo-700 uppercase tracking-wider">
+                <View className="bg-indigo-50 border border-indigo-200/60 rounded-full px-2 py-1">
+                  <Text className="text-xs font-bold text-indigo-700">
                     {formatRole(profile?.role)}
                   </Text>
                 </View>
               </View>
-              <Text className="text-slate-500 text-sm mt-0.5" numberOfLines={1}>
+              <Text className="text-slate-500 text-sm mt-1" numberOfLines={1}>
                 {profile?.email || 'user@example.com'}
               </Text>
             </View>
           </View>
 
           {/* Card 2: Personal Details */}
-          <View className="bg-white rounded-3xl p-5 mb-4 shadow-sm border border-slate-100">
+          <View className="bg-white rounded-2xl p-4 mb-4 shadow-sm border border-slate-100">
             <View className="flex-row items-center justify-between mb-4">
               <View className="flex-row items-center">
                 <User size={18} color="#2563eb" />
@@ -364,7 +351,7 @@ export default function ProfileScreen() {
               <TouchableOpacity
                 activeOpacity={0.7}
                 onPress={openEditModal}
-                className="px-4 py-1.5 rounded-xl border border-slate-200 bg-white shadow-sm"
+                className="px-4 py-2 rounded-xl border border-slate-200 bg-white shadow-sm"
               >
                 <Text className="text-sm font-semibold text-slate-700">Edit</Text>
               </TouchableOpacity>
@@ -372,7 +359,7 @@ export default function ProfileScreen() {
 
             {/* Field: First Name */}
             <View className="mb-4">
-              <Text className="text-xs font-medium text-slate-400 mb-1">First Name</Text>
+              <Text className="text-xs font-medium text-slate-500 mb-1">First Name</Text>
               <Text className="text-base font-semibold text-slate-800">
                 {nameParts(profile).first || '—'}
               </Text>
@@ -380,7 +367,7 @@ export default function ProfileScreen() {
 
             {/* Field: Last Name */}
             <View className="mb-4">
-              <Text className="text-xs font-medium text-slate-400 mb-1">Last Name</Text>
+              <Text className="text-xs font-medium text-slate-500 mb-1">Last Name</Text>
               <Text className="text-base font-semibold text-slate-800">
                 {nameParts(profile).last || '—'}
               </Text>
@@ -388,7 +375,7 @@ export default function ProfileScreen() {
 
             {/* Field: Phone */}
             <View className="mb-4">
-              <Text className="text-xs font-medium text-slate-400 mb-1">Phone</Text>
+              <Text className="text-xs font-medium text-slate-500 mb-1">Phone</Text>
               <Text className="text-base font-semibold text-slate-800">
                 {profile?.phone || '—'}
               </Text>
@@ -396,7 +383,7 @@ export default function ProfileScreen() {
 
             {/* Field: Email */}
             <View className="mb-4">
-              <Text className="text-xs font-medium text-slate-400 mb-1">Email</Text>
+              <Text className="text-xs font-medium text-slate-500 mb-1">Email</Text>
               <Text className="text-base font-semibold text-slate-800">
                 {profile?.email || '—'}
               </Text>
@@ -404,22 +391,31 @@ export default function ProfileScreen() {
 
             {/* Field: Address */}
             <View className="mb-4">
-              <Text className="text-xs font-medium text-slate-400 mb-1">Address</Text>
+              <Text className="text-xs font-medium text-slate-500 mb-1">Address</Text>
               <Text className="text-base font-semibold text-slate-800">
                 {profile?.address || '—'}
               </Text>
             </View>
 
+            {/* Saved addresses, also for orders and bookings */}
+            <TouchableOpacity activeOpacity={0.8} accessibilityRole="button" onPress={() => setAddressesOpen(true)} className="flex-row items-center min-h-[44px] mb-4">
+              <View className="flex-1 mr-3">
+                <Text className="text-xs font-medium text-slate-600 mb-1">Saved Addresses</Text>
+                <Text className="text-base font-semibold text-slate-800">{saved.loading ? '…' : saved.list.length > 3 ? `${saved.list.length} addresses` : saved.list.length ? saved.list.map(({ name }) => name).join(', ') : 'Add home or work'}</Text>
+              </View>
+              <ChevronRight size={18} color="#64748b" />
+            </TouchableOpacity>
+
             {/* Field: Role */}
             <View className="flex-row items-center justify-between">
               <View>
-                <Text className="text-xs font-medium text-slate-400 mb-1">Account Role</Text>
+                <Text className="text-xs font-medium text-slate-500 mb-1">Account Role</Text>
                 <Text className="text-base font-semibold text-slate-800">
                   {formatRole(profile?.role)}
                 </Text>
               </View>
-              <View className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 flex-row items-center">
-                <ShieldCheck size={14} color="#64748b" className="mr-1.5" />
+              <View className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 flex-row items-center">
+                <ShieldCheck size={14} color="#64748b" style={{ marginRight: 8 }} />
                 <Text className="text-xs font-semibold text-slate-700">{formatRole(profile?.role)}</Text>
               </View>
             </View>
@@ -427,7 +423,7 @@ export default function ProfileScreen() {
 
 
           {/* Card 3: Identity Documents */}
-          <View className="bg-white rounded-3xl p-5 mb-4 shadow-sm border border-slate-100">
+          <View className="bg-white rounded-2xl p-4 mb-4 shadow-sm border border-slate-100">
             <View className="flex-row items-center mb-4">
               <CreditCard size={18} color="#2563eb" />
               <Text className="text-base font-bold text-slate-900 ml-2">
@@ -437,7 +433,7 @@ export default function ProfileScreen() {
 
             {/* Field: Aadhaar Number */}
             <View className="mb-4">
-              <Text className="text-xs font-medium text-slate-400 mb-1">Aadhaar Number</Text>
+              <Text className="text-xs font-medium text-slate-500 mb-1">Aadhaar Number</Text>
               <Text className="text-base font-semibold text-slate-800">
                 {maskAadhaar(profile?.aadhaarNumber ?? null)}
               </Text>
@@ -445,7 +441,7 @@ export default function ProfileScreen() {
 
             {/* Field: PAN Number */}
             <View>
-              <Text className="text-xs font-medium text-slate-400 mb-1">PAN Number</Text>
+              <Text className="text-xs font-medium text-slate-500 mb-1">PAN Number</Text>
               <Text className="text-base font-semibold text-slate-800">
                 {maskPan(profile?.panNumber ?? null)}
               </Text>
@@ -453,7 +449,7 @@ export default function ProfileScreen() {
           </View>
 
           {/* Card: API Server & Database Switcher */}
-          <View className="bg-white rounded-3xl p-5 mb-4 shadow-sm border border-slate-100">
+          <View className="bg-white rounded-2xl p-4 mb-4 shadow-sm border border-slate-100">
             <View className="flex-row items-center justify-between mb-3">
               <View className="flex-row items-center">
                 <Server size={18} color="#7c3aed" />
@@ -463,7 +459,7 @@ export default function ProfileScreen() {
               </View>
               <View
                 style={{
-                  paddingHorizontal: 10,
+                  paddingHorizontal: 12,
                   paddingVertical: 4,
                   borderRadius: 20,
                   backgroundColor: activeEnv === 'production' ? '#ecfdf5' : '#fef3c7',
@@ -473,7 +469,7 @@ export default function ProfileScreen() {
               >
                 <Text
                   style={{
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: '800',
                     color: activeEnv === 'production' ? '#059669' : '#d97706',
                   }}
@@ -507,7 +503,7 @@ export default function ProfileScreen() {
               style={{
                 paddingVertical: 12,
                 paddingHorizontal: 16,
-                borderRadius: 14,
+                borderRadius: 12,
                 backgroundColor: activeEnv === 'production' ? '#f5f3ff' : '#eff6ff',
                 borderColor: activeEnv === 'production' ? '#c4b5fd' : '#bfdbfe',
                 borderWidth: 1.5,
@@ -524,7 +520,7 @@ export default function ProfileScreen() {
                   <RefreshCw size={15} color={activeEnv === 'production' ? '#7c3aed' : '#2563eb'} />
                   <Text
                     style={{
-                      fontSize: 13,
+                      fontSize: 14,
                       fontWeight: '800',
                       color: activeEnv === 'production' ? '#7c3aed' : '#2563eb',
                     }}
@@ -539,7 +535,7 @@ export default function ProfileScreen() {
           </View>
 
           {/* Card 4: Security & Password */}
-          <View className="bg-white rounded-3xl p-5 mb-4 shadow-sm border border-slate-100">
+          <View className="bg-white rounded-2xl p-4 mb-4 shadow-sm border border-slate-100">
             <View className="flex-row items-center mb-3">
               <Lock size={18} color="#2563eb" />
               <Text className="text-base font-bold text-slate-900 ml-2">
@@ -557,12 +553,12 @@ export default function ProfileScreen() {
               className="py-3 px-4 rounded-xl border border-blue-200 bg-blue-50/60 flex-row items-center justify-between"
             >
               <View className="flex-row items-center flex-1">
-                <KeyRound size={17} color="#2563eb" className="mr-2.5" />
+                <KeyRound size={17} color="#2563eb" style={{ marginRight: 8 }} />
                 <View>
                   <Text className="text-blue-700 font-bold text-sm">
                     Forgot / Reset Password
                   </Text>
-                  <Text className="text-blue-500 text-[11px] mt-0.5">
+                  <Text className="text-blue-500 text-xs mt-1">
                     Send verification code to email
                   </Text>
                 </View>
@@ -578,9 +574,9 @@ export default function ProfileScreen() {
 
           {/* Card 5: Your data is secure callout */}
           <View className="bg-white rounded-2xl p-4 mb-4 shadow-sm border border-slate-100 flex-row items-start">
-            <ShieldCheck size={20} color="#2563eb" className="mt-0.5 mr-3" />
+            <ShieldCheck size={20} color="#2563eb" style={{ marginTop: 2, marginRight: 12 }} />
             <View className="flex-1">
-              <Text className="text-sm font-bold text-slate-900 mb-0.5">
+              <Text className="text-sm font-bold text-slate-900 mb-1">
                 Your data is secure
               </Text>
               <Text className="text-xs text-slate-500 leading-4">
@@ -601,7 +597,7 @@ export default function ProfileScreen() {
           </View>
 
           {/* Card 5: Delete Account (Danger Zone) */}
-          <View className="bg-white rounded-3xl p-5 shadow-sm border border-red-100">
+          <View className="bg-white rounded-2xl p-4 shadow-sm border border-red-100">
             <View className="flex-row items-center mb-2">
               <Trash2 size={18} color="#ef4444" />
               <Text className="text-base font-bold text-red-600 ml-2">
@@ -616,7 +612,7 @@ export default function ProfileScreen() {
               onPress={() => setDeleteModalVisible(true)}
               className="py-3 px-4 rounded-xl border border-red-200 bg-red-50/50 flex-row items-center justify-center"
             >
-              <Trash2 size={16} color="#ef4444" className="mr-2" />
+              <Trash2 size={16} color="#ef4444" style={{ marginRight: 8 }} />
               <Text className="text-red-600 font-bold text-sm">
                 Delete My Account
               </Text>
@@ -639,7 +635,7 @@ export default function ProfileScreen() {
           <View style={{ paddingBottom: 24 + BOTTOM }} className="bg-white rounded-t-3xl p-6 max-h-[85%] shadow-2xl">
             {/* Header */}
             <View className="flex-row items-center justify-between pb-4 border-b border-slate-100">
-              <Text className="text-lg font-bold text-slate-900">
+              <Text className="text-base font-bold text-slate-900">
                 Edit Personal Details
               </Text>
               <TouchableOpacity 
@@ -659,44 +655,44 @@ export default function ProfileScreen() {
             >
               {/* First Name */}
               <View className="mb-4">
-                <Text className="text-xs font-semibold text-slate-700 mb-1.5">First Name</Text>
+                <Text className="text-xs font-semibold text-slate-700 mb-2">First Name</Text>
                 <TextInput
                   placeholder="Enter first name"
                   maxLength={35}
                   value={formData.firstName}
                   onChangeText={(val) => setFormData(prev => ({ ...prev, firstName: val }))}
-                  className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-3 text-slate-800 text-sm"
+                  className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-800 text-sm"
                 />
               </View>
 
               {/* Last Name */}
               <View className="mb-4">
-                <Text className="text-xs font-semibold text-slate-700 mb-1.5">Last Name</Text>
+                <Text className="text-xs font-semibold text-slate-700 mb-2">Last Name</Text>
                 <TextInput
                   placeholder="Enter last name"
                   maxLength={35}
                   value={formData.lastName}
                   onChangeText={(val) => setFormData(prev => ({ ...prev, lastName: val }))}
-                  className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-3 text-slate-800 text-sm"
+                  className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-800 text-sm"
                 />
               </View>
 
               {/* Phone */}
               <View className="mb-4">
-                <Text className="text-xs font-semibold text-slate-700 mb-1.5">Phone Number</Text>
+                <Text className="text-xs font-semibold text-slate-700 mb-2">Phone Number</Text>
                 <TextInput
                   placeholder="e.g. +91 9876543210"
                   keyboardType="phone-pad"
                   maxLength={14}
                   value={formData.phone}
                   onChangeText={(val) => setFormData(prev => ({ ...prev, phone: val }))}
-                  className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-3 text-slate-800 text-sm"
+                  className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-800 text-sm"
                 />
               </View>
 
               {/* Address with Auto GPS Fetching and Manual Entry */}
               <View className="mb-4">
-                <View className="flex-row items-center justify-between mb-1.5">
+                <View className="flex-row items-center justify-between mb-2">
                   <View className="flex-row items-center">
                     <MapPin size={14} color="#2563eb" />
                     <Text className="text-xs font-semibold text-slate-700 ml-1">Address</Text>
@@ -709,9 +705,9 @@ export default function ProfileScreen() {
                       flexDirection: 'row',
                       alignItems: 'center',
                       backgroundColor: '#eff6ff',
-                      paddingHorizontal: 9,
-                      paddingVertical: 4.5,
-                      borderRadius: 10,
+                      paddingHorizontal: 8,
+                      paddingVertical: 4,
+                      borderRadius: 12,
                       borderWidth: 1,
                       borderColor: '#bfdbfe',
                     }}
@@ -721,7 +717,7 @@ export default function ProfileScreen() {
                     ) : (
                       <Crosshair size={12} color="#2563eb" strokeWidth={2.5} style={{ marginRight: 4 }} />
                     )}
-                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#1d4ed8' }}>
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: '#1d4ed8' }}>
                       {fetchingLocation ? 'Locating...' : 'Auto Fetch Location'}
                     </Text>
                   </TouchableOpacity>
@@ -733,33 +729,33 @@ export default function ProfileScreen() {
                   maxLength={150}
                   value={formData.address}
                   onChangeText={(val) => setFormData(prev => ({ ...prev, address: val }))}
-                  className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-3 text-slate-800 text-sm"
+                  className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-800 text-sm"
                 />
               </View>
 
               {/* Aadhaar Number */}
               <View className="mb-4">
-                <Text className="text-xs font-semibold text-slate-700 mb-1.5">Aadhaar Number (12 digits)</Text>
+                <Text className="text-xs font-semibold text-slate-700 mb-2">Aadhaar Number (12 digits)</Text>
                 <TextInput
                   placeholder="e.g. 1234 5678 9012"
                   keyboardType="numeric"
                   maxLength={14}
                   value={formData.aadhaarNumber}
                   onChangeText={(val) => setFormData(prev => ({ ...prev, aadhaarNumber: val }))}
-                  className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-3 text-slate-800 text-sm"
+                  className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-800 text-sm"
                 />
               </View>
 
               {/* PAN Number */}
               <View className="mb-6">
-                <Text className="text-xs font-semibold text-slate-700 mb-1.5">PAN Card Number</Text>
+                <Text className="text-xs font-semibold text-slate-700 mb-2">PAN Card Number</Text>
                 <TextInput
                   placeholder="e.g. ABCDE1234F"
                   autoCapitalize="characters"
                   maxLength={10}
                   value={formData.panNumber}
                   onChangeText={(val) => setFormData(prev => ({ ...prev, panNumber: val.toUpperCase() }))}
-                  className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-3 text-slate-800 text-sm"
+                  className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-800 text-sm"
                 />
               </View>
             </ScrollView>
@@ -769,13 +765,13 @@ export default function ProfileScreen() {
               activeOpacity={0.8}
               onPress={handleSaveProfile}
               disabled={saving}
-              className="bg-primary py-3.5 rounded-xl items-center justify-center flex-row shadow-sm"
+              className="bg-primary py-4 rounded-xl items-center justify-center flex-row shadow-sm"
             >
               {saving ? (
                 <ActivityIndicator size="small" color="#ffffff" />
               ) : (
                 <>
-                  <Check size={18} color="#ffffff" className="mr-2" />
+                  <Check size={18} color="#ffffff" style={{ marginRight: 8 }} />
                   <Text className="text-white font-bold text-base">
                     Save Changes
                   </Text>
@@ -794,13 +790,13 @@ export default function ProfileScreen() {
         onRequestClose={() => setForgotPasswordModalVisible(false)}
       >
         <View className="flex-1 bg-black/50 justify-center items-center px-6">
-          <View className="bg-white rounded-3xl p-6 w-full max-w-sm items-center shadow-2xl border border-blue-100">
+          <View className="bg-white rounded-2xl p-6 w-full max-w-sm items-center shadow-2xl border border-blue-100">
             {/* Key Icon Circle */}
             <View className="w-16 h-16 rounded-full bg-blue-100 justify-center items-center mb-4">
               <KeyRound size={28} color="#2563eb" />
             </View>
 
-            <Text className="text-xl font-bold text-slate-900 mb-2 text-center">
+            <Text className="text-base font-bold text-slate-900 mb-2 text-center">
               Reset Password?
             </Text>
 
@@ -814,7 +810,7 @@ export default function ProfileScreen() {
                 activeOpacity={0.7}
                 disabled={resetPasswordLoading}
                 onPress={() => setForgotPasswordModalVisible(false)}
-                className="flex-1 py-3.5 rounded-xl bg-slate-100 items-center justify-center"
+                className="flex-1 py-4 rounded-xl bg-slate-100 items-center justify-center"
               >
                 <Text className="text-slate-700 font-semibold text-base">
                   Cancel
@@ -825,7 +821,7 @@ export default function ProfileScreen() {
                 activeOpacity={0.8}
                 disabled={resetPasswordLoading}
                 onPress={confirmForgotPassword}
-                className="flex-1 py-3.5 rounded-xl bg-primary items-center justify-center shadow-sm shadow-blue-300 flex-row"
+                className="flex-1 py-4 rounded-xl bg-primary items-center justify-center shadow-sm shadow-blue-300 flex-row"
               >
                 {resetPasswordLoading ? (
                   <ActivityIndicator size="small" color="#ffffff" />
@@ -848,13 +844,13 @@ export default function ProfileScreen() {
         onRequestClose={() => setDeleteModalVisible(false)}
       >
         <View className="flex-1 bg-black/50 justify-center items-center px-6">
-          <View className="bg-white rounded-3xl p-6 w-full max-w-sm items-center shadow-2xl border border-red-100">
+          <View className="bg-white rounded-2xl p-6 w-full max-w-sm items-center shadow-2xl border border-red-100">
             {/* Warning Icon Circle */}
             <View className="w-16 h-16 rounded-full bg-red-100 justify-center items-center mb-4">
               <Trash2 size={28} color="#ef4444" />
             </View>
 
-            <Text className="text-xl font-bold text-slate-900 mb-2 text-center">
+            <Text className="text-base font-bold text-slate-900 mb-2 text-center">
               Delete Account?
             </Text>
 
@@ -868,7 +864,7 @@ export default function ProfileScreen() {
                 activeOpacity={0.7}
                 disabled={deleting}
                 onPress={() => setDeleteModalVisible(false)}
-                className="flex-1 py-3.5 rounded-xl bg-slate-100 items-center justify-center"
+                className="flex-1 py-4 rounded-xl bg-slate-100 items-center justify-center"
               >
                 <Text className="text-slate-700 font-semibold text-base">
                   Cancel
@@ -879,7 +875,7 @@ export default function ProfileScreen() {
                 activeOpacity={0.8}
                 disabled={deleting}
                 onPress={handleDeleteAccount}
-                className="flex-1 py-3.5 rounded-xl bg-red-600 items-center justify-center shadow-sm shadow-red-300 flex-row"
+                className="flex-1 py-4 rounded-xl bg-red-600 items-center justify-center shadow-sm shadow-red-300 flex-row"
               >
                 {deleting ? (
                   <ActivityIndicator size="small" color="#ffffff" />
@@ -895,7 +891,8 @@ export default function ProfileScreen() {
       </Modal>
 
 
-      </SafeAreaView>
+      {addressesOpen && <AddressSheet mode="manage" draft={{ address: profile?.address || '', place: null }} onClose={() => setAddressesOpen(false)} />}
+    </SafeAreaView>
     </View>
   );
 }

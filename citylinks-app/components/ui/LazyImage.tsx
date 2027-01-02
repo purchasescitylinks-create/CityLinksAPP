@@ -264,7 +264,7 @@ const styles = StyleSheet.create({
     padding: 8,
   },
   fallbackText: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#94a3b8',
     marginTop: 4,
     fontWeight: '500',

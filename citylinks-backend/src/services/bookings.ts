@@ -30,11 +30,11 @@ const MOST_OPEN = 5;
 /** In one of these, a booking keeps its hour. The index "ServiceBooking_slot_key" in services/ownership.ts lists the same. */
 export const OPEN_BOOKINGS = ['REQUESTED', 'ACCEPTED', 'STARTED'];
 
-const place = (latitude: unknown, longitude: unknown) => {
+export const place = (latitude: unknown, longitude: unknown) => {
   const [lat, lng] = [latitude, longitude].map((value) => (value == null || value === '' ? NaN : Number(value)));
   return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { latitude: lat, longitude: lng } : null;
 };
-const line = (value: unknown, max: number) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
+export const line = (value: unknown, max: number) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
 const day = (time: number) => new Date(time + INDIA).toISOString().slice(0, 10);
 const spoken = (at: Date) => at.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 

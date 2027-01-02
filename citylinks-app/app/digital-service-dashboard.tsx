@@ -66,6 +66,7 @@ import { getDigitalServiceCoverImage } from '../utils/serviceImages';
 import { compressBanner } from '../utils/imageCompressor';
 import { LazyImage } from '../components/ui/LazyImage';
 import { uploadImageToCloudflare } from '../services/imageUpload';
+import { approvedBusiness, rowsOf } from '../services/business';
 import { BOTTOM } from '../utils/insets';
 
 export default function DigitalServiceDashboardScreen() {
@@ -76,9 +77,9 @@ export default function DigitalServiceDashboardScreen() {
   const [refreshing, setRefreshing] = useState(false);
 
   // Specialist profile state
-  const [specialistName, setSpecialistName] = useState(
-    userData?.fullName ? `${userData.fullName} Digital Studio` : 'My Digital Solutions'
-  );
+  // What older versions of the app called the business
+  const personalName = userData?.fullName ? `${userData.fullName} Digital Studio` : 'My Digital Solutions';
+  const [specialistName, setSpecialistName] = useState(personalName);
   const [primaryDomain, setPrimaryDomain] = useState('Website Creation & Media');
   const [locationStr, setLocationStr] = useState(userData?.address || 'Haveri Region & Online');
   const [phoneStr, setPhoneStr] = useState(userData?.phone || '9845112244');
@@ -272,9 +273,7 @@ export default function DigitalServiceDashboardScreen() {
     try {
       if (services.length === 0 && !queryCache.get(cacheKey)) setLoadingServices(true);
       const res = await queryCache.fetchWithDeduplication(cacheKey, () =>
-        apiClient.get('/marketplace/digital-providers', {
-          params: { all: 'true', providerName: name },
-        })
+        rowsOf('/marketplace/digital-providers', 'providerName', [name, personalName], { all: 'true' })
       );
       if (Array.isArray(res.data)) {
         queryCache.set(cacheKey, res.data, 60_000, true);
@@ -300,7 +299,7 @@ export default function DigitalServiceDashboardScreen() {
     try {
       if (specialistDeals.length === 0 && !queryCache.get(cacheKey)) setLoadingDeals(true);
       const res = await queryCache.fetchWithDeduplication(cacheKey, () =>
-        apiClient.get('/deals', { params: { merchantName: name } })
+        rowsOf('/deals', 'merchantName', [name, personalName])
       );
       if (Array.isArray(res.data)) {
         queryCache.set(cacheKey, res.data, 60_000, true);
@@ -316,9 +315,8 @@ export default function DigitalServiceDashboardScreen() {
   const loadAll = async () => {
     setLoading(true);
     try {
-      const defaultName = userData?.fullName
-        ? `${userData.fullName} Digital Studio`
-        : 'My Digital Solutions';
+      const business = await approvedBusiness('DIGITAL_SERVICE_PROVIDER');
+      const defaultName = business?.name ?? personalName;
       setSpecialistName(defaultName);
       setPhoneStr(userData?.phone || '');
       setEmailStr(userData?.email || '');

@@ -31,7 +31,7 @@ import { useDeals, DealItem } from '../queries/marketplaceQueries';
 
 export default function DealsScreen() {
   const { showSuccess, showError } = useToast();
-  const { userToken } = useApp();
+  const { userToken, isAppReady } = useApp();
   const isOn = useFeature('offers');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
@@ -40,11 +40,12 @@ export default function DealsScreen() {
   const { deals, loading, refreshing, refetch } = useDeals(selectedCategory, searchQuery);
 
   useEffect(() => {
-    if (!userToken) {
+    // The saved login is read a moment after a cold start, for example from a notification.
+    if (isAppReady && !userToken) {
       showError('Please sign in to access deals & offers', 'Sign In Required');
       router.replace('/auth' as any);
     }
-  }, [userToken]);
+  }, [isAppReady, userToken]);
 
   // Revalidate on screen focus to reflect newly added or deleted deals
   useFocusEffect(

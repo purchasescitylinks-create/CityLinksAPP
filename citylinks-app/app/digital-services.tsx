@@ -182,7 +182,7 @@ const ICON_MAP: Record<string, any> = {
 
 export default function DigitalServicesScreen() {
   const { showSuccess, showError } = useToast();
-  const { userToken } = useApp();
+  const { userToken, isAppReady } = useApp();
   const isOn = useFeature('digital_services');
   const params = useLocalSearchParams<{ service?: string; filter?: string; category?: string }>();
   const initialParam = params.service || params.filter || params.category;
@@ -206,11 +206,12 @@ export default function DigitalServicesScreen() {
   }, [params.service, params.filter, params.category]);
 
   useEffect(() => {
-    if (!userToken) {
+    // The saved login is read a moment after a cold start, for example from a notification.
+    if (isAppReady && !userToken) {
       showError('Please sign in to access digital services', 'Sign In Required');
       router.replace('/auth' as any);
     }
-  }, [userToken]);
+  }, [isAppReady, userToken]);
 
   // Dynamic filter chips from backend DigitalService table
   const { digitalServices, refetch: refetchServices } = useDigitalServices();

@@ -42,6 +42,13 @@ import { useProfile, UserProfile } from '../queries/marketplaceQueries';
 import { UserAvatar } from '../components/ui/UserAvatar';
 import { BOTTOM } from '../utils/insets';
 
+/** Sign-up asks for the full name only, so first and last name come from it until the profile is saved. */
+const nameParts = (p?: { firstName?: string | null; lastName?: string | null; fullName?: string | null } | null) => {
+  if (p?.firstName || p?.lastName) return { first: p.firstName || '', last: p.lastName || '' };
+  const [first = '', ...rest] = (p?.fullName || '').trim().split(/\s+/);
+  return { first, last: rest.join(' ') };
+};
+
 export default function ProfileScreen() {
   const { showSuccess, showError } = useToast();
   const { switchUserRole, refreshAuth: refreshAppAuth } = useApp();
@@ -80,8 +87,8 @@ export default function ProfileScreen() {
   useEffect(() => {
     if (profile) {
       setFormData({
-        firstName: profile.firstName || '',
-        lastName: profile.lastName || '',
+        firstName: nameParts(profile).first,
+        lastName: nameParts(profile).last,
         phone: profile.phone || '',
         address: profile.address || '',
         aadhaarNumber: profile.aadhaarNumber || '',
@@ -146,8 +153,8 @@ export default function ProfileScreen() {
   const openEditModal = () => {
     if (profile) {
       setFormData({
-        firstName: profile.firstName || '',
-        lastName: profile.lastName || '',
+        firstName: nameParts(profile).first,
+        lastName: nameParts(profile).last,
         phone: profile.phone || '',
         address: profile.address || '',
         aadhaarNumber: profile.aadhaarNumber || '',
@@ -367,7 +374,7 @@ export default function ProfileScreen() {
             <View className="mb-4">
               <Text className="text-xs font-medium text-slate-400 mb-1">First Name</Text>
               <Text className="text-base font-semibold text-slate-800">
-                {profile?.firstName || '—'}
+                {nameParts(profile).first || '—'}
               </Text>
             </View>
 
@@ -375,7 +382,7 @@ export default function ProfileScreen() {
             <View className="mb-4">
               <Text className="text-xs font-medium text-slate-400 mb-1">Last Name</Text>
               <Text className="text-base font-semibold text-slate-800">
-                {profile?.lastName || '—'}
+                {nameParts(profile).last || '—'}
               </Text>
             </View>
 

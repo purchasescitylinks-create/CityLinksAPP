@@ -21,7 +21,8 @@ export function ActionButton({ label, onPress, kind = 'main', busy, disabled, ic
       className={`flex-row items-center justify-center rounded-xl border px-4 min-h-[44px] ${box} ${busy || disabled ? 'opacity-50' : ''}`}
     >
       {busy ? <ActivityIndicator size="small" color={color} /> : Icon ? <Icon size={15} color={color} /> : null}
-      <Text className={`text-xs font-extrabold ${text} ${busy || Icon ? 'ml-1.5' : ''}`}>{label}</Text>
+      {/* One line: Android rounds the width down and would drop the last word to a hidden second line */}
+      <Text numberOfLines={1} ellipsizeMode="clip" className={`text-xs font-extrabold ${text} ${busy || Icon ? 'ml-1.5' : ''}`}>{label}</Text>
     </TouchableOpacity>
   );
 }

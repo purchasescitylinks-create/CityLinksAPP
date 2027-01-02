@@ -6,6 +6,9 @@ import { DEFAULT_MOBILE_COORDS } from '../utils/distance';
 const LOCATION_CACHE_KEY = '@citylinks_cached_user_location';
 const LOCATION_MODE_KEY = '@citylinks_location_mode';
 
+// Android's "turn on Location Accuracy" dialog: once per start, then only when the user asks for the location.
+let askedForAccuracy = false;
+
 export interface MobileLocationState {
   coords: { latitude: number; longitude: number };
   isLiveGPS: boolean;
@@ -84,15 +87,19 @@ export function useUserLocation(): MobileLocationState {
 
       // Step 2: High-accuracy live position lookup directly from GPS hardware
       let currentPosition: Location.LocationObject | null = null;
+      const mayShowUserSettingsDialog = forceHighAccuracy || !askedForAccuracy;
+      askedForAccuracy = true;
       try {
         currentPosition = await Location.getCurrentPositionAsync({
           accuracy: Location.Accuracy.High,
+          mayShowUserSettingsDialog,
         });
       } catch {
         // Fallback to balanced accuracy if indoor GPS satellite lock has a delay
         try {
           currentPosition = await Location.getCurrentPositionAsync({
             accuracy: Location.Accuracy.Balanced,
+            mayShowUserSettingsDialog: false,
           });
         } catch {
           try {
@@ -132,6 +139,7 @@ export function useUserLocation(): MobileLocationState {
               accuracy: Location.Accuracy.High,
               timeInterval: 4000,
               distanceInterval: 10,
+              mayShowUserSettingsDialog: false,
             },
             (newPos) => {
               if (newPos?.coords) {

@@ -61,6 +61,7 @@ import { getManualServiceCoverImage } from '../utils/serviceImages';
 import { compressBanner } from '../utils/imageCompressor';
 import { LazyImage } from '../components/ui/LazyImage';
 import { uploadImageToCloudflare } from '../services/imageUpload';
+import { approvedBusiness, rowsOf } from '../services/business';
 import { BOTTOM } from '../utils/insets';
 
 export default function ManualServiceDashboardScreen() {
@@ -71,9 +72,9 @@ export default function ManualServiceDashboardScreen() {
   const [refreshing, setRefreshing] = useState(false);
 
   // Provider profile state
-  const [providerName, setProviderName] = useState(
-    userData?.fullName ? `${userData.fullName} Services` : 'My Technical Services'
-  );
+  // What older versions of the app called the business
+  const personalName = userData?.fullName ? `${userData.fullName} Services` : 'My Technical Services';
+  const [providerName, setProviderName] = useState(personalName);
   const [primaryTrade, setPrimaryTrade] = useState('Plumbing & Electrical');
   const [locationStr, setLocationStr] = useState(userData?.address || 'Haveri Town, Karnataka');
   const [phoneStr, setPhoneStr] = useState(userData?.phone || '');
@@ -265,9 +266,7 @@ export default function ManualServiceDashboardScreen() {
     try {
       if (services.length === 0 && !queryCache.get(cacheKey)) setLoadingServices(true);
       const res = await queryCache.fetchWithDeduplication(cacheKey, () =>
-        apiClient.get('/services', {
-          params: { all: 'true', providerName: name },
-        })
+        rowsOf('/services', 'providerName', [name, personalName], { all: 'true' })
       );
       if (Array.isArray(res.data)) {
         queryCache.set(cacheKey, res.data, 60_000, true);
@@ -293,7 +292,7 @@ export default function ManualServiceDashboardScreen() {
     try {
       if (providerDeals.length === 0 && !queryCache.get(cacheKey)) setLoadingDeals(true);
       const res = await queryCache.fetchWithDeduplication(cacheKey, () =>
-        apiClient.get('/deals', { params: { merchantName: name } })
+        rowsOf('/deals', 'merchantName', [name, personalName])
       );
       if (Array.isArray(res.data)) {
         queryCache.set(cacheKey, res.data, 60_000, true);
@@ -309,9 +308,9 @@ export default function ManualServiceDashboardScreen() {
   const loadAll = async () => {
     setLoading(true);
     try {
-      const defaultName = userData?.fullName
-        ? `${userData.fullName} Services`
-        : 'My Technical Services';
+      const business = await approvedBusiness('MANUAL_SERVICE_PROVIDER');
+      const defaultName = business?.name ?? personalName;
+      if (business?.category) setPrimaryTrade(business.category);
       setProviderName(defaultName);
       setPhoneStr(userData?.phone || '');
       setEmailStr(userData?.email || '');

@@ -1,104 +1,48 @@
-import React, { useState, useEffect } from 'react';
-import { 
-  View, 
-  Text, 
-  ScrollView, 
-  TouchableOpacity, 
-  TextInput, 
-  ActivityIndicator, 
-  Linking,
-  Modal, 
-  KeyboardAvoidingView, 
-  Platform 
-} from 'react-native';
+import React, { useState } from 'react';
+import { ActivityIndicator, KeyboardAvoidingView, Linking, Modal, Platform, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
-import { WEB_PAGES, webPage } from '../services/webPages';
-import { 
-  User, 
-  CreditCard, 
-  ShieldCheck, 
-  X, 
-  Check, 
-  MapPin,
-  Trash2,
-  AlertTriangle,
-  KeyRound,
-  Lock,
-  ChevronRight,
-  Crosshair,
-  Server,
-  RefreshCw,
-} from 'lucide-react-native';
-import { apiClient, getActiveApiEnvironment, switchApiEnvironment, ApiEnvironment } from '../api/apiClient';
-import { useToast } from '../context/ToastContext';
-import { useApp } from '../context/AppContext';
-import { AppRefreshControl } from '../components/ui/RefreshableScrollView';
-import { useProfile, UserProfile } from '../queries/marketplaceQueries';
-import { UserAvatar } from '../components/ui/UserAvatar';
+import { Crosshair, KeyRound, ShieldCheck, Trash2 } from 'lucide-react-native';
+import { apiClient } from '../api/apiClient';
 import { AddressSheet } from '../components/addresses/AddressSheet';
-import { useAddresses } from '../services/addresses';
-import { BOTTOM } from '../utils/insets';
+import { ActionButton, Badge } from '../components/orders/OrderParts';
+import { PhotoPicker } from '../components/ui/PhotoPicker';
+import { AppRefreshControl } from '../components/ui/RefreshableScrollView';
 import { ScreenHeader } from '../components/ui/ScreenHeader';
+import { UserAvatar } from '../components/ui/UserAvatar';
+import { useApp } from '../context/AppContext';
+import { useToast } from '../context/ToastContext';
+import { useProfile } from '../queries/marketplaceQueries';
+import { MOST_ADDRESSES, useAddresses } from '../services/addresses';
+import { uploadImageToCloudflare } from '../services/imageUpload';
+import { currentPosition } from '../services/location';
+import { errorOf } from '../services/orders';
+import { Details, detailsOf, readDetails } from '../services/profile';
+import { WEB_PAGES, webPage } from '../services/webPages';
 
-/** Sign-up asks for the full name only, so first and last name come from it until the profile is saved. */
-const nameParts = (p?: { firstName?: string | null; lastName?: string | null; fullName?: string | null } | null) => {
-  if (p?.firstName || p?.lastName) return { first: p.firstName || '', last: p.lastName || '' };
-  const [first = '', ...rest] = (p?.fullName || '').trim().split(/\s+/);
-  return { first, last: rest.join(' ') };
-};
+const INPUT = 'bg-white border border-slate-300 rounded-xl px-3 min-h-[44px] text-sm text-slate-900';
+const CARD = 'bg-white rounded-2xl p-4 mb-4 border border-slate-200';
 
 export default function ProfileScreen() {
   const { showSuccess, showError } = useToast();
-  const { switchUserRole, refreshAuth: refreshAppAuth } = useApp();
-  const [fetchingLocation, setFetchingLocation] = useState(false);
-  const [activeEnv, setActiveEnv] = useState<ApiEnvironment>(getActiveApiEnvironment());
-  const [switchingEnv, setSwitchingEnv] = useState(false);
-  const { 
-    profile, 
-    loading, 
-    refreshing, 
-    refetch, 
-    updateProfile, 
-    deleteAccount 
-  } = useProfile();
-
+  const { refreshAuth } = useApp();
+  const { profile, loading, refreshing, refetch, updateProfile, deleteAccount } = useProfile();
   const saved = useAddresses();
-  const [addressesOpen, setAddressesOpen] = useState(false);
+  const [addresses, setAddresses] = useState<'manage' | 'add' | null>(null);
+  // Only what was changed here, so that fresh data from the server does not wipe it.
+  const [edits, setEdits] = useState<Partial<Details>>({});
+  const form = { ...detailsOf(profile), ...edits };
+  const [locating, setLocating] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [editModalVisible, setEditModalVisible] = useState(false);
   const [deleteModalVisible, setDeleteModalVisible] = useState(false);
   const [deleting, setDeleting] = useState(false);
-
 
   const [forgotPasswordModalVisible, setForgotPasswordModalVisible] = useState(false);
   const [resetPasswordLoading, setResetPasswordLoading] = useState(false);
 
-  // Edit form state
-  const [formData, setFormData] = useState({
-    firstName: '',
-    lastName: '',
-    phone: '',
-    address: '',
-    aadhaarNumber: '',
-    panNumber: '',
-  });
-
-  // Keep form data pre-filled with active profile data
-  useEffect(() => {
-    if (profile) {
-      setFormData({
-        firstName: nameParts(profile).first,
-        lastName: nameParts(profile).last,
-        phone: profile.phone || '',
-        address: profile.address || '',
-        aadhaarNumber: profile.aadhaarNumber || '',
-        panNumber: profile.panNumber || '',
-      });
-    }
-  }, [profile]);
+  const change = (part: Partial<Details>) => setEdits((now) => ({ ...now, ...part }));
 
   const confirmForgotPassword = async () => {
     const userEmail = profile?.email;
@@ -153,145 +97,48 @@ export default function ProfileScreen() {
     refetch({ force: true });
   };
 
-  const openEditModal = () => {
-    if (profile) {
-      setFormData({
-        firstName: nameParts(profile).first,
-        lastName: nameParts(profile).last,
-        phone: profile.phone || '',
-        address: profile.address || '',
-        aadhaarNumber: profile.aadhaarNumber || '',
-        panNumber: profile.panNumber || '',
-      });
-    }
-    setEditModalVisible(true);
-  };
-
-  const handleAutoFetchLocation = async () => {
+  const fillAddress = async () => {
+    setLocating(true);
     try {
-      setFetchingLocation(true);
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') {
-        showError(
-          'Permission to access location was denied. Please allow location access in your device settings.',
-          'Location Required'
-        );
-        return;
-      }
-      const currentLocation = await Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.Balanced,
-      });
-      const [reverseGeocode] = await Location.reverseGeocodeAsync({
-        latitude: currentLocation.coords.latitude,
-        longitude: currentLocation.coords.longitude,
-      });
-      if (reverseGeocode) {
-        const parts = [
-          reverseGeocode.name || reverseGeocode.streetNumber,
-          reverseGeocode.street,
-          reverseGeocode.district || reverseGeocode.subregion,
-          reverseGeocode.city,
-          reverseGeocode.region || 'Karnataka',
-          reverseGeocode.postalCode,
-        ].filter(Boolean);
-        const fullAddr = parts.join(', ');
-        const locality =
-          reverseGeocode.district ||
-          reverseGeocode.city ||
-          reverseGeocode.subregion ||
-          'Haveri';
-        setFormData(prev => ({ ...prev, address: fullAddr || `${locality}, Haveri, Karnataka` }));
-        showSuccess(`Detected: ${locality}`, 'Location Fetched');
-      } else {
-        showError('Could not decode device coordinates into a street address.', 'Geocoding Error');
-      }
+      const [found] = await Location.reverseGeocodeAsync(await currentPosition());
+      const text = found ? [found.name, found.street, found.district || found.subregion, found.city, found.region, found.postalCode].filter((part, i, all) => part && all.indexOf(part) === i).join(', ') : '';
+      if (!text) throw new Error('No address was found here. Type it');
+      change({ address: text });
     } catch (err: any) {
-      showError(err.message || 'Unable to retrieve location.', 'GPS Error');
-    } finally {
-      setFetchingLocation(false);
+      showError(err.message);
     }
+    setLocating(false);
   };
 
-  const handleSaveProfile = async () => {
+  const save = async () => {
+    const details = readDetails(form);
+    if (details.error !== undefined) return showError(details.error);
+    setSaving(true);
     try {
-      setSaving(true);
-      const res = await updateProfile(formData);
-      
-      // Update local storage user_data so the top header avatar reflects any changes
-      const currentStored = await AsyncStorage.getItem('user_data');
-      if (currentStored && res.user) {
-        const parsed = JSON.parse(currentStored);
-        const updated = {
-          ...parsed,
-          fullName: res.user.fullName,
-          firstName: res.user.firstName,
-          lastName: res.user.lastName,
-        };
-        await AsyncStorage.setItem('user_data', JSON.stringify(updated));
-      }
-
-      showSuccess('Profile updated successfully!', 'Success');
-      setEditModalVisible(false);
-    } catch (err: any) {
-      showError(err.response?.data?.error || 'Failed to update profile', 'Error');
-    } finally {
-      setSaving(false);
+      await updateProfile({ ...details.ready, avatarUrl: form.photo ? await uploadImageToCloudflare(form.photo) : '' });
+      setEdits({});
+      showSuccess('Your details are saved');
+      await refreshAuth(); // name and photo in the header
+    } catch (err) {
+      showError(errorOf(err), 'Not Saved');
     }
+    setSaving(false);
   };
 
-  // Mask sensitive identity documents for security
-  const maskAadhaar = (num: string | null) => {
-    if (!num) return '—';
-    const clean = num.replace(/\s+/g, '');
-    if (clean.length < 4) return clean;
-    return `•••• •••• ${clean.slice(-4)}`;
-  };
-
-  const maskPan = (pan: string | null) => {
-    if (!pan) return '—';
-    if (pan.length < 4) return pan;
-    return `••••••${pan.slice(-4)}`;
-  };
-
-  const formatRole = (role?: string) => {
-    if (!role) return 'Customer';
-    switch (role.toUpperCase()) {
-      case 'SUPER_ADMIN':
-        return 'Super Admin';
-      case 'DEVELOPER':
-        return 'Developer';
-      case 'MERCHANT':
-        return 'Merchant';
-      case 'MANUAL_SERVICE_PROVIDER':
-      case 'LABOR':
-        return 'Manual Service Provider';
-      case 'DIGITAL_SERVICE_PROVIDER':
-        return 'Digital Service Provider';
-      case 'TRANSPORT':
-        return 'Transport';
-      case 'CUSTOMER':
-        return 'Customer';
-      default:
-        return role;
-    }
-  };
-
-
-
-  const userInitial = profile?.fullName?.trim()
-    ? profile.fullName.trim().charAt(0).toUpperCase()
-    : (profile?.email ? profile.email.charAt(0).toUpperCase() : 'C');
-
-  const displayName = profile?.fullName?.trim() || 
-    (profile?.firstName || profile?.lastName 
-      ? `${profile?.firstName || ''} ${profile?.lastName || ''}`.trim() 
-      : 'Your Name');
+  const isStaff = ['SUPER_ADMIN', 'DEVELOPER'].includes(profile?.role ?? '');
+  const name = form.fullName.trim() || 'Your Name';
+  const field = (label: string, key: 'fullName' | 'phone' | 'address' | 'aadhaar' | 'pan', more: React.ComponentProps<typeof TextInput>) => (
+    <View className="mb-4">
+      <Text className="text-xs font-bold text-slate-700 mb-1">{label}</Text>
+      <TextInput accessibilityLabel={label} value={form[key]} onChangeText={(text) => change({ [key]: text })} placeholderTextColor="#64748b" className={INPUT} {...more} />
+    </View>
+  );
 
   return (
     <View className="flex-1 bg-white">
       <SafeAreaView edges={['top']} className="bg-white">
         {/* Top Header */}
-        <ScreenHeader title="My Profile" hint="Manage your personal information" />
+        <ScreenHeader title="Your Profile" hint="The same here and on the website" />
       </SafeAreaView>
 
       <SafeAreaView edges={['bottom']} className="flex-1 bg-[#f4f6fc]">
@@ -302,485 +149,78 @@ export default function ProfileScreen() {
           <Text className="text-slate-500 mt-3 text-sm">Loading profile...</Text>
         </View>
       ) : (
-        <ScrollView keyboardShouldPersistTaps="handled" 
-          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32 }}
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            <AppRefreshControl
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-            />
-          }
-        >
-          {/* Card 1: User Banner */}
-          <View className="bg-white rounded-2xl p-4 mb-4 shadow-sm border border-slate-100 flex-row items-center">
-            <UserAvatar
-              avatarUrl={profile?.avatarUrl}
-              name={displayName}
-              email={profile?.email}
-              size={64}
-              textSize={24}
-              style={{ marginRight: 16 }}
-            />
-            <View className="flex-1 justify-center">
-              <View className="flex-row items-center flex-wrap gap-2 mb-1">
-                <Text className="text-base font-bold text-slate-900" numberOfLines={1}>
-                  {displayName}
-                </Text>
-                <View className="bg-indigo-50 border border-indigo-200/60 rounded-full px-2 py-1">
-                  <Text className="text-xs font-bold text-indigo-700">
-                    {formatRole(profile?.role)}
-                  </Text>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+          <ScrollView
+            keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 32 }} showsVerticalScrollIndicator={false}
+            refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+          >
+            <View className={CARD}>
+              <View className="flex-row items-center pb-4 mb-4 border-b border-slate-100">
+                <UserAvatar avatarUrl={form.photo} name={name} email={profile?.email} size={64} textSize={24} style={{ marginRight: 16 }} />
+                <View className="flex-1">
+                  <Text className="text-base font-bold text-slate-900">{name}</Text>
+                  <Text className="text-xs text-slate-600 mt-1">{profile?.email}</Text>
                 </View>
               </View>
-              <Text className="text-slate-500 text-sm mt-1" numberOfLines={1}>
-                {profile?.email || 'user@example.com'}
-              </Text>
-            </View>
-          </View>
-
-          {/* Card 2: Personal Details */}
-          <View className="bg-white rounded-2xl p-4 mb-4 shadow-sm border border-slate-100">
-            <View className="flex-row items-center justify-between mb-4">
-              <View className="flex-row items-center">
-                <User size={18} color="#2563eb" />
-                <Text className="text-base font-bold text-slate-900 ml-2">
-                  Personal Details
-                </Text>
-              </View>
-              <TouchableOpacity
-                activeOpacity={0.7}
-                onPress={openEditModal}
-                className="px-4 py-2 rounded-xl border border-slate-200 bg-white shadow-sm"
-              >
-                <Text className="text-sm font-semibold text-slate-700">Edit</Text>
-              </TouchableOpacity>
-            </View>
-
-            {/* Field: First Name */}
-            <View className="mb-4">
-              <Text className="text-xs font-medium text-slate-500 mb-1">First Name</Text>
-              <Text className="text-base font-semibold text-slate-800">
-                {nameParts(profile).first || '—'}
-              </Text>
-            </View>
-
-            {/* Field: Last Name */}
-            <View className="mb-4">
-              <Text className="text-xs font-medium text-slate-500 mb-1">Last Name</Text>
-              <Text className="text-base font-semibold text-slate-800">
-                {nameParts(profile).last || '—'}
-              </Text>
-            </View>
-
-            {/* Field: Phone */}
-            <View className="mb-4">
-              <Text className="text-xs font-medium text-slate-500 mb-1">Phone</Text>
-              <Text className="text-base font-semibold text-slate-800">
-                {profile?.phone || '—'}
-              </Text>
-            </View>
-
-            {/* Field: Email */}
-            <View className="mb-4">
-              <Text className="text-xs font-medium text-slate-500 mb-1">Email</Text>
-              <Text className="text-base font-semibold text-slate-800">
-                {profile?.email || '—'}
-              </Text>
-            </View>
-
-            {/* Field: Address */}
-            <View className="mb-4">
-              <Text className="text-xs font-medium text-slate-500 mb-1">Address</Text>
-              <Text className="text-base font-semibold text-slate-800">
-                {profile?.address || '—'}
-              </Text>
-            </View>
-
-            {/* Saved addresses, also for orders and bookings */}
-            <TouchableOpacity activeOpacity={0.8} accessibilityRole="button" onPress={() => setAddressesOpen(true)} className="flex-row items-center min-h-[44px] mb-4">
-              <View className="flex-1 mr-3">
-                <Text className="text-xs font-medium text-slate-600 mb-1">Saved Addresses</Text>
-                <Text className="text-base font-semibold text-slate-800">{saved.loading ? '…' : saved.list.length > 3 ? `${saved.list.length} addresses` : saved.list.length ? saved.list.map(({ name }) => name).join(', ') : 'Add home or work'}</Text>
-              </View>
-              <ChevronRight size={18} color="#64748b" />
-            </TouchableOpacity>
-
-            {/* Field: Role */}
-            <View className="flex-row items-center justify-between">
-              <View>
-                <Text className="text-xs font-medium text-slate-500 mb-1">Account Role</Text>
-                <Text className="text-base font-semibold text-slate-800">
-                  {formatRole(profile?.role)}
-                </Text>
-              </View>
-              <View className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 flex-row items-center">
-                <ShieldCheck size={14} color="#64748b" style={{ marginRight: 8 }} />
-                <Text className="text-xs font-semibold text-slate-700">{formatRole(profile?.role)}</Text>
-              </View>
-            </View>
-          </View>
-
-
-          {/* Card 3: Identity Documents */}
-          <View className="bg-white rounded-2xl p-4 mb-4 shadow-sm border border-slate-100">
-            <View className="flex-row items-center mb-4">
-              <CreditCard size={18} color="#2563eb" />
-              <Text className="text-base font-bold text-slate-900 ml-2">
-                Identity Documents
-              </Text>
-            </View>
-
-            {/* Field: Aadhaar Number */}
-            <View className="mb-4">
-              <Text className="text-xs font-medium text-slate-500 mb-1">Aadhaar Number</Text>
-              <Text className="text-base font-semibold text-slate-800">
-                {maskAadhaar(profile?.aadhaarNumber ?? null)}
-              </Text>
-            </View>
-
-            {/* Field: PAN Number */}
-            <View>
-              <Text className="text-xs font-medium text-slate-500 mb-1">PAN Number</Text>
-              <Text className="text-base font-semibold text-slate-800">
-                {maskPan(profile?.panNumber ?? null)}
-              </Text>
-            </View>
-          </View>
-
-          {/* Card: API Server & Database Switcher */}
-          <View className="bg-white rounded-2xl p-4 mb-4 shadow-sm border border-slate-100">
-            <View className="flex-row items-center justify-between mb-3">
-              <View className="flex-row items-center">
-                <Server size={18} color="#7c3aed" />
-                <Text className="text-base font-bold text-slate-900 ml-2">
-                  Active Server & Database
-                </Text>
-              </View>
-              <View
-                style={{
-                  paddingHorizontal: 12,
-                  paddingVertical: 4,
-                  borderRadius: 20,
-                  backgroundColor: activeEnv === 'production' ? '#ecfdf5' : '#fef3c7',
-                  borderColor: activeEnv === 'production' ? '#a7f3d0' : '#fde68a',
-                  borderWidth: 1,
-                }}
-              >
-                <Text
-                  style={{
-                    fontSize: 12,
-                    fontWeight: '800',
-                    color: activeEnv === 'production' ? '#059669' : '#d97706',
-                  }}
-                >
-                  {activeEnv === 'production' ? '● PRODUCTION' : '● LOCALHOST'}
-                </Text>
-              </View>
-            </View>
-
-            <Text className="text-xs text-slate-500 mb-3 leading-4">
-              Connected: <Text style={{ fontWeight: '700', color: '#334155' }}>{apiClient.defaults.baseURL}</Text>
-            </Text>
-
-            <TouchableOpacity
-              activeOpacity={0.8}
-              disabled={switchingEnv}
-              onPress={async () => {
-                try {
-                  setSwitchingEnv(true);
-                  const target: ApiEnvironment = activeEnv === 'production' ? 'local' : 'production';
-                  const newUrl = await switchApiEnvironment(target);
-                  setActiveEnv(target);
-                  showSuccess(`Switched instantly to ${target.toUpperCase()} (${newUrl})! Fresh data loaded.`, 'Server Switched');
-                  refetch({ force: true });
-                } catch (err: any) {
-                  showError(err.message || 'Failed to switch server', 'Error');
-                } finally {
-                  setSwitchingEnv(false);
-                }
-              }}
-              style={{
-                paddingVertical: 12,
-                paddingHorizontal: 16,
-                borderRadius: 12,
-                backgroundColor: activeEnv === 'production' ? '#f5f3ff' : '#eff6ff',
-                borderColor: activeEnv === 'production' ? '#c4b5fd' : '#bfdbfe',
-                borderWidth: 1.5,
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 8,
-              }}
-            >
-              {switchingEnv ? (
-                <ActivityIndicator size="small" color="#7c3aed" />
-              ) : (
-                <>
-                  <RefreshCw size={15} color={activeEnv === 'production' ? '#7c3aed' : '#2563eb'} />
-                  <Text
-                    style={{
-                      fontSize: 14,
-                      fontWeight: '800',
-                      color: activeEnv === 'production' ? '#7c3aed' : '#2563eb',
-                    }}
-                  >
-                    {activeEnv === 'production'
-                      ? '⚡ Tap to Switch to Localhost Database'
-                      : '⚡ Tap to Switch to Live Production Database'}
-                  </Text>
-                </>
+              {!profile?.phone && (
+                <Text accessibilityRole="alert" className="p-3 mb-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-slate-700">Add your mobile number. Shops and drivers need it to reach you.</Text>
               )}
-            </TouchableOpacity>
-          </View>
-
-          {/* Card 4: Security & Password */}
-          <View className="bg-white rounded-2xl p-4 mb-4 shadow-sm border border-slate-100">
-            <View className="flex-row items-center mb-3">
-              <Lock size={18} color="#2563eb" />
-              <Text className="text-base font-bold text-slate-900 ml-2">
-                Security & Password
-              </Text>
+              <PhotoPicker label="Profile Photo" photo={form.photo || null} onChange={(photo) => change({ photo })} onRemove={() => change({ photo: '' })} />
+              {field('Full Name', 'fullName', { maxLength: 100, autoComplete: 'name' })}
+              {field('Mobile Number', 'phone', { maxLength: 20, keyboardType: 'phone-pad', autoComplete: 'tel' })}
+              {field('Address', 'address', { maxLength: 300, placeholder: 'Flat, street, area and city' })}
+              <View className="items-start -mt-2 mb-4">
+                <ActionButton kind="plain" label={locating ? 'Finding your location…' : 'Use my location'} icon={Crosshair} busy={locating} onPress={() => { void fillAddress(); }} />
+              </View>
+              {field('Aadhaar Number (optional)', 'aadhaar', { maxLength: 14, keyboardType: 'number-pad', placeholder: profile?.aadhaarNumber ? `Saved: ends in ${profile.aadhaarNumber.slice(-4)}` : '12 digits' })}
+              {field('PAN (optional)', 'pan', { maxLength: 10, autoCapitalize: 'characters', autoCorrect: false, placeholder: profile?.panNumber ? `Saved: ends in ${profile.panNumber.slice(-4)}` : 'ABCDE1234F' })}
+              <ActionButton label={saving ? 'Saving…' : 'Save Details'} busy={saving} onPress={() => { void save(); }} />
             </View>
 
-            <Text className="text-xs text-slate-500 mb-4 leading-4">
-              Need to change your password or forgot it? We will send a secure verification code to your email ({profile?.email || 'your email'}).
-            </Text>
-
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={() => setForgotPasswordModalVisible(true)}
-              className="py-3 px-4 rounded-xl border border-blue-200 bg-blue-50/60 flex-row items-center justify-between"
-            >
-              <View className="flex-row items-center flex-1">
-                <KeyRound size={17} color="#2563eb" style={{ marginRight: 8 }} />
-                <View>
-                  <Text className="text-blue-700 font-bold text-sm">
-                    Forgot / Reset Password
-                  </Text>
-                  <Text className="text-blue-500 text-xs mt-1">
-                    Send verification code to email
-                  </Text>
-                </View>
-              </View>
-
-              {resetPasswordLoading ? (
-                <ActivityIndicator size="small" color="#2563eb" />
-              ) : (
-                <ChevronRight size={18} color="#2563eb" />
-              )}
-            </TouchableOpacity>
-          </View>
-
-          {/* Card 5: Your data is secure callout */}
-          <View className="bg-white rounded-2xl p-4 mb-4 shadow-sm border border-slate-100 flex-row items-start">
-            <ShieldCheck size={20} color="#2563eb" style={{ marginTop: 2, marginRight: 12 }} />
-            <View className="flex-1">
-              <Text className="text-sm font-bold text-slate-900 mb-1">
-                Your data is secure
-              </Text>
-              <Text className="text-xs text-slate-500 leading-4">
-                Sensitive information like Aadhaar and PAN are masked by default and stored securely.
-              </Text>
-            </View>
-          </View>
-
-          <View className="bg-white rounded-2xl px-4 mb-4 border border-slate-100">
-            {WEB_PAGES.map(([page, title], i) => (
-              <TouchableOpacity
-                key={page} accessibilityRole="link" onPress={() => { Linking.openURL(webPage(page)).catch(() => showError('The page could not be opened', title)); }}
-                className={`min-h-[48px] justify-center ${i ? 'border-t border-slate-100' : ''}`}
-              >
-                <Text className="text-sm font-semibold text-slate-800">{title}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-
-          {/* Card 5: Delete Account (Danger Zone) */}
-          <View className="bg-white rounded-2xl p-4 shadow-sm border border-red-100">
-            <View className="flex-row items-center mb-2">
-              <Trash2 size={18} color="#ef4444" />
-              <Text className="text-base font-bold text-red-600 ml-2">
-                Danger Zone
-              </Text>
-            </View>
-            <Text className="text-xs text-slate-500 mb-4 leading-4">
-              Permanently delete your CityLinks account and all associated personal and identity data. This action cannot be undone.
-            </Text>
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={() => setDeleteModalVisible(true)}
-              className="py-3 px-4 rounded-xl border border-red-200 bg-red-50/50 flex-row items-center justify-center"
-            >
-              <Trash2 size={16} color="#ef4444" style={{ marginRight: 8 }} />
-              <Text className="text-red-600 font-bold text-sm">
-                Delete My Account
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </ScrollView>
-      )}
-
-      {/* Edit Profile Modal */}
-      <Modal
-        visible={editModalVisible}
-        transparent={true}
-        animationType="slide"
-        onRequestClose={() => setEditModalVisible(false)}
-      >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          className="flex-1 bg-black/40 justify-end"
-        >
-          <View style={{ paddingBottom: 24 + BOTTOM }} className="bg-white rounded-t-3xl p-6 max-h-[85%] shadow-2xl">
-            {/* Header */}
-            <View className="flex-row items-center justify-between pb-4 border-b border-slate-100">
-              <Text className="text-base font-bold text-slate-900">
-                Edit Personal Details
-              </Text>
-              <TouchableOpacity 
-                onPress={() => setEditModalVisible(false)}
-                className="p-1 rounded-full bg-slate-100"
-              >
-                <X size={18} color="#64748b" />
-              </TouchableOpacity>
-            </View>
-
-            <ScrollView 
-              className="py-4" 
-              showsVerticalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-              keyboardDismissMode="on-drag"
-              contentContainerStyle={{ paddingBottom: 60 }}
-            >
-              {/* First Name */}
-              <View className="mb-4">
-                <Text className="text-xs font-semibold text-slate-700 mb-2">First Name</Text>
-                <TextInput
-                  placeholder="Enter first name"
-                  maxLength={35}
-                  value={formData.firstName}
-                  onChangeText={(val) => setFormData(prev => ({ ...prev, firstName: val }))}
-                  className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-800 text-sm"
-                />
-              </View>
-
-              {/* Last Name */}
-              <View className="mb-4">
-                <Text className="text-xs font-semibold text-slate-700 mb-2">Last Name</Text>
-                <TextInput
-                  placeholder="Enter last name"
-                  maxLength={35}
-                  value={formData.lastName}
-                  onChangeText={(val) => setFormData(prev => ({ ...prev, lastName: val }))}
-                  className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-800 text-sm"
-                />
-              </View>
-
-              {/* Phone */}
-              <View className="mb-4">
-                <Text className="text-xs font-semibold text-slate-700 mb-2">Phone Number</Text>
-                <TextInput
-                  placeholder="e.g. +91 9876543210"
-                  keyboardType="phone-pad"
-                  maxLength={14}
-                  value={formData.phone}
-                  onChangeText={(val) => setFormData(prev => ({ ...prev, phone: val }))}
-                  className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-800 text-sm"
-                />
-              </View>
-
-              {/* Address with Auto GPS Fetching and Manual Entry */}
-              <View className="mb-4">
-                <View className="flex-row items-center justify-between mb-2">
-                  <View className="flex-row items-center">
-                    <MapPin size={14} color="#2563eb" />
-                    <Text className="text-xs font-semibold text-slate-700 ml-1">Address</Text>
+            <View className={CARD}>
+              <Text accessibilityRole="header" className="text-base font-bold text-slate-900">Saved Addresses</Text>
+              <Text className="text-xs text-slate-600 mt-1 mb-2">Choose one of them when you order or book a service. Up to {MOST_ADDRESSES}, here and on the website.</Text>
+              {saved.list.map((one) => (
+                <View key={one.id} className="py-2 border-t border-slate-100">
+                  <View className="flex-row items-center flex-wrap gap-2">
+                    <Text className="text-sm font-bold text-slate-900">{one.name}</Text>
+                    {one.isDefault && <Badge label="Default" tone="blue" />}
                   </View>
-                  <TouchableOpacity
-                    activeOpacity={0.7}
-                    disabled={fetchingLocation}
-                    onPress={handleAutoFetchLocation}
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      backgroundColor: '#eff6ff',
-                      paddingHorizontal: 8,
-                      paddingVertical: 4,
-                      borderRadius: 12,
-                      borderWidth: 1,
-                      borderColor: '#bfdbfe',
-                    }}
-                  >
-                    {fetchingLocation ? (
-                      <ActivityIndicator size="small" color="#2563eb" style={{ marginRight: 4 }} />
-                    ) : (
-                      <Crosshair size={12} color="#2563eb" strokeWidth={2.5} style={{ marginRight: 4 }} />
-                    )}
-                    <Text style={{ fontSize: 12, fontWeight: '700', color: '#1d4ed8' }}>
-                      {fetchingLocation ? 'Locating...' : 'Auto Fetch Location'}
-                    </Text>
-                  </TouchableOpacity>
+                  <Text className="text-xs text-slate-600 mt-1">{one.address}</Text>
                 </View>
-                <TextInput
-                  placeholder="Enter your doorstep or shop address"
-                  multiline
-                  numberOfLines={2}
-                  maxLength={150}
-                  value={formData.address}
-                  onChangeText={(val) => setFormData(prev => ({ ...prev, address: val }))}
-                  className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-800 text-sm"
-                />
+              ))}
+              <View className="items-start mt-2">
+                <ActionButton kind="plain" label={saved.list.length ? 'Edit Addresses' : 'Add Address'} busy={saved.loading} onPress={() => setAddresses(saved.list.length ? 'manage' : 'add')} />
               </View>
+            </View>
 
-              {/* Aadhaar Number */}
-              <View className="mb-4">
-                <Text className="text-xs font-semibold text-slate-700 mb-2">Aadhaar Number (12 digits)</Text>
-                <TextInput
-                  placeholder="e.g. 1234 5678 9012"
-                  keyboardType="numeric"
-                  maxLength={14}
-                  value={formData.aadhaarNumber}
-                  onChangeText={(val) => setFormData(prev => ({ ...prev, aadhaarNumber: val }))}
-                  className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-800 text-sm"
-                />
+            <View className={CARD}>
+              <Text accessibilityRole="header" className="text-base font-bold text-slate-900">Password and Account</Text>
+              <Text className="text-xs text-slate-600 mt-1 mb-3">To change your password, we send a code to your email address.</Text>
+              <View className="flex-row flex-wrap gap-2">
+                <ActionButton kind="plain" label="Change Password" onPress={() => setForgotPasswordModalVisible(true)} />
+                {!isStaff && <ActionButton kind="danger" label="Delete Account" onPress={() => setDeleteModalVisible(true)} />}
               </View>
+            </View>
 
-              {/* PAN Number */}
-              <View className="mb-6">
-                <Text className="text-xs font-semibold text-slate-700 mb-2">PAN Card Number</Text>
-                <TextInput
-                  placeholder="e.g. ABCDE1234F"
-                  autoCapitalize="characters"
-                  maxLength={10}
-                  value={formData.panNumber}
-                  onChangeText={(val) => setFormData(prev => ({ ...prev, panNumber: val.toUpperCase() }))}
-                  className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-800 text-sm"
-                />
-              </View>
-            </ScrollView>
+            <View className={`${CARD} flex-row items-start`}>
+              <ShieldCheck size={20} color="#2563eb" style={{ marginRight: 12 }} />
+              <Text className="flex-1 text-xs text-slate-600 leading-4">Only the last four characters of your Aadhaar and PAN are shown.</Text>
+            </View>
 
-            {/* Save Button */}
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={handleSaveProfile}
-              disabled={saving}
-              className="bg-primary py-4 rounded-xl items-center justify-center flex-row shadow-sm"
-            >
-              {saving ? (
-                <ActivityIndicator size="small" color="#ffffff" />
-              ) : (
-                <>
-                  <Check size={18} color="#ffffff" style={{ marginRight: 8 }} />
-                  <Text className="text-white font-bold text-base">
-                    Save Changes
-                  </Text>
-                </>
-              )}
-            </TouchableOpacity>
-          </View>
+            <View className="bg-white rounded-2xl px-4 border border-slate-200">
+              {WEB_PAGES.map(([page, title], i) => (
+                <TouchableOpacity
+                  key={page} accessibilityRole="link" onPress={() => { Linking.openURL(webPage(page)).catch(() => showError('The page could not be opened', title)); }}
+                  className={`min-h-[48px] justify-center ${i ? 'border-t border-slate-100' : ''}`}
+                >
+                  <Text className="text-sm font-semibold text-slate-800">{title}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </ScrollView>
         </KeyboardAvoidingView>
-      </Modal>
+      )}
 
       {/* Forgot Password Confirmation Modal */}
       <Modal
@@ -797,11 +237,11 @@ export default function ProfileScreen() {
             </View>
 
             <Text className="text-base font-bold text-slate-900 mb-2 text-center">
-              Reset Password?
+              Change Password?
             </Text>
 
             <Text className="text-sm text-slate-500 text-center mb-6 leading-5">
-              We will send a 5-digit verification code to <Text className="font-semibold text-slate-800">{profile?.email || 'your registered email'}</Text> to reset your account password.
+              We will send a 5-digit verification code to <Text className="font-semibold text-slate-800">{profile?.email || 'your registered email'}</Text> to change your password.
             </Text>
 
             {/* Actions */}
@@ -890,8 +330,7 @@ export default function ProfileScreen() {
         </View>
       </Modal>
 
-
-      {addressesOpen && <AddressSheet mode="manage" draft={{ address: profile?.address || '', place: null }} onClose={() => setAddressesOpen(false)} />}
+      {addresses && <AddressSheet mode={addresses} draft={{ address: form.address, place: null }} onClose={() => setAddresses(null)} />}
     </SafeAreaView>
     </View>
   );

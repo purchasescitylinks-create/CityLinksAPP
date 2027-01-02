@@ -804,11 +804,17 @@ router.put('/profile', authenticateToken, async (req: any, res) => {
     }
 
     // Auto-compute fullName if firstName and lastName are provided
-    const { firstName, lastName, avatarUrl } = parsed.data;
+    const { avatarUrl } = parsed.data;
+    let { firstName, lastName } = parsed.data;
     const fullName = [firstName, lastName].filter(Boolean).join(' ') || parsed.data.fullName;
+    // A new full name replaces both parts too, or older apps go on showing the old name.
+    if (fullName && !firstName && !lastName) {
+      const [first, ...rest] = fullName.split(/\s+/);
+      [firstName, lastName] = [first, rest.join(' ')];
+    }
 
     const before = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { avatarUrl: true } });
-    const updated = await prisma.user.update({ where: { id: userId }, data: { ...parsed.data, fullName } });
+    const updated = await prisma.user.update({ where: { id: userId }, data: { ...parsed.data, firstName, lastName, fullName } });
     if (avatarUrl !== undefined) await handleImageReplacement(before.avatarUrl, avatarUrl);
 
     // Invalidate user cache on profile update

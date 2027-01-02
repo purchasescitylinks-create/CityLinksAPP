@@ -71,7 +71,7 @@ export default function HomeServicesScreen() {
             const Icon = tile.icon;
             const chosen = tile === group;
             return (
-              <View key={tile.id} className="w-1/4 p-1">
+              <View key={tile.id} className="w-1/3 p-1">
                 <TouchableOpacity
                   accessibilityRole="button" accessibilityState={{ selected: chosen }} activeOpacity={0.8} onPress={() => setGroup(chosen ? null : tile)}
                   className={`flex-1 items-center rounded-2xl border px-1 py-3 ${chosen ? 'border-blue-600 bg-blue-50' : 'border-slate-200 bg-white'}`}

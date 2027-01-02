@@ -38,6 +38,11 @@ const isNewer = (announced: string, installed = Constants.expoConfig?.version) =
   return false;
 };
 
+// Releases announced before this build (extra.releasedAt in app.json) are older,
+// whatever their number: 1.0.1 came after 1.2.5.
+const isAfterThisBuild = (createdAt: string, builtAt = Constants.expoConfig?.extra?.releasedAt) =>
+  !(Date.parse(createdAt) < Date.parse(builtAt));
+
 export const AppUpdateModal: React.FC = () => {
   const [release, setRelease] = useState<AppRelease | null>(null);
   const [visible, setVisible] = useState(false);
@@ -54,7 +59,7 @@ export const AppUpdateModal: React.FC = () => {
       const res = await apiClient.get('/app-release/latest');
       const latest: AppRelease | null = res.data?.release;
 
-      if (latest && latest.updateUrl && isNewer(latest.version)) {
+      if (latest && latest.updateUrl && isNewer(latest.version) && isAfterThisBuild(latest.createdAt)) {
         const ackKey = `citylinks_acknowledged_update_${latest.id}`;
         const isAcknowledged = await AsyncStorage.getItem(ackKey);
 

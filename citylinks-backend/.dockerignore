@@ -1,0 +1,9 @@
+# Secrets and personal data must never end up in an image
+.env
+.env.*
+*serviceAccount*.json
+prisma/full_data_sync.json
+node_modules
+dist
+tests
+*.log

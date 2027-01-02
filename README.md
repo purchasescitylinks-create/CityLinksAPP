@@ -41,6 +41,14 @@ npx expo start -c
 ```
 > **Tip:** The `-c` flag clears Metro bundler cache so `.env` changes are picked up immediately.
 
+### Security tests of the backend
+They need an empty local PostgreSQL database, never a real one: they create accounts and change roles.
+```bash
+cd citylinks-backend
+DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5433/citylinks_test npx prisma db push
+DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5433/citylinks_test npm test
+```
+
 ### 3. Local Prisma Studio (Database GUI)
 ```bash
 cd citylinks-backend
@@ -76,6 +84,7 @@ Simply **comment out** the line with `#`:
 - **Server IP**: `187.127.190.198`
 - **SSH User**: `deploy`
 - **Project Directory on VPS**: `~/Citylinks-app/citylinks-backend`
+- **Settings**: `citylinks-backend/.env`, all names are in [`citylinks-backend/.env.example`](citylinks-backend/.env.example). Without its own `JWT_SECRET` the backend does not start.
 
 ### 1. Connect to VPS via SSH
 ```bash
@@ -87,6 +96,7 @@ Whenever you push new code to GitHub (`git push origin main`), update the VPS:
 ```bash
 cd ~/Citylinks-app/citylinks-backend
 git pull origin main
+npm ci
 npm run build
 pm2 restart citylinks-backend
 ```
@@ -112,6 +122,8 @@ pm2 stop citylinks-backend
 pm2 start dist/src/server.js --name "citylinks-backend"
 pm2 save
 ```
+
+The server starts one process for each CPU core by itself, at most 4, so PM2 needs no `-i`. `WORKERS` in `.env` sets another number. The processes share cached answers and attempt limits over PostgreSQL.
 
 ---
 

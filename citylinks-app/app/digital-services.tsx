@@ -5,7 +5,6 @@ import {
   ScrollView,
   TouchableOpacity,
   TextInput,
-  ActivityIndicator,
   Linking,
   Image,
 } from 'react-native';
@@ -31,6 +30,9 @@ import {
   Briefcase,
   Maximize2,
 } from 'lucide-react-native';
+import { PausedNotice } from '../components/PausedNotice';
+import { useFeature } from '../services/features';
+import { ListSkeleton } from '../components/ui/Skeleton';
 import { useToast } from '../context/ToastContext';
 import { useApp } from '../context/AppContext';
 import { AppRefreshControl } from '../components/ui/RefreshableScrollView';
@@ -52,7 +54,7 @@ const DigitalProviderCard = ({
 }: {
   provider: DigitalServiceProviderItem;
   onEnlarge: (data: { url: string; title: string; subtitle: string; badge: string; price: string }) => void;
-  onCall: (phone: string | null, name: string) => void;
+  onCall: (phone: string | null, name: string, whatsApp?: boolean) => void;
 }) => {
   const initialCover = getDigitalServiceCoverImage(provider);
   const [imgUri, setImgUri] = useState(initialCover);
@@ -144,13 +146,19 @@ const DigitalProviderCard = ({
           </View>
 
           <TouchableOpacity
+            accessibilityLabel={`WhatsApp ${provider.name}`} activeOpacity={0.85} onPress={() => onCall(provider.phone, provider.name, true)}
+            className="border border-emerald-600 px-3.5 py-2.5 rounded-xl mr-2"
+          >
+            <Text className="text-emerald-700 font-bold text-xs">WhatsApp</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
             activeOpacity={0.85}
             onPress={() => onCall(provider.phone, provider.name)}
             className="bg-[#7c3aed] flex-row items-center px-4 py-2.5 rounded-xl shadow-sm"
           >
             <Phone size={13} color="#ffffff" />
             <Text className="text-white font-bold text-xs ml-1.5">
-              Contact Pro
+              Call
             </Text>
           </TouchableOpacity>
         </View>
@@ -174,7 +182,8 @@ const ICON_MAP: Record<string, any> = {
 
 export default function DigitalServicesScreen() {
   const { showSuccess, showError } = useToast();
-  const { userToken } = useApp();
+  const { userToken, isAppReady } = useApp();
+  const isOn = useFeature('digital_services');
   const params = useLocalSearchParams<{ service?: string; filter?: string; category?: string }>();
   const initialParam = params.service || params.filter || params.category;
 
@@ -197,11 +206,12 @@ export default function DigitalServicesScreen() {
   }, [params.service, params.filter, params.category]);
 
   useEffect(() => {
-    if (!userToken) {
+    // The saved login is read a moment after a cold start, for example from a notification.
+    if (isAppReady && !userToken) {
       showError('Please sign in to access digital services', 'Sign In Required');
       router.replace('/auth' as any);
     }
-  }, [userToken]);
+  }, [isAppReady, userToken]);
 
   // Dynamic filter chips from backend DigitalService table
   const { digitalServices, refetch: refetchServices } = useDigitalServices();
@@ -228,7 +238,7 @@ export default function DigitalServicesScreen() {
     ]);
   };
 
-  const handleCall = (phone: string | null, providerName: string) => {
+  const handleCall = (phone: string | null, providerName: string, whatsApp = false) => {
     if (!userToken) {
       showError('Please sign in to contact digital specialists', 'Sign In Required');
       router.push('/auth' as any);
@@ -238,8 +248,11 @@ export default function DigitalServicesScreen() {
       showError('Contact number unavailable', 'Call Specialist');
       return;
     }
-    showSuccess(`Connecting with ${providerName}...`, 'Calling Professional');
-    Linking.openURL(`tel:${phone}`);
+    // All numbers are Indian: the last ten digits with the country code
+    const url = whatsApp
+      ? `https://wa.me/91${phone.replace(/\D/g, '').slice(-10)}?text=${encodeURIComponent(`Hello ${providerName}, I found you on CityLinks.`)}`
+      : `tel:${phone}`;
+    Linking.openURL(url).catch(() => showError('No app on this phone can open it', whatsApp ? 'WhatsApp' : 'Call'));
   };
 
   return (
@@ -270,6 +283,7 @@ export default function DigitalServicesScreen() {
           <Text className="text-slate-500 text-sm mt-0.5 mb-4">
             Hire verified digital experts, agencies & freelance professionals
           </Text>
+          <PausedNotice feature="digital_services" />
 
           {/* Search Box */}
           <View className="flex-row items-center bg-[#f8fafc] rounded-2xl px-4 h-12 border border-slate-200/80 mb-3.5">
@@ -353,10 +367,7 @@ export default function DigitalServicesScreen() {
       {/* Main Content Area - People who will give the service (like Book a Service) */}
       <SafeAreaView edges={['bottom']} className="flex-1 bg-[#f4f6fc]">
         {loading ? (
-          <View className="flex-1 items-center justify-center">
-            <ActivityIndicator size="large" color="#2563eb" />
-            <Text className="text-slate-500 text-xs mt-3">Finding available digital professionals...</Text>
-          </View>
+          <View className="p-4"><ListSkeleton /></View>
         ) : (
           <ScrollView
             contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 30 }}
@@ -365,7 +376,7 @@ export default function DigitalServicesScreen() {
               <AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
             }
           >
-            {providers.length === 0 ? (
+            {!isOn ? null : providers.length === 0 ? (
               <View className="items-center justify-center py-20 px-6">
                 <View className="w-20 h-20 items-center justify-center mb-4 bg-slate-100 rounded-3xl">
                   <Briefcase size={44} color="#94a3b8" strokeWidth={1.5} />

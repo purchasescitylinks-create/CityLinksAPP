@@ -54,7 +54,13 @@ import { queryCache } from '../utils/queryCache';
 import { AppRefreshControl } from '../components/ui/RefreshableScrollView';
 import { compressBanner, compressProductImage } from '../utils/imageCompressor';
 import { LazyImage } from '../components/ui/LazyImage';
+import { ShopNotices } from '../components/shop/ShopNotices';
+import { ShopOpening } from '../components/orders/ShopOpening';
 import { uploadImageToCloudflare } from '../services/imageUpload';
+import { BOTTOM } from '../utils/insets';
+
+/** 0 is a real stock: sold out */
+const stockOf = (text: string) => Math.max(0, parseInt(text, 10) || 0);
 
 export default function MerchantDashboardScreen() {
   const { userData, setUserData, setUserToken } = useApp();
@@ -489,7 +495,7 @@ export default function MerchantDashboardScreen() {
         finalImageUrl = '';
       }
 
-      await apiClient.put('/shops/my-shop', {
+      const { data } = await apiClient.put('/shops/my-shop', {
         id: shop?.id,
         name: editName.trim(),
         category: finalCat,
@@ -502,7 +508,7 @@ export default function MerchantDashboardScreen() {
         ...(editLongitude != null ? { longitude: editLongitude } : {}),
       });
 
-      showSuccess('Storefront updated successfully! Category synchronized across all filters.', 'Updated');
+      showSuccess(data.waitsForStaff ? 'Saved. The new name or category shows after our team has approved it' : 'Your shop is updated', 'Saved');
       setEditModalOpen(false);
       await fetchMyShop(true);
     } catch (err: any) {
@@ -583,7 +589,7 @@ export default function MerchantDashboardScreen() {
         name: editProdName.trim(),
         price: priceNum,
         unit: editProdUnit.trim() || 'piece',
-        stock: parseInt(editProdStock) || 100,
+        stock: stockOf(editProdStock),
         description: editProdDescription.trim() || editProdName.trim(),
         imageUrl: finalImageUrl,
       });
@@ -593,7 +599,7 @@ export default function MerchantDashboardScreen() {
         name: editProdName.trim(),
         price: priceNum,
         unit: editProdUnit.trim() || 'piece',
-        stock: parseInt(editProdStock) || 100,
+        stock: stockOf(editProdStock),
         description: editProdDescription.trim(),
         imageUrl: finalImageUrl,
       };
@@ -728,7 +734,7 @@ export default function MerchantDashboardScreen() {
         name: prodName.trim(),
         price: priceNum,
         unit: prodUnit.trim() || 'piece',
-        stock: parseInt(prodStock) || 100,
+        stock: stockOf(prodStock),
         imageUrl: cloudflareUrl,
       });
 
@@ -953,13 +959,28 @@ export default function MerchantDashboardScreen() {
           </Text>
         </View>
       ) : (
-        <ScrollView
+        <ScrollView keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ padding: 16, paddingBottom: 60 }}
           showsVerticalScrollIndicator={false}
           refreshControl={
             <AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
           }
         >
+          {shop?.id && shop.id !== 'temp-shop' && (
+            <ShopNotices shop={shop} onSent={() => { void fetchMyShop(true); }} />
+          )}
+          {shop?.id && shop.id !== 'temp-shop' && (
+            <ShopOpening
+              shopId={shop.id}
+              state={shop}
+              onChange={(state) => {
+                setShop((prev) => prev && { ...prev, ...state });
+                queryCache.invalidate('merchant-my-shop');
+                queryCache.invalidate('/shops');
+              }}
+            />
+          )}
+
           {/* STOREFRONT PREVIEW CARD (Matching Near By Shops Display) */}
           <View
             style={{
@@ -1387,6 +1408,7 @@ export default function MerchantDashboardScreen() {
                         <Text style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>
                           Stock: {item.stock} {item.unit}s
                         </Text>
+                        {!!item.reviewReason && <Text className="text-xs font-bold text-amber-800 mt-0.5">Being checked: customers see it after our team approved it</Text>}
                       </TouchableOpacity>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                         <Text style={{ fontSize: 15, fontWeight: '900', color: '#ea580c' }}>
@@ -1844,7 +1866,7 @@ export default function MerchantDashboardScreen() {
                 backgroundColor: '#ffffff',
                 borderTopLeftRadius: 30,
                 borderTopRightRadius: 30,
-                padding: 20,
+                padding: 20, paddingBottom: 20 + BOTTOM,
                 maxHeight: '90%',
               }}
             >
@@ -1866,7 +1888,7 @@ export default function MerchantDashboardScreen() {
                 </TouchableOpacity>
               </View>
 
-              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 20 }}>
+              <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 20 }}>
                 {/* Storefront Cover Photo */}
                 <View style={{ marginBottom: 16 }}>
                   <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
@@ -2410,7 +2432,7 @@ export default function MerchantDashboardScreen() {
                 backgroundColor: '#ffffff',
                 borderTopLeftRadius: 30,
                 borderTopRightRadius: 30,
-                padding: 20,
+                padding: 20, paddingBottom: 20 + BOTTOM,
                 maxHeight: '90%',
               }}
             >
@@ -2437,7 +2459,7 @@ export default function MerchantDashboardScreen() {
                 </TouchableOpacity>
               </View>
 
-              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
+              <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
                 {/* 1. Deal Title */}
                 <View style={{ marginBottom: 14 }}>
                   <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
@@ -2708,7 +2730,7 @@ export default function MerchantDashboardScreen() {
                     🎉 {dealDiscount.trim() || '20% OFF'} at {shop?.name || 'Your Store'}!
                   </Text>
                   <Text style={{ fontSize: 11, color: '#92400e', marginTop: 2 }}>
-                    {dealTitle.trim() || 'Special store discount offer'}! Valid: {dealValidUntil || 'Limited time'}. Check out Deals & Offers in Linkbek!
+                    {dealTitle.trim() || 'Special store discount offer'}! Valid: {dealValidUntil || 'Limited time'}. Check out Deals & Offers in CityLinks!
                   </Text>
                 </View>
 
@@ -2881,7 +2903,7 @@ export default function MerchantDashboardScreen() {
               backgroundColor: '#ffffff',
               borderTopLeftRadius: 28,
               borderTopRightRadius: 28,
-              padding: 24,
+              padding: 24, paddingBottom: 24 + BOTTOM,
             }}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
@@ -2994,7 +3016,7 @@ export default function MerchantDashboardScreen() {
                 </TouchableOpacity>
               </View>
 
-              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 10 }}>
+              <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 10 }}>
                 {/* Product Photo Picker */}
                 <View style={{ marginBottom: 14 }}>
                   <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
@@ -3217,7 +3239,7 @@ export default function MerchantDashboardScreen() {
                 backgroundColor: '#ffffff',
                 borderTopLeftRadius: 30,
                 borderTopRightRadius: 30,
-                padding: 20,
+                padding: 20, paddingBottom: 20 + BOTTOM,
                 maxHeight: '90%',
               }}
             >
@@ -3238,7 +3260,7 @@ export default function MerchantDashboardScreen() {
                 </TouchableOpacity>
               </View>
 
-              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 20 }}>
+              <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 20 }}>
                 {/* Deal Image Picker */}
                 <View style={{ marginBottom: 14 }}>
                   <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>

@@ -6,6 +6,7 @@ import {
   TouchableOpacity, 
   TextInput, 
   ActivityIndicator, 
+  Linking,
   Modal, 
   KeyboardAvoidingView, 
   Platform 
@@ -14,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
+import { WEB_PAGES, webPage } from '../services/webPages';
 import { 
   ArrowLeft, 
   User, 
@@ -38,6 +40,14 @@ import { useApp } from '../context/AppContext';
 import { AppRefreshControl } from '../components/ui/RefreshableScrollView';
 import { useProfile, UserProfile } from '../queries/marketplaceQueries';
 import { UserAvatar } from '../components/ui/UserAvatar';
+import { BOTTOM } from '../utils/insets';
+
+/** Sign-up asks for the full name only, so first and last name come from it until the profile is saved. */
+const nameParts = (p?: { firstName?: string | null; lastName?: string | null; fullName?: string | null } | null) => {
+  if (p?.firstName || p?.lastName) return { first: p.firstName || '', last: p.lastName || '' };
+  const [first = '', ...rest] = (p?.fullName || '').trim().split(/\s+/);
+  return { first, last: rest.join(' ') };
+};
 
 export default function ProfileScreen() {
   const { showSuccess, showError } = useToast();
@@ -77,8 +87,8 @@ export default function ProfileScreen() {
   useEffect(() => {
     if (profile) {
       setFormData({
-        firstName: profile.firstName || '',
-        lastName: profile.lastName || '',
+        firstName: nameParts(profile).first,
+        lastName: nameParts(profile).last,
         phone: profile.phone || '',
         address: profile.address || '',
         aadhaarNumber: profile.aadhaarNumber || '',
@@ -143,8 +153,8 @@ export default function ProfileScreen() {
   const openEditModal = () => {
     if (profile) {
       setFormData({
-        firstName: profile.firstName || '',
-        lastName: profile.lastName || '',
+        firstName: nameParts(profile).first,
+        lastName: nameParts(profile).last,
         phone: profile.phone || '',
         address: profile.address || '',
         aadhaarNumber: profile.aadhaarNumber || '',
@@ -305,7 +315,7 @@ export default function ProfileScreen() {
           <Text className="text-slate-500 mt-3 text-sm">Loading profile...</Text>
         </View>
       ) : (
-        <ScrollView 
+        <ScrollView keyboardShouldPersistTaps="handled" 
           contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 40 }}
           showsVerticalScrollIndicator={false}
           refreshControl={
@@ -364,7 +374,7 @@ export default function ProfileScreen() {
             <View className="mb-4">
               <Text className="text-xs font-medium text-slate-400 mb-1">First Name</Text>
               <Text className="text-base font-semibold text-slate-800">
-                {profile?.firstName || '—'}
+                {nameParts(profile).first || '—'}
               </Text>
             </View>
 
@@ -372,7 +382,7 @@ export default function ProfileScreen() {
             <View className="mb-4">
               <Text className="text-xs font-medium text-slate-400 mb-1">Last Name</Text>
               <Text className="text-base font-semibold text-slate-800">
-                {profile?.lastName || '—'}
+                {nameParts(profile).last || '—'}
               </Text>
             </View>
 
@@ -579,6 +589,17 @@ export default function ProfileScreen() {
             </View>
           </View>
 
+          <View className="bg-white rounded-2xl px-4 mb-4 border border-slate-100">
+            {WEB_PAGES.map(([page, title], i) => (
+              <TouchableOpacity
+                key={page} accessibilityRole="link" onPress={() => { Linking.openURL(webPage(page)).catch(() => showError('The page could not be opened', title)); }}
+                className={`min-h-[48px] justify-center ${i ? 'border-t border-slate-100' : ''}`}
+              >
+                <Text className="text-sm font-semibold text-slate-800">{title}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
           {/* Card 5: Delete Account (Danger Zone) */}
           <View className="bg-white rounded-3xl p-5 shadow-sm border border-red-100">
             <View className="flex-row items-center mb-2">
@@ -588,7 +609,7 @@ export default function ProfileScreen() {
               </Text>
             </View>
             <Text className="text-xs text-slate-500 mb-4 leading-4">
-              Permanently delete your Linkbek account and all associated personal and identity data. This action cannot be undone.
+              Permanently delete your CityLinks account and all associated personal and identity data. This action cannot be undone.
             </Text>
             <TouchableOpacity
               activeOpacity={0.8}
@@ -615,7 +636,7 @@ export default function ProfileScreen() {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           className="flex-1 bg-black/40 justify-end"
         >
-          <View className="bg-white rounded-t-3xl p-6 max-h-[85%] shadow-2xl">
+          <View style={{ paddingBottom: 24 + BOTTOM }} className="bg-white rounded-t-3xl p-6 max-h-[85%] shadow-2xl">
             {/* Header */}
             <View className="flex-row items-center justify-between pb-4 border-b border-slate-100">
               <Text className="text-lg font-bold text-slate-900">

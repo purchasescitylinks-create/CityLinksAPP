@@ -1,8 +1,11 @@
 import express, { Request, Response } from 'express';
 import multer from 'multer';
+import { authenticateToken } from '../middleware/auth';
+import { limitTo } from '../middleware/limit';
 import { deleteCloudflareImage, extractCloudflareImageId } from '../utils/cloudflareImages';
 
 const router = express.Router();
+router.use(authenticateToken);
 
 // Store files in memory buffer to stream directly to Cloudflare Images
 const upload = multer({
@@ -14,7 +17,8 @@ const upload = multer({
     if (file.mimetype.startsWith('image/')) {
       cb(null, true);
     } else {
-      cb(new Error('Only image files (JPEG, PNG, WebP) are allowed.'));
+      const forVisitor = 'Only image files (JPEG, PNG, WebP) are allowed.';
+      cb(Object.assign(new Error(forVisitor), { status: 400, forVisitor }));
     }
   },
 });
@@ -26,7 +30,8 @@ const upload = multer({
  * - application/json with { image: 'data:image/...;base64,...' }
  * Returns: { success: true, url: 'https://imagedelivery.net/.../public', id: '...' }
  */
-router.post('/', upload.single('image'), async (req: Request, res: Response): Promise<void> => {
+// Before the file is read: every photo takes memory here and costs money at Cloudflare.
+router.post('/', limitTo('photo', 60, 60), upload.single('image'), async (req: Request, res: Response): Promise<void> => {
   try {
     const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
     const apiToken = process.env.CLOUDFLARE_API_TOKEN;
@@ -130,7 +135,7 @@ router.delete('/', async (req: Request, res: Response): Promise<void> => {
       success: true,
       deleted,
       imageId,
-      message: deleted ? 'Image deleted from Cloudflare successfully.' : 'Image already deleted or failed to delete.',
+      message: deleted ? 'Image deleted from Cloudflare successfully.' : 'Image already deleted, still in use or failed to delete.',
     });
   } catch (error: any) {
     console.error('[Delete Image Exception]:', error);

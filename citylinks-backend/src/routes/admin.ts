@@ -1,7 +1,7 @@
 import { Router, Response } from 'express';
 import { prisma } from '../lib/prisma';
-import { authenticateToken, AuthenticatedRequest } from '../middleware/auth';
-import { Role } from '@prisma/client';
+import { onNews, tellAll } from '../lib/shared';
+import { authenticateToken, requireAdmin, AuthenticatedRequest } from '../middleware/auth';
 import { createAndSendNotification } from '../services/notificationService';
 
 const router = Router();
@@ -10,7 +10,7 @@ const router = Router();
  * GET /api/admin/gui-analytics
  * Provides comprehensive metrics for the Super Admin GUI Analyser
  */
-router.get('/gui-analytics', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+router.get('/gui-analytics', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
   try {
     // Total users count
     const totalUsers = await prisma.user.count();
@@ -157,8 +157,8 @@ router.get('/gui-analytics', authenticateToken, async (req: AuthenticatedRequest
 // Global system setting for merchant phone display with database persistence
 let isShopPhoneDisplayEnabled = false;
 
-// Initialize from DB on startup
-(async () => {
+// Read from the DB on startup, then told by the process that changes it
+onNews('showShopPhone', (value) => { isShopPhoneDisplayEnabled = value; }, async () => {
   try {
     const row: any = await prisma.$queryRawUnsafe(
       `SELECT "value" FROM "SystemSetting" WHERE "key" = 'SHOW_SHOP_PHONE' LIMIT 1;`
@@ -169,7 +169,7 @@ let isShopPhoneDisplayEnabled = false;
   } catch (e) {
     // If table doesn't exist yet, fallback to in-memory false
   }
-})();
+});
 
 export function getShopPhoneDisplayEnabled(): boolean {
   return isShopPhoneDisplayEnabled;
@@ -198,14 +198,12 @@ router.get('/phone-settings', async (req, res) => {
  * PUT /api/admin/phone-settings
  * Super Admin toggle to turn ON/OFF phone number & call button display for shop keepers
  */
-router.put('/phone-settings', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+router.put('/phone-settings', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { showShopPhone } = req.body;
     if (typeof showShopPhone !== 'boolean') {
       return res.status(400).json({ error: 'showShopPhone boolean is required' });
     }
-
-    isShopPhoneDisplayEnabled = showShopPhone;
 
     // Persist to Postgres database
     try {
@@ -219,6 +217,7 @@ router.put('/phone-settings', authenticateToken, async (req: AuthenticatedReques
       console.warn('Could not persist phone setting to DB:', dbErr);
     }
 
+    tellAll('showShopPhone', showShopPhone);
     // Invalidate all cached shop & marketplace responses immediately
     const { invalidateCache } = require('../middleware/cache');
     invalidateCache();
@@ -262,12 +261,8 @@ router.get('/app-release/latest', async (req, res) => {
  * POST /api/admin/app-release
  * Super Admin releases a new app update and broadcasts to all users
  */
-router.post('/app-release', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+router.post('/app-release', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    if (req.user?.role !== Role.SUPER_ADMIN && req.user?.role !== Role.DEVELOPER) {
-      return res.status(403).json({ error: 'Access denied: Only Super Admins can publish app releases.' });
-    }
-
     const { updateUrl, notes, version } = req.body;
 
     if (!updateUrl || typeof updateUrl !== 'string' || !updateUrl.trim()) {
@@ -301,7 +296,7 @@ router.post('/app-release', authenticateToken, async (req: AuthenticatedRequest,
       const notifTitle = `🚀 New Update Released: ${cleanVersion}!`;
       const notifMessage = cleanNotes
         ? `New update (${cleanVersion}) is available: ${cleanNotes}. Tap to update now!`
-        : `A new version of Linkbek (${cleanVersion}) is available. Tap to update now!`;
+        : `A new version of CityLinks (${cleanVersion}) is available. Tap to update now!`;
 
       await createAndSendNotification({
         userId: null, // Broadcast to all users!
@@ -341,12 +336,8 @@ router.post('/app-release', authenticateToken, async (req: AuthenticatedRequest,
  * GET /api/admin/payment-gateway-config
  * Fetch current payment gateway configuration (SUPER_ADMIN only)
  */
-router.get('/payment-gateway-config', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+router.get('/payment-gateway-config', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    if (req.user?.role !== Role.SUPER_ADMIN && req.user?.role !== Role.DEVELOPER) {
-      return res.status(403).json({ error: 'Access denied: Super Admin authorization required' });
-    }
-
     const row: any = await prisma.$queryRawUnsafe(
       `SELECT "value", "updatedAt" FROM "SystemSetting" WHERE "key" = 'CASHFREE_GATEWAY_CONFIG' LIMIT 1;`
     );
@@ -379,12 +370,8 @@ router.get('/payment-gateway-config', authenticateToken, async (req: Authenticat
  * POST /api/admin/payment-gateway-config
  * Save payment gateway configuration (SUPER_ADMIN only)
  */
-router.post('/payment-gateway-config', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+router.post('/payment-gateway-config', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    if (req.user?.role !== Role.SUPER_ADMIN && req.user?.role !== Role.DEVELOPER) {
-      return res.status(403).json({ error: 'Access denied: Super Admin authorization required' });
-    }
-
     const { appId, secretKey, environment } = req.body;
 
     if (!appId || !secretKey) {

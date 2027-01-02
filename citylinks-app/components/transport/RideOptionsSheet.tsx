@@ -49,31 +49,10 @@ export interface NearbyDriverItem {
   longitude?: number;
 }
 
-// Backward compatibility interface for generic ride item if needed
-export interface RideChoiceItem {
-  id: string;
-  name: string;
-  eta: string;
-  seats: number;
-  image: any;
-  fare?: string;
-  ratePerKm?: number;
-  baseFare?: number;
-  totalFare?: number;
-  formula?: string;
-  location?: string;
-  latitude?: number;
-  longitude?: number;
-}
-
 interface RideOptionsSheetProps {
   drivers?: NearbyDriverItem[];
   selectedDriverId?: string;
   onSelectDriver: (driver: NearbyDriverItem) => void;
-  // Also support legacy rides prop if provided
-  rides?: RideChoiceItem[];
-  selectedRideId?: string;
-  onSelectRide?: (id: string) => void;
   distanceKm?: number;
   routes?: RouteOption[];
   selectedRouteId?: string;
@@ -86,9 +65,6 @@ export const RideOptionsSheet: React.FC<RideOptionsSheetProps> = ({
   drivers = [],
   selectedDriverId,
   onSelectDriver,
-  rides = [],
-  selectedRideId,
-  onSelectRide,
   distanceKm = 1.0,
   routes = [],
   selectedRouteId = 'fastest',
@@ -96,27 +72,6 @@ export const RideOptionsSheet: React.FC<RideOptionsSheetProps> = ({
   onActionPress,
   onTrackGoogleMaps,
 }) => {
-  // Normalize drivers list: if drivers provided, use them; otherwise map rides to drivers
-  const activeDriverList: NearbyDriverItem[] =
-    drivers.length > 0
-      ? drivers
-      : rides.map((r) => ({
-          id: r.id,
-          name: `${r.name} Driver`,
-          driverCar: r.name === 'Auto' ? 'Bajaj RE Auto Rickshaw' : `${r.name} Sedan`,
-          driverPlate: 'KA 27 M 4589',
-          vehicleType: r.name,
-          categoryCode: r.id,
-          ratePerKm: r.ratePerKm || 20,
-          baseFare: r.baseFare || 30,
-          rating: 4.8,
-          phone: '9876543210',
-          eta: r.eta,
-          totalFare: r.totalFare,
-          formula: r.formula,
-          image: r.image,
-        }));
-
   return (
     <View style={styles.container}>
       {/* 1. ROUTES & DISTANCE BANNER (WHITE & BLUE THEME) */}
@@ -175,7 +130,7 @@ export const RideOptionsSheet: React.FC<RideOptionsSheetProps> = ({
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Text style={styles.title}>Nearby Drivers</Text>
             <View style={styles.driverCountBadge}>
-              <Text style={styles.driverCountBadgeText}>{activeDriverList.length} Online</Text>
+              <Text style={styles.driverCountBadgeText}>{drivers.length} Online</Text>
             </View>
           </View>
           <Text style={styles.subtitle}>
@@ -195,7 +150,10 @@ export const RideOptionsSheet: React.FC<RideOptionsSheetProps> = ({
 
       {/* 3. VERTICAL LIST OF NEARBY DRIVERS WITH THEIR PRICE PER KM */}
       <View style={styles.driversListContainer}>
-        {activeDriverList.map((driver) => {
+        {drivers.length === 0 && (
+          <Text className="text-sm text-slate-600 text-center leading-5 py-8 px-6">No driver is online right now. This list refreshes by itself, so stay here or look again in a few minutes.</Text>
+        )}
+        {drivers.map((driver) => {
           const isSelected = selectedDriverId === driver.id;
           const computedFare =
             driver.totalFare ||
@@ -260,14 +218,14 @@ export const RideOptionsSheet: React.FC<RideOptionsSheetProps> = ({
                 <View style={styles.driverLocationRow}>
                   <MapPin size={11} color="#2563eb" />
                   <Text style={styles.driverLocationText} numberOfLines={1}>
-                    {driver.location || 'Ashwini Nagar, Haveri'}
+                    {driver.location || 'Near you'}
                   </Text>
                 </View>
 
                 <View style={styles.etaRow}>
                   <Clock size={11} color="#2563eb" />
                   <Text style={styles.etaText}>
-                    {driver.eta || '2–5 min away'}
+                    {driver.eta || 'Near you'}
                   </Text>
                 </View>
 

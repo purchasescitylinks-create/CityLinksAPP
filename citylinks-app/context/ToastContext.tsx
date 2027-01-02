@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback, useRef } from 'react';
+import React, { createContext, useContext, useState, useCallback, useMemo, useRef } from 'react';
 import { View, Text, Animated, TouchableOpacity, StyleSheet, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react-native';
@@ -122,9 +122,11 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const colors = getToastColors(toast?.type);
+  // The same object every time, so a toast does not redraw every screen that can show one.
+  const value = useMemo(() => ({ showToast, showSuccess, showError, hideToast }), [showToast, showSuccess, showError, hideToast]);
 
   return (
-    <ToastContext.Provider value={{ showToast, showSuccess, showError, hideToast }}>
+    <ToastContext.Provider value={value}>
       {children}
       {toast && (
         <Animated.View

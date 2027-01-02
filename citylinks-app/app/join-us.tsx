@@ -51,6 +51,8 @@ import { useToast } from '../context/ToastContext';
 import { apiClient } from '../api/apiClient';
 import { compressBanner, compressDocument } from '../utils/imageCompressor';
 import { uploadImageToCloudflare } from '../services/imageUpload';
+import { LicenceFields } from '../components/shop/LicenceFields';
+import { checkLicence, isEmpty, NO_LICENCE } from '../services/licence';
 
 interface RoleOption {
   id: 'MERCHANT' | 'MANUAL_SERVICE_PROVIDER' | 'DIGITAL_SERVICE_PROVIDER' | 'LABOR' | 'TRANSPORT';
@@ -198,6 +200,7 @@ export default function JoinUsScreen() {
   const [manualServiceDropdownOpen, setManualServiceDropdownOpen] = useState(false);
   const [serviceDropdownOpen, setServiceDropdownOpen] = useState(false);
 
+  const [licence, setLicence] = useState(NO_LICENCE);
   const [submitting, setSubmitting] = useState(false);
   const [successModalOpen, setSuccessModalOpen] = useState(false);
 
@@ -468,7 +471,7 @@ export default function JoinUsScreen() {
 
   const handleSubmit = async () => {
     if (!userToken) {
-      showError('Please sign in or create an account to join Linkbek.', 'Sign In Required');
+      showError('Please sign in or create an account to join CityLinks.', 'Sign In Required');
       router.push('/auth' as any);
       return;
     }
@@ -554,8 +557,17 @@ export default function JoinUsScreen() {
       }
     }
 
+    // Which shops need one is decided by the backend. A licence that is started has to be complete.
+    const withLicence = isShop && !isEmpty(licence);
+    const checked = withLicence ? checkLicence(licence) : null;
+    if (checked && 'error' in checked) {
+      showError(checked.error, 'Food Licence');
+      return;
+    }
+
     try {
       setSubmitting(true);
+      const foodLicencePhoto = withLicence ? await uploadImageToCloudflare(licence.photo!) : undefined;
 
       // Upload photos to Cloudflare Images
       let cloudflareShopPhoto: string | undefined = undefined;
@@ -653,6 +665,8 @@ export default function JoinUsScreen() {
         vehicleType: isTransport ? vehiclesPayload[0]?.vehicleType : undefined,
         ratePerKm: isTransport ? vehiclesPayload[0]?.ratePerKm : undefined,
         baseFare: isTransport ? vehiclesPayload[0]?.baseFare : undefined,
+        ...checked,
+        foodLicencePhoto,
       });
 
       if (res.data?.joinRequest) {
@@ -698,7 +712,7 @@ export default function JoinUsScreen() {
           Checking Application Status...
         </Text>
         <Text className="text-xs text-slate-400 mt-1">
-          Connecting to Linkbek Haveri servers
+          Connecting to CityLinks Haveri servers
         </Text>
       </View>
     );
@@ -740,7 +754,7 @@ export default function JoinUsScreen() {
             </TouchableOpacity>
             <View className="items-center">
               <Text className="text-lg font-bold text-slate-900">Application Status</Text>
-              <Text className="text-xs text-slate-400">Linkbek Partner Program</Text>
+              <Text className="text-xs text-slate-400">CityLinks Partner Program</Text>
             </View>
             <TouchableOpacity
               onPress={() => fetchMyStatus(true)}
@@ -752,7 +766,7 @@ export default function JoinUsScreen() {
           </View>
         </SafeAreaView>
 
-        <ScrollView
+        <ScrollView keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ padding: 18, paddingBottom: 50 }}
           showsVerticalScrollIndicator={false}
         >
@@ -886,7 +900,7 @@ export default function JoinUsScreen() {
               }}
             >
               <Text style={{ fontSize: 11, fontWeight: '700', color: '#94a3b8' }}>
-                — Linkbek Merchant Community
+                — CityLinks Merchant Community
               </Text>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <ShieldCheck size={14} color="#10b981" />
@@ -1140,7 +1154,7 @@ export default function JoinUsScreen() {
             <ChevronLeft size={22} color="#1e293b" />
           </TouchableOpacity>
           <View className="items-center">
-            <Text className="text-lg font-bold text-slate-900">Join Linkbek</Text>
+            <Text className="text-lg font-bold text-slate-900">Join CityLinks</Text>
             <Text className="text-xs text-slate-400">Partner & Vendor Application</Text>
           </View>
           <View className="w-10" />
@@ -1164,7 +1178,7 @@ export default function JoinUsScreen() {
               <View className="w-8 h-8 rounded-xl bg-white/20 items-center justify-center mr-2.5">
                 <Sparkles size={18} color="#ffffff" />
               </View>
-              <Text className="text-white font-bold text-lg">Grow with Linkbek</Text>
+              <Text className="text-white font-bold text-lg">Grow with CityLinks</Text>
             </View>
             <Text className="text-indigo-100 text-xs leading-relaxed">
               Register your store, offer digital services, or operate transport in Haveri. Once approved by the Super Admin, your account dashboard will be unlocked with full features.
@@ -1360,6 +1374,12 @@ export default function JoinUsScreen() {
                     </Text>
                   </View>
                 )}
+
+                <View className="mt-3 pt-3 border-t border-orange-200">
+                  <Text className="text-xs font-bold text-orange-950 uppercase tracking-wider">Food Licence (FSSAI)</Text>
+                  <Text className="text-xs text-orange-800 mt-0.5 mb-3 leading-4">Needed if you sell food, groceries or drinks. Our team checks it.</Text>
+                  <LicenceFields licence={licence} onChange={setLicence} />
+                </View>
               </View>
             )}
 
@@ -2701,7 +2721,7 @@ export default function JoinUsScreen() {
               What kind of manual service or technical skill do you provide?
             </Text>
 
-            <ScrollView showsVerticalScrollIndicator={false} className="mb-3">
+            <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} className="mb-3">
               {MANUAL_SERVICE_OPTIONS.map((opt) => {
                 const isSelected = manualServiceType === opt;
                 return (
@@ -2755,7 +2775,7 @@ export default function JoinUsScreen() {
               What kind of service will you offer?
             </Text>
 
-            <ScrollView showsVerticalScrollIndicator={false} className="mb-3">
+            <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} className="mb-3">
               {DIGITAL_SERVICE_OPTIONS.map((opt) => {
                 const isSelected = serviceType === opt;
                 return (

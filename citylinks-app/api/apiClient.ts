@@ -2,7 +2,7 @@ import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // ==============================================================================
-// LINKBEK API URL CONFIGURATION
+// CITYLINKS API URL CONFIGURATION
 // Controlled by your .env file:
 // - When EXPO_PUBLIC_API_URL is active in .env -> Uses Live Production (https://connect.linkbek.com/api)
 // - When EXPO_PUBLIC_API_URL is commented (#) in .env -> Automatically runs on Localhost
@@ -66,7 +66,7 @@ export const switchApiEnvironment = async (env: ApiEnvironment): Promise<string>
   apiClient.defaults.baseURL = newUrl;
   await AsyncStorage.setItem('@citylinks_api_env_override', env).catch(() => {});
   await queryCache.clear();
-  console.log(`[Linkbek API] ⚡ Switched instantly to ${env.toUpperCase()} (${newUrl})`);
+  console.log(`[CityLinks API] ⚡ Switched instantly to ${env.toUpperCase()} (${newUrl})`);
   envListeners.forEach((listener) => {
     try {
       listener(env, newUrl);
@@ -79,13 +79,13 @@ export const switchApiEnvironment = async (env: ApiEnvironment): Promise<string>
 AsyncStorage.getItem('@citylinks_api_env_override').then((saved) => {
   if (saved === 'production' && process.env.EXPO_PUBLIC_API_URL) {
     apiClient.defaults.baseURL = PROD_API_URL;
-    console.log('[Linkbek API] Active environment: PRODUCTION (https://connect.linkbek.com/api)');
-  } else if (saved === 'local' || !process.env.EXPO_PUBLIC_API_URL) {
+    console.log('[CityLinks API] Active environment: PRODUCTION (https://connect.linkbek.com/api)');
+  } else if (saved === 'local' && __DEV__) {
     apiClient.defaults.baseURL = getLocalApiUrl();
-    console.log('[Linkbek API] Active environment: LOCAL (', apiClient.defaults.baseURL, ')');
+    console.log('[CityLinks API] Active environment: LOCAL (', apiClient.defaults.baseURL, ')');
   } else {
     apiClient.defaults.baseURL = INITIAL_BASE_URL;
-    console.log('[Linkbek API] Connected to:', apiClient.defaults.baseURL);
+    console.log('[CityLinks API] Connected to:', apiClient.defaults.baseURL);
   }
 }).catch(() => {});
 
@@ -100,6 +100,24 @@ apiClient.interceptors.request.use(async (config) => {
     console.error('Failed to get token from storage:', error);
   }
   return config;
+});
+
+let sessionEnded: (() => void) | null = null;
+
+/** Called when the server no longer accepts the stored sign-in (expired, or the password was changed). */
+export const onSessionEnded = (callback: () => void) => {
+  sessionEnded = callback;
+  return () => {
+    sessionEnded = null;
+  };
+};
+
+apiClient.interceptors.response.use(undefined, async (error) => {
+  const refused = error?.response?.status === 403 && /invalid token/i.test(error.response.data?.error || '');
+  // A late answer for an older sign-in must not end the new one.
+  const sent = String(error?.config?.headers?.Authorization || '').replace('Bearer ', '');
+  if (refused && sent && sent === (await AsyncStorage.getItem('user_token').catch(() => null))) sessionEnded?.();
+  return Promise.reject(error);
 });
 
 

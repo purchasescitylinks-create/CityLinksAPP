@@ -128,7 +128,7 @@ export async function sendPushToTokens(tokens: string[], payload: PushPayload) {
   }
 
   if (!messaging) {
-    console.log(`📱 [Firebase Mock Push] Would send to ${fcmTokens.length} device(s): "${payload.title}" - "${payload.body}"`);
+    console.log(`📱 [Firebase Mock Push] Would send to ${fcmTokens.length} device(s): "${payload.title}"`);
     return { successCount: fcmTokens.length, failureCount: 0 };
   }
 
@@ -277,7 +277,7 @@ export async function sendPushToAll(payload: PushPayload & { department?: string
  */
 export async function sendPushToTopic(topic: string, payload: PushPayload) {
   if (!messaging) {
-    console.log(`📱 [Firebase Mock Topic Push] Topic "${topic}": "${payload.title}" - "${payload.body}"`);
+    console.log(`📱 [Firebase Mock Topic Push] Topic "${topic}": "${payload.title}"`);
     return;
   }
 

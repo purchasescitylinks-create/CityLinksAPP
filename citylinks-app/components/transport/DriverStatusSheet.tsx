@@ -1,4 +1,5 @@
 import React, { useRef, useState, useEffect } from 'react';
+import { BOTTOM } from '../../utils/insets';
 import {
   View,
   Text,
@@ -26,9 +27,10 @@ import {
   MapPin,
   ExternalLink,
   Send,
-  AlertCircle,
-  Timer,
+  MessageCircle,
 } from 'lucide-react-native';
+import { ProgressLine } from '../orders/OrderParts';
+import { CANCEL_RULE, RIDE_STEPS } from '../../services/rides';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -68,7 +70,6 @@ interface DriverStatusSheetProps {
   onRequestRide?: () => void;
   isRequesting?: boolean;
   canCancel?: boolean;
-  cancelSecondsRemaining?: number;
   onCall: () => void;
   onMessage?: () => void;
   onStartRide?: () => void;
@@ -83,14 +84,14 @@ export const DriverStatusSheet: React.FC<DriverStatusSheetProps> = ({
   driverCar,
   driverPlate,
   driverImage,
-  driverPhone = '9876543210',
+  driverPhone = '',
   driverLocation,
   ratePerKm = 22,
   baseFare = 40,
   totalFare = 140,
   distanceKm = 3.5,
   otp = null,
-  vehicleType = 'Car',
+  vehicleType = '',
   pickupAddress,
   destinationAddress,
   bookingStatus = 'IDLE',
@@ -98,7 +99,6 @@ export const DriverStatusSheet: React.FC<DriverStatusSheetProps> = ({
   onRequestRide,
   isRequesting = false,
   canCancel = true,
-  cancelSecondsRemaining = 60,
   onCall,
   onMessage,
   onStartRide,
@@ -153,15 +153,8 @@ export const DriverStatusSheet: React.FC<DriverStatusSheetProps> = ({
   const isIdle = bookingStatus === 'IDLE';
   const isRequested = bookingStatus === 'REQUESTED';
   const isAccepted = bookingStatus === 'ACCEPTED';
+  const isCancelled = bookingStatus === 'CANCELLED';
   const isApprovedOrBeyond = isAccepted || bookingStatus === 'ONGOING' || isOtpVerified;
-
-  // Formatting seconds for countdown display
-  const formatTimer = (sec: number) => {
-    const s = Math.max(0, sec);
-    const m = Math.floor(s / 60);
-    const remainingS = s % 60;
-    return `${m}:${remainingS < 10 ? '0' : ''}${remainingS}`;
-  };
 
   return (
     <Animated.View style={[styles.sheetContainer, { height: animatedHeight }]}>
@@ -187,7 +180,7 @@ export const DriverStatusSheet: React.FC<DriverStatusSheetProps> = ({
       >
         {/* TOP HEADER: STATUS / TITLE */}
         <View style={styles.headerRow}>
-          {onChangeDriver && !isAccepted && (
+          {onChangeDriver && isIdle && (
             <TouchableOpacity
               activeOpacity={0.7}
               onPress={onChangeDriver}
@@ -203,6 +196,8 @@ export const DriverStatusSheet: React.FC<DriverStatusSheetProps> = ({
                 ? 'Review & Request Ride'
                 : isRequested
                 ? 'Waiting for Driver Approval'
+                : isCancelled
+                ? 'Ride Cancelled'
                 : 'Driver Confirmed & En Route'}
             </Text>
             <Text style={styles.sheetSubtitle}>
@@ -210,6 +205,8 @@ export const DriverStatusSheet: React.FC<DriverStatusSheetProps> = ({
                 ? 'Selected driver • Tap Request Ride below'
                 : isRequested
                 ? `Request sent to ${driverName} • Awaiting response`
+                : isCancelled
+                ? 'You pay nothing. Choose another driver.'
                 : `${driverName} approved your ride! Share OTP upon arrival.`}
             </Text>
           </View>
@@ -218,6 +215,8 @@ export const DriverStatusSheet: React.FC<DriverStatusSheetProps> = ({
             <Text style={styles.verifiedBadgeText}>Verified</Text>
           </View>
         </View>
+
+        {!isIdle && <ProgressLine steps={RIDE_STEPS} status={bookingStatus} />}
 
         {/* STATUS BANNER */}
         {isRequested && (
@@ -229,21 +228,7 @@ export const DriverStatusSheet: React.FC<DriverStatusSheetProps> = ({
             <Text style={styles.requestedNoticeText}>
               Waiting for {driverName} to approve your request in the driver dashboard.
             </Text>
-            {canCancel && cancelSecondsRemaining > 0 ? (
-              <View style={styles.timerBadge}>
-                <Timer size={13} color="#b45309" />
-                <Text style={styles.timerBadgeText}>
-                  Cancel window: {formatTimer(cancelSecondsRemaining)} remaining
-                </Text>
-              </View>
-            ) : (
-              <View style={styles.timerExpiredBadge}>
-                <AlertCircle size={13} color="#64748b" />
-                <Text style={styles.timerExpiredText}>
-                  1-min cancellation window expired. Waiting for driver response.
-                </Text>
-              </View>
-            )}
+            <Text style={styles.requestedNoticeText}>Without an answer the request ends after 5 minutes.</Text>
           </View>
         )}
 
@@ -275,14 +260,14 @@ export const DriverStatusSheet: React.FC<DriverStatusSheetProps> = ({
                 <Text style={styles.driverNameText}>{driverName}</Text>
                 <CheckCircle size={15} color="#2563eb" style={{ marginLeft: 4 }} />
               </View>
-              <Text style={styles.driverRoleText}>Linkbek Transport Partner</Text>
-              <Text style={styles.driverPhoneText}>Ph: +91 {driverPhone}</Text>
+              <Text style={styles.driverRoleText}>CityLinks Transport Partner</Text>
+              {driverPhone ? <Text style={styles.driverPhoneText}>Ph: {driverPhone}</Text> : null}
 
               {/* Driver Location */}
               <View style={styles.driverLocationRow}>
                 <MapPin size={12} color="#2563eb" />
                 <Text style={styles.driverLocationText} numberOfLines={1}>
-                  {driverLocation || 'Ashwini Nagar, Haveri'}
+                  {driverLocation || 'Near you'}
                 </Text>
               </View>
 
@@ -304,6 +289,12 @@ export const DriverStatusSheet: React.FC<DriverStatusSheetProps> = ({
               <Phone size={16} color="#2563eb" />
               <Text style={styles.contactBtnText}>Call Driver</Text>
             </TouchableOpacity>
+            {isAccepted && onMessage && (
+              <TouchableOpacity activeOpacity={0.8} onPress={onMessage} style={[styles.contactBtn, { flex: 1 }]}>
+                <MessageCircle size={16} color="#2563eb" />
+                <Text style={styles.contactBtnText}>Chat</Text>
+              </TouchableOpacity>
+            )}
           </View>
 
           {/* Google Maps Live Track Connection */}
@@ -332,7 +323,7 @@ export const DriverStatusSheet: React.FC<DriverStatusSheetProps> = ({
             <View style={{ flex: 1, marginLeft: 12 }}>
               <Text style={styles.vehicleModelText}>{driverCar}</Text>
               <Text style={styles.vehicleTypeText}>
-                {vehicleType} • Air Conditioned • Inspected
+                {vehicleType}
               </Text>
             </View>
 
@@ -483,7 +474,7 @@ export const DriverStatusSheet: React.FC<DriverStatusSheetProps> = ({
           {/* SECONDARY BUTTONS ROW */}
           <View style={styles.secondaryActionsRow}>
             {/* Choose another driver button: Allowed in IDLE and REQUESTED, but locked once ACCEPTED */}
-            {!isAccepted && onChangeDriver && (
+            {(isIdle || isCancelled) && onChangeDriver && (
               <TouchableOpacity
                 activeOpacity={0.8}
                 onPress={onChangeDriver}
@@ -494,48 +485,12 @@ export const DriverStatusSheet: React.FC<DriverStatusSheetProps> = ({
             )}
 
             {/* Cancel button: In IDLE cancels back; In REQUESTED or ACCEPTED enforces 1-min rule */}
-            {isIdle ? (
-              <TouchableOpacity
-                activeOpacity={0.8}
-                onPress={onCancel}
-                style={styles.cancelBtn}
-              >
-                <Text style={styles.cancelBtnText}>Back</Text>
+            {isIdle || canCancel ? (
+              <TouchableOpacity activeOpacity={0.8} onPress={onCancel} style={[styles.cancelBtn, { flex: 1 }]}>
+                <Text style={styles.cancelBtnText}>{isIdle ? 'Back' : isRequested ? 'Cancel Request' : 'Cancel Ride'}</Text>
               </TouchableOpacity>
-            ) : isRequested ? (
-              canCancel && cancelSecondsRemaining > 0 ? (
-                <TouchableOpacity
-                  activeOpacity={0.8}
-                  onPress={onCancel}
-                  style={styles.cancelBtn}
-                >
-                  <Text style={styles.cancelBtnText}>
-                    Cancel Request ({formatTimer(cancelSecondsRemaining)})
-                  </Text>
-                </TouchableOpacity>
-              ) : (
-                <View style={[styles.cancelBtn, styles.cancelBtnDisabled]}>
-                  <Text style={styles.cancelBtnTextDisabled}>Cancel Locked (&gt;1 min)</Text>
-                </View>
-              )
             ) : isAccepted ? (
-              canCancel && cancelSecondsRemaining > 0 ? (
-                <TouchableOpacity
-                  activeOpacity={0.8}
-                  onPress={onCancel}
-                  style={[styles.cancelBtn, { flex: 1 }]}
-                >
-                  <Text style={styles.cancelBtnText}>
-                    Cancel Ride ({formatTimer(cancelSecondsRemaining)} left)
-                  </Text>
-                </TouchableOpacity>
-              ) : (
-                <View style={[styles.cancelBtn, styles.cancelBtnDisabled, { flex: 1 }]}>
-                  <Text style={styles.cancelBtnTextDisabled}>
-                    Ride Locked • Cannot cancel en route
-                  </Text>
-                </View>
-              )
+              <Text className="flex-1 text-xs text-slate-600 text-center leading-4">{CANCEL_RULE}</Text>
             ) : null}
           </View>
         </View>
@@ -547,7 +502,7 @@ export const DriverStatusSheet: React.FC<DriverStatusSheetProps> = ({
 const styles = StyleSheet.create({
   sheetContainer: {
     position: 'absolute',
-    bottom: 64, // Positioned right above bottom navigation bar
+    bottom: 64 + BOTTOM, // Positioned right above bottom navigation bar
     left: 0,
     right: 0,
     backgroundColor: '#ffffff',

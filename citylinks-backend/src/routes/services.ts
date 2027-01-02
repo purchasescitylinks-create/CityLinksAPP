@@ -1,8 +1,15 @@
 import express from 'express';
 import { cacheResponse, invalidateCache } from '../middleware/cache';
 import { prisma } from '../lib/prisma';
+import { SAMPLE_DATA } from '../lib/sampleData';
 import { createAndSendNotification } from '../services/notificationService';
 import { deleteCloudflareImage, handleImageReplacement } from '../utils/cloudflareImages';
+import { authenticateToken, isAdmin, requireAdmin, AuthenticatedRequest } from '../middleware/auth';
+import { allowAttempt, TOO_MANY } from '../middleware/limit';
+import { bookableWorkers } from '../services/bookings';
+import { refreshWorkerRating } from '../services/ratings';
+import { holdsRole, mayChange, nameIsTaken } from '../services/ownership';
+import { refusal } from '../services/shopRules';
 
 const router = express.Router();
 
@@ -122,7 +129,7 @@ const seedServicesIfEmpty = async () => {
   }
 };
 
-seedServicesIfEmpty();
+if (SAMPLE_DATA) seedServicesIfEmpty();
 
 // GET /api/services/categories - Fetch distinct service categories dynamically from DB
 router.get('/categories', cacheResponse(300), async (req, res) => {
@@ -183,6 +190,7 @@ router.get('/', cacheResponse(120), async (req, res) => {
 
     const services = await prisma.service.findMany({
       where: whereCondition,
+      omit: { ownerId: false },
       orderBy: { createdAt: 'desc' },
     });
 
@@ -197,15 +205,20 @@ router.get('/', cacheResponse(120), async (req, res) => {
       }
     }
 
-    res.json(uniqueServices);
+    const bookable = await bookableWorkers(uniqueServices.map((s) => s.ownerId));
+    res.json(uniqueServices.map(({ ownerId, ...s }) => ({ ...s, takesBookings: ownerId !== null && bookable.has(ownerId) })));
   } catch (err: any) {
     res.status(500).json({ error: err.message || 'Failed to fetch services' });
   }
 });
 
 // POST /api/services - Add a new manual service
-router.post('/', async (req, res) => {
+router.post('/', authenticateToken, async (req: AuthenticatedRequest, res) => {
   try {
+    const user = req.user!;
+    if (!isAdmin(user) && !(await holdsRole(user, 'MANUAL_SERVICE_PROVIDER'))) {
+      return res.status(403).json({ error: 'Only approved service providers can publish here.' });
+    }
     const {
       title,
       category,
@@ -228,8 +241,17 @@ router.post('/', async (req, res) => {
       return res.status(400).json({ error: 'Provider name is required' });
     }
 
+    const refused = refusal(title, category);
+    if (refused) return res.status(400).json({ error: refused });
+    if (!isAdmin(user) && (await nameIsTaken(providerName, user.id))) {
+      return res.status(409).json({ error: 'Another business already uses this name.' });
+    }
+    // Every new entry is pushed to all phones.
+    if (!isAdmin(user) && !(await allowAttempt(`publish:${user.id}`, 20, 60))) return res.status(429).json({ error: TOO_MANY });
+
     const newService = await prisma.service.create({
       data: {
+        ownerId: isAdmin(user) ? null : user.id,
         title: title.trim(),
         category: category.trim(),
         providerName: providerName.trim(),
@@ -238,12 +260,11 @@ router.post('/', async (req, res) => {
         location: location ? location.trim() : 'Haveri Region',
         description: description ? description.trim() : null,
         imageUrl: imageUrl && typeof imageUrl === 'string' && imageUrl.trim().length > 0 ? imageUrl.trim() : null,
-        rating: 4.9,
-        reviewCount: 1,
         isAvailable: Boolean(isAvailable),
       },
     });
 
+    if (!isAdmin(user)) await refreshWorkerRating(user.id);
     invalidateCache();
 
     // Broadcast push notification to all citizens
@@ -267,21 +288,28 @@ router.post('/', async (req, res) => {
   }
 });
 
+/** The service, if this person may change it. Otherwise it answers and returns null. */
+async function changeableService(req: AuthenticatedRequest, res: express.Response) {
+  const service = await prisma.service.findUnique({ where: { id: String(req.params.id) }, omit: { ownerId: false } });
+  if (!service) {
+    res.status(404).json({ error: 'Service not found' });
+    return null;
+  }
+  if (!mayChange(req.user!, service)) {
+    res.status(403).json({ error: 'You can only change your own services.' });
+    return null;
+  }
+  return service;
+}
+
 // DELETE /api/services/:id - Remove a service
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => {
   try {
-    const { id } = req.params;
-    const existing = await prisma.service.findUnique({
-      where: { id: String(id) },
-    });
+    const existing = await changeableService(req, res);
+    if (!existing) return;
 
-    if (existing && existing.imageUrl) {
-      await deleteCloudflareImage(existing.imageUrl);
-    }
-
-    await prisma.service.delete({
-      where: { id: String(id) },
-    });
+    await prisma.service.delete({ where: { id: existing.id } });
+    await deleteCloudflareImage(existing.imageUrl);
 
     invalidateCache();
 
@@ -293,15 +321,14 @@ router.delete('/:id', async (req, res) => {
 });
 
 // PATCH /api/services/:id/availability - Toggle service availability
-router.patch('/:id/availability', async (req, res) => {
+router.patch('/:id/availability', authenticateToken, async (req: AuthenticatedRequest, res) => {
   try {
-    const { id } = req.params;
-    const existing = await prisma.service.findUnique({ where: { id: String(id) } });
-    if (!existing) return res.status(404).json({ error: 'Service not found' });
+    const existing = await changeableService(req, res);
+    if (!existing) return;
 
     const nextVal = req.body.isAvailable !== undefined ? Boolean(req.body.isAvailable) : !existing.isAvailable;
     const updated = await prisma.service.update({
-      where: { id: String(id) },
+      where: { id: existing.id },
       data: { isAvailable: nextVal },
     });
 
@@ -314,7 +341,7 @@ router.patch('/:id/availability', async (req, res) => {
 });
 
 // PATCH /api/services/:id/toggle-sponsored - Super Admin toggle for sponsored listing
-router.patch('/:id/toggle-sponsored', async (req, res) => {
+router.patch('/:id/toggle-sponsored', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const { id } = req.params;
     const service = await prisma.service.findUnique({ where: { id: String(id) } });
@@ -335,7 +362,7 @@ router.patch('/:id/toggle-sponsored', async (req, res) => {
 });
 
 // PATCH /api/services/:id/toggle-featured - Super Admin toggle for featured listing
-router.patch('/:id/toggle-featured', async (req, res) => {
+router.patch('/:id/toggle-featured', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const { id } = req.params;
     const service = await prisma.service.findUnique({ where: { id: String(id) } });
@@ -356,32 +383,33 @@ router.patch('/:id/toggle-featured', async (req, res) => {
 });
 
 // PUT /api/services/:id - Super Admin / Provider update service details
-router.put('/:id', async (req, res) => {
+router.put('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => {
   try {
-    const { id } = req.params;
     const { isFeatured, isPopular, isSponsored, isAvailable, rating, priceLabel, imageUrl, title, description, phone, location } = req.body;
 
-    const existing = await prisma.service.findUnique({ where: { id: String(id) } });
-    if (existing && imageUrl !== undefined) {
-      await handleImageReplacement(existing.imageUrl, imageUrl);
-    }
+    const existing = await changeableService(req, res);
+    if (!existing) return;
+    const staff = isAdmin(req.user);
+    const refused = refusal(title);
+    if (refused) return res.status(400).json({ error: refused });
 
     const updated = await prisma.service.update({
-      where: { id: String(id) },
+      where: { id: existing.id },
       data: {
         ...(title ? { title: title.trim() } : {}),
         ...(description !== undefined ? { description: description ? description.trim() : null } : {}),
         ...(phone !== undefined ? { phone: phone ? phone.trim() : null } : {}),
         ...(location ? { location: location.trim() } : {}),
         ...(imageUrl !== undefined ? { imageUrl: imageUrl && imageUrl.trim().length > 0 ? imageUrl.trim() : null } : {}),
-        ...(typeof isFeatured === 'boolean' ? { isFeatured } : {}),
-        ...(typeof isPopular === 'boolean' ? { isPopular } : {}),
-        ...(typeof isSponsored === 'boolean' ? { isSponsored } : {}),
+        ...(staff && typeof isFeatured === 'boolean' ? { isFeatured } : {}),
+        ...(staff && typeof isPopular === 'boolean' ? { isPopular } : {}),
+        ...(staff && typeof isSponsored === 'boolean' ? { isSponsored } : {}),
         ...(typeof isAvailable === 'boolean' ? { isAvailable } : {}),
-        ...(typeof rating === 'number' ? { rating } : {}),
+        ...(staff && typeof rating === 'number' ? { rating } : {}),
         ...(priceLabel ? { priceLabel } : {}),
       },
     });
+    if (imageUrl !== undefined) await handleImageReplacement(existing.imageUrl, imageUrl);
 
     invalidateCache();
     res.json(updated);

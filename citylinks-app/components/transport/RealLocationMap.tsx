@@ -1,4 +1,4 @@
-import React, { useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, StyleSheet, ActivityIndicator, Text, TouchableOpacity, Platform } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { Navigation, Crosshair, Compass } from 'lucide-react-native';
@@ -36,7 +36,7 @@ interface RealLocationMapProps {
   dropAddress: string;
   liveVehicles?: LiveVehicleItem[];
   cityName?: string;
-  step?: 'HOME' | 'DRIVER_ACCEPTED' | 'ONGOING_RIDE' | 'POST_TRIP';
+  step?: 'HOME' | 'DRIVER_ACCEPTED' | 'ONGOING_RIDE';
   carProgress?: number;
   distanceKm?: number;
   onStabilize?: () => void;
@@ -69,17 +69,6 @@ export const RealLocationMap: React.FC<RealLocationMapProps> = ({
 
   // Generate Leaflet HTML with real DB vehicles, Google Maps road tiles, and Map Stabilizer
   const mapHtml = useMemo(() => {
-    // Fallback vehicles if none fetched yet
-    const fallbackCars = [
-      { id: '1', name: 'Karthik R.', driverCar: 'Toyota Corolla', driverPlate: 'KA 03 AB 1234', rating: 4.8, ratePerKm: 22, latitude: pLat + 0.005, longitude: pLng - 0.004, heading: 40, vehicleType: 'car' },
-      { id: '2', name: 'Ramesh P.', driverCar: 'Maruti WagonR', driverPlate: 'KA 27 B 5678', rating: 4.7, ratePerKm: 18, latitude: pLat - 0.004, longitude: pLng + 0.003, heading: 135, vehicleType: 'car' },
-      { id: '3', name: 'Suresh Kumar', driverCar: 'Toyota Innova', driverPlate: 'KA 04 CD 9012', rating: 4.9, ratePerKm: 28, latitude: pLat + 0.003, longitude: pLng + 0.005, heading: -30, vehicleType: 'car' },
-      { id: '4', name: 'Manjunath H.', driverCar: 'Bajaj RE Auto', driverPlate: 'KA 27 E 3456', rating: 4.8, ratePerKm: 14, latitude: pLat - 0.003, longitude: pLng - 0.006, heading: 90, vehicleType: 'auto' },
-      { id: '5', name: 'Anand S.', driverCar: 'Hero Splendor', driverPlate: 'KA 27 H 7890', rating: 4.9, ratePerKm: 8, latitude: pLat + 0.007, longitude: pLng + 0.002, heading: 175, vehicleType: 'bike' },
-    ];
-
-    const activeVehicles = liveVehicles.length > 0 ? liveVehicles : fallbackCars;
-
     return `
       <!DOCTYPE html>
       <html>
@@ -103,7 +92,7 @@ export const RealLocationMap: React.FC<RealLocationMapProps> = ({
             border: none;
           }
 
-          /* User Radar Pulsing Pin (Pickup A) - Linkbek Signature Blue Theme */
+          /* User Radar Pulsing Pin (Pickup A) - CityLinks Signature Blue Theme */
           .pickup-pin-container {
             width: 60px;
             height: 60px;
@@ -192,10 +181,12 @@ export const RealLocationMap: React.FC<RealLocationMapProps> = ({
           }).setView([${pLat}, ${pLng}], 15);
 
           // Google Maps Official Road Daytime Tiles
-          L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+          var tiles = L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
             maxZoom: 20,
             subdomains: ['mt0', 'mt1', 'mt2', 'mt3']
           }).addTo(map);
+          tiles.once('load', function () { window.ReactNativeWebView.postMessage('ready'); });
+          function esc(text) { return String(text || '').replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
 
           // Helper: Top-down Car SVG
           function getCarSvg(rot) {
@@ -248,8 +239,11 @@ export const RealLocationMap: React.FC<RealLocationMapProps> = ({
           L.marker([${pLat}, ${pLng}], { icon: pickupIcon }).addTo(map);
 
           // 2. Real-time Vehicles from Database
-          var dbVehicles = ${JSON.stringify(activeVehicles)};
-          dbVehicles.forEach(function(v) {
+          // Called from the app, so that new positions do not load the whole map again
+          var shown = L.layerGroup().addTo(map);
+          window.setVehicles = function (list) {
+          shown.clearLayers();
+          list.forEach(function(v) {
             var rot = v.heading || 45;
             var isAuto = (v.vehicleType || '').toLowerCase().includes('auto') || (v.categoryCode || '') === 'auto';
             var isBike = (v.vehicleType || '').toLowerCase().includes('bike') || (v.categoryCode || '') === 'bike';
@@ -262,14 +256,14 @@ export const RealLocationMap: React.FC<RealLocationMapProps> = ({
               iconAnchor: [13, 22]
             });
 
-            var marker = L.marker([v.latitude, v.longitude], { icon: vIcon }).addTo(map);
+            var marker = L.marker([v.latitude, v.longitude], { icon: vIcon }).addTo(shown);
 
             // Rich interactive tooltip with driver details from DB
             var popupContent = '<div style="font-family:sans-serif; min-width:145px; padding:2px;">' +
-              '<div style="font-weight:800; color:#0f172a; font-size:13px;">' + (v.name || 'Driver') + '</div>' +
-              '<div style="color:#2563eb; font-weight:700; font-size:11px; margin-top:2px;">' + (v.driverCar || 'Vehicle') + '</div>' +
-              '<div style="color:#64748b; font-size:10px;">' + (v.driverPlate || 'KA 27 M 4589') + '</div>' +
-              (v.location ? '<div style="color:#334155; font-size:10px; margin-top:2px; font-weight:600;">📍 ' + v.location + '</div>' : '') +
+              '<div style="font-weight:800; color:#0f172a; font-size:13px;">' + esc(v.name || 'Driver') + '</div>' +
+              '<div style="color:#2563eb; font-weight:700; font-size:11px; margin-top:2px;">' + esc(v.driverCar || 'Vehicle') + '</div>' +
+              '<div style="color:#64748b; font-size:10px;">' + esc(v.driverPlate) + '</div>' +
+              (v.location ? '<div style="color:#334155; font-size:10px; margin-top:2px; font-weight:600;">📍 ' + esc(v.location) + '</div>' : '') +
               '<div style="margin-top:6px; display:flex; justify-content:space-between; align-items:center; gap:6px;">' +
                 '<span style="color:#1d4ed8; background:#eff6ff; padding:2px 6px; border-radius:6px; border:1px solid #bfdbfe; font-size:11px; font-weight:800;">₹' + (v.ratePerKm || 20) + '/km</span>' +
                 '<a href="https://www.google.com/maps/dir/?api=1&destination=' + v.latitude + ',' + v.longitude + '" target="_blank" style="color:#2563eb; font-size:10px; font-weight:800; text-decoration:none; background:#f1f5f9; padding:2px 6px; border-radius:6px;">Track ↗</a>' +
@@ -278,6 +272,7 @@ export const RealLocationMap: React.FC<RealLocationMapProps> = ({
 
             marker.bindPopup(popupContent);
           });
+          };
 
           // 3. Drop Point & Real Navigation Route (When user enters destination)
           ${hasDrop ? `
@@ -299,7 +294,7 @@ export const RealLocationMap: React.FC<RealLocationMapProps> = ({
                 lineJoin: 'round'
               }).addTo(map);
 
-              // Inner vibrant navigation line (Linkbek Royal Blue)
+              // Inner vibrant navigation line (CityLinks Royal Blue)
               L.polyline(coordsList, {
                 color: '#2563eb',
                 weight: 4.5,
@@ -361,7 +356,17 @@ export const RealLocationMap: React.FC<RealLocationMapProps> = ({
       </body>
       </html>
     `;
-  }, [pLat, pLng, dLat, dLng, hasDrop, cityName, liveVehicles]);
+  }, [pLat, pLng, dLat, dLng, hasDrop]);
+
+  const [loads, setLoads] = useState(0);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (loads) webViewRef.current?.injectJavaScript(`if (window.setVehicles) setVehicles(${JSON.stringify(liveVehicles)}); true;`);
+  }, [loads, liveVehicles]);
+  useEffect(() => {
+    const timer = setTimeout(() => setReady(true), 15_000); // a tile that never comes
+    return () => clearTimeout(timer);
+  }, []);
 
   // Trigger Map Stabilizer
   const handleStabilizeClick = () => {
@@ -381,14 +386,16 @@ export const RealLocationMap: React.FC<RealLocationMapProps> = ({
         scrollEnabled={false}
         javaScriptEnabled={true}
         domStorageEnabled={true}
-        startInLoadingState={true}
-        renderLoading={() => (
-          <View style={styles.loadingOverlay}>
-            <ActivityIndicator size="small" color="#2563eb" />
-            <Text style={styles.loadingText}>Loading Map Navigation...</Text>
-          </View>
-        )}
+        onMessage={() => setReady(true)}
+        onLoadEnd={() => setLoads((n) => n + 1)}
       />
+
+      {!ready && (
+        <View pointerEvents="none" style={styles.loadingOverlay}>
+          <ActivityIndicator size="large" color="#2563eb" />
+          <Text style={styles.loadingText}>Loading the map…</Text>
+        </View>
+      )}
 
       {/* MAP STABILIZER FLOATING BUTTON (White & Blue Theme) */}
       <TouchableOpacity

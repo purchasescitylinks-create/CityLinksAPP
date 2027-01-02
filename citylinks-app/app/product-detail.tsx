@@ -9,7 +9,7 @@ import {
   Dimensions,
   Modal,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
   ArrowLeft,
@@ -31,6 +31,8 @@ import {
 } from 'lucide-react-native';
 import { apiClient } from '../api/apiClient';
 import { useApp } from '../context/AppContext';
+import { loadCart, setInCart } from '../services/cart';
+import { errorOf } from '../services/orders';
 import { useToast } from '../context/ToastContext';
 import { getProductCoverImage } from './shop-detail';
 import { useUserLocation } from '../hooks/useUserLocation';
@@ -62,6 +64,7 @@ interface ProductDetailData {
 }
 
 export default function ProductDetailScreen() {
+  const { bottom } = useSafeAreaInsets(); // the buttons of Android lie over the app
   const params = useLocalSearchParams<{
     productId?: string;
     shopId?: string;
@@ -162,51 +165,42 @@ export default function ProductDetailScreen() {
     }
   };
 
+  /** Adds to what is already in the cart. False when it did not work. */
+  const putIntoCart = async () => {
+    if (!product) return false;
+    const has = (await loadCart()).find((item) => item.productId === product.id)?.quantity ?? 0;
+    if (has + quantity > product.stock) {
+      showError(has ? `Only ${product.stock} left, and ${has} are in your cart already` : `Only ${product.stock} left`, 'Stock Limit');
+      return false;
+    }
+    await setInCart(product, has + quantity);
+    await refreshCartCount();
+    return true;
+  };
+
   const handleAddToCart = async () => {
     if (!product) return;
-    if (!userToken) {
-      showError('Please sign in to add products to your cart', 'Sign In Required');
-      router.push('/auth' as any);
-      return;
-    }
     try {
       setAddingToCart(true);
-      await apiClient.post('/cart/items', {
-        productId: product.id,
-        quantity,
-      });
-      await refreshCartCount();
-      showSuccess(
-        `Added ${quantity} ${product.unit || 'item'}${quantity > 1 ? 's' : ''} of "${product.name}" to cart`,
-        'Added to Cart'
-      );
+      if (await putIntoCart()) {
+        showSuccess(
+          `Added ${quantity} ${product.unit || 'item'}${quantity > 1 ? 's' : ''} of "${product.name}" to cart`,
+          'Added to Cart'
+        );
+      }
     } catch (err: any) {
-      console.error('Add to cart failed:', err);
-      showError(err.response?.data?.error || 'Failed to add item to cart', 'Cart Error');
+      showError(errorOf(err, 'Failed to add item to cart'), 'Cart Error');
     } finally {
       setAddingToCart(false);
     }
   };
 
   const handleOrderNow = async () => {
-    if (!product) return;
-    if (!userToken) {
-      showError('Please sign in to place orders', 'Sign In Required');
-      router.push('/auth' as any);
-      return;
-    }
     try {
       setOrderingNow(true);
-      await apiClient.post('/cart/items', {
-        productId: product.id,
-        quantity,
-      });
-      await refreshCartCount();
-      showSuccess(`Proceeding to checkout with ${product.name}`, 'Order Started');
-      router.push('/cart' as any);
+      if (await putIntoCart()) router.push('/cart' as any);
     } catch (err: any) {
-      console.error('Order now failed:', err);
-      showError(err.response?.data?.error || 'Failed to process order', 'Order Error');
+      showError(errorOf(err, 'Failed to process order'), 'Order Error');
     } finally {
       setOrderingNow(false);
     }
@@ -469,7 +463,7 @@ export default function ProductDetailScreen() {
 
           {/* 6. LOCAL SHOPPING PERKS */}
           <View className="bg-white mx-4 rounded-2xl p-4 border border-slate-200/80 shadow-xs mb-3">
-            <Text className="text-xs font-bold text-slate-900 mb-2">Linkbek Delivery & Trust</Text>
+            <Text className="text-xs font-bold text-slate-900 mb-2">CityLinks Delivery & Trust</Text>
 
             <View className="flex-row items-center mb-2.5">
               <Truck size={15} color="#2563eb" />
@@ -497,7 +491,7 @@ export default function ProductDetailScreen() {
 
       {/* FLOATING BOTTOM ACTIONS: ADD TO CART & ORDER NOW */}
       {product && (
-        <View className="absolute bottom-0 left-0 right-0 bg-white border-t border-slate-200 px-4 py-3 shadow-2xl flex-row items-center gap-3">
+        <View style={{ paddingBottom: bottom + 12 }} className="absolute bottom-0 left-0 right-0 bg-white border-t border-slate-200 px-4 py-3 shadow-2xl flex-row items-center gap-3">
           {/* Add to Cart Button */}
           <TouchableOpacity
             activeOpacity={0.85}

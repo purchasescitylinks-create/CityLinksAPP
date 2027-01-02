@@ -1,7 +1,8 @@
 import express from 'express';
-import { authenticateToken, optionalAuthToken, AuthenticatedRequest } from '../middleware/auth';
+import { authenticateToken, isAdmin, optionalAuthToken, requireAdmin, AuthenticatedRequest } from '../middleware/auth';
+import { limitTo } from '../middleware/limit';
 import { prisma } from '../lib/prisma';
-import { sendPushToAll, sendPushToUser } from '../services/firebase';
+import { sendPushToAll } from '../services/firebase';
 import { createAndSendNotification } from '../services/notificationService';
 
 const router = express.Router();
@@ -270,52 +271,25 @@ router.get('/unread-count', optionalAuthToken, async (req: AuthenticatedRequest,
       );
     }
 
-    // 1. Direct unread count for this user
-    const directUnreadCount = await prisma.notification.count({
-      where: {
-        userId,
-        isRead: false,
-        createdAt: { gte: oneWeekAgo },
-        userStates: {
-          none: {
-            userId,
-            OR: [{ isRead: true }, { isDismissed: true }],
-          },
-        },
-      },
-    });
+    targetConditions.push({ userId, isRead: false, createdAt: { gte: oneWeekAgo } });
 
-    // 2. Broadcast unread count for this user (only broadcasts created on or after user registration)
-    const broadcastUnreadCount = await prisma.notification.count({
+    const unreadCount = await prisma.notification.count({
       where: {
-        userId: null,
-        createdAt: { gte: broadcastCutoff },
+        // The website leaves out news about new versions of the app
+        ...(req.query.without === 'app_update' ? { type: { not: 'app_update' } } : {}),
         AND: [
-          {
-            OR: [
-              { expiresAt: { gt: now } },
-              { expiresAt: null },
-            ],
-          },
-          {
-            OR: targetConditions,
-          },
-          {
-            userStates: {
-              none: {
-                userId,
-                OR: [{ isRead: true }, { isDismissed: true }],
-              },
-            },
-          },
+          { OR: [{ expiresAt: { gt: now } }, { expiresAt: null }] },
+          { OR: targetConditions },
         ],
+        userStates: { none: { userId, OR: [{ isRead: true }, { isDismissed: true }] } },
       },
     });
 
-    return res.json({ unreadCount: directUnreadCount + broadcastUnreadCount });
+    return res.json({ unreadCount });
   } catch (error) {
     console.error('Error fetching unread count:', error);
-    return res.json({ unreadCount: 0 });
+    // Not 0: the app and the website keep the number they have
+    return res.status(500).json({ error: 'Failed to count notifications' });
   }
 });
 
@@ -329,7 +303,8 @@ router.patch('/:id/read', optionalAuthToken, async (req: AuthenticatedRequest, r
       where: { id },
     });
 
-    if (!notification) {
+    const forStaff = notification?.userId === null && /admin|join_request/i.test(notification.type);
+    if (!notification || (notification.userId && notification.userId !== userId) || (forStaff && !isAdmin(req.user))) {
       return res.status(404).json({ error: 'Notification not found' });
     }
 
@@ -536,7 +511,7 @@ router.post('/mark-all-read', optionalAuthToken, async (req: AuthenticatedReques
 });
 
 // POST /api/notifications/admin/send - Super Admin creates/broadcasts a notification
-router.post('/admin/send', authenticateToken, async (req: AuthenticatedRequest, res) => {
+router.post('/admin/send', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res) => {
   try {
     const { title, message, department = 'ALL', durationHours = 24 } = req.body;
 
@@ -599,7 +574,7 @@ router.post('/admin/send', authenticateToken, async (req: AuthenticatedRequest, 
 });
 
 // POST /api/notifications/register-token - Register or update user device push token
-router.post('/register-token', optionalAuthToken, async (req: AuthenticatedRequest, res) => {
+router.post('/register-token', optionalAuthToken, limitTo('device', 300, 60), async (req: AuthenticatedRequest, res) => {
   try {
     const { token, platform = 'android' } = req.body;
     if (!token || typeof token !== 'string' || !token.trim()) {
@@ -624,7 +599,7 @@ router.post('/register-token', optionalAuthToken, async (req: AuthenticatedReque
       },
     });
 
-    console.log(`📱 [Device Token Registered] Token: ${cleanToken.slice(0, 20)}... User: ${userId || 'guest'} Platform: ${platform}`);
+    console.log(`📱 [Device Token Registered] User: ${userId || 'guest'} Platform: ${platform}`);
     return res.json({ success: true, message: 'Device token registered successfully', deviceId: deviceRecord.id });
   } catch (error: any) {
     console.error('Error registering device token:', error);
@@ -633,7 +608,7 @@ router.post('/register-token', optionalAuthToken, async (req: AuthenticatedReque
 });
 
 // POST /api/notifications/unregister-token - Remove token on logout
-router.post('/unregister-token', async (req, res) => {
+router.post('/unregister-token', limitTo('device-off', 300, 60), async (req, res) => {
   try {
     const { token } = req.body;
     if (token && typeof token === 'string') {
@@ -648,14 +623,14 @@ router.post('/unregister-token', async (req, res) => {
 });
 
 // POST /api/notifications/test-push - Send a test push notification to verify mobile delivery
-router.post('/test-push', optionalAuthToken, async (req: AuthenticatedRequest, res) => {
+router.post('/test-push', authenticateToken, limitTo('test-push', 5, 60), async (req: AuthenticatedRequest, res) => {
   try {
-    const userId = req.user?.id || null;
-    const title = req.body.title || '🔔 Linkbek Test Notification';
+    const userId = req.user!.id;
+    const title = req.body.title || '🔔 CityLinks Test Notification';
     const message = req.body.message || 'Push notification system is working perfectly on your mobile phone!';
 
     const notif = await createAndSendNotification({
-      userId: userId, // if user is logged in, send directly to them; if null, broadcast to all devices
+      userId, // only to the person asking
       title,
       message,
       type: 'test_alert',
@@ -674,7 +649,7 @@ router.post('/test-push', optionalAuthToken, async (req: AuthenticatedRequest, r
 });
 
 // GET /api/notifications/test-firebase - Diagnostic check for Firebase Admin and Device Tokens
-router.get('/test-firebase', async (req, res) => {
+router.get('/test-firebase', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const fs = require('fs');
     const path = require('path');

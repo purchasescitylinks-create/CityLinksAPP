@@ -2,15 +2,14 @@ import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
+  TextInput,
   TouchableOpacity,
-  Pressable,
   Image,
   ActivityIndicator,
-  TextInput,
-  Linking,
   Alert,
   ScrollView,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -18,32 +17,23 @@ import * as Sharing from 'expo-sharing';
 import {
   ArrowLeft,
   Package,
-  Store,
-  MapPin,
-  Clock,
   CheckCircle,
-  Truck,
-  Phone,
   RefreshCw,
-  PartyPopper,
-  AlertCircle,
   Download,
   FileSpreadsheet,
-  FileText,
-  TrendingUp,
-  DollarSign,
-  Calendar,
-  Layers,
-  ChevronRight,
-  Info,
-  Check,
 } from 'lucide-react-native';
 import { useToast } from '../context/ToastContext';
 import { useApp } from '../context/AppContext';
 import { apiClient } from '../api/apiClient';
 import RefreshableScrollView from '../components/ui/RefreshableScrollView';
 import { ImageEnlargerModal } from '../components/ImageEnlargerModal';
-import { LazyImage } from '../components/ui/LazyImage';
+import { ShopOrderCard } from '../components/orders/ShopOrderCard';
+import { OlderButton } from '../components/orders/OrderParts';
+import { useLiveOrders, useOrderStep } from '../hooks/useLiveOrders';
+import { isClosed } from '../services/orders';
+
+const MARGIN = '@citylinks_margin';
+const timeWords = (hours: number) => (hours < 1 ? `${Math.round(hours * 60)} min` : hours < 48 ? `${hours.toFixed(1)} h` : `${(hours / 24).toFixed(1)} days`);
 
 export default function ReceivedOrdersScreen() {
   const { showSuccess, showError } = useToast();
@@ -63,36 +53,7 @@ export default function ReceivedOrdersScreen() {
     }
   }, [params.tab]);
 
-  const [orders, setOrders] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [dispatchingId, setDispatchingId] = useState<string | null>(null);
-  const [otpInputs, setOtpInputs] = useState<Record<string, string>>({});
-  const [verifyingOtpId, setVerifyingOtpId] = useState<string | null>(null);
   const [listedProductsCount, setListedProductsCount] = useState<number>(0);
-
-  const handleVerifyOrderOtp = async (orderId: string) => {
-    const code = (otpInputs[orderId] || '').trim();
-    if (code.length !== 4) {
-      showError('Please enter the 4-digit OTP from the customer', 'Invalid OTP');
-      return;
-    }
-    try {
-      setVerifyingOtpId(orderId);
-      const res = await apiClient.post(`/orders/${orderId}/verify-otp`, { otp: code });
-      if (res.data?.success) {
-        showSuccess('OTP verified! Order marked as Delivered.', 'Order Delivered');
-        setOrders((prev) =>
-          prev.map((o) => (o.id === orderId ? { ...o, orderStatus: 'DELIVERED', paymentStatus: 'PAID' } : o))
-        );
-        setOtpInputs((prev) => ({ ...prev, [orderId]: '' }));
-      }
-    } catch (err: any) {
-      showError(err.response?.data?.error || 'Invalid OTP. Please check with customer.', 'OTP Failed');
-    } finally {
-      setVerifyingOtpId(null);
-    }
-  };
 
   // Shop details
   const [activeShopName, setActiveShopName] = useState<string>(
@@ -104,90 +65,39 @@ export default function ReceivedOrdersScreen() {
   const [enlargedImage, setEnlargedImage] = useState<{ url: string; title: string } | null>(null);
   const [exporting, setExporting] = useState<boolean>(false);
 
-  const fetchReceivedOrders = async (isRefresh = false) => {
-    try {
-      if (!isRefresh) setLoading(true);
-
-      // If shopId was passed in params, use it; otherwise fetch using 'my-shop'
-      let targetShopId = activeShopId || params.shopId;
-
-      try {
-        const shopRes = await apiClient.get('/shops/my-shop');
-        if (shopRes.data?.shop) {
-          targetShopId = shopRes.data.shop.id;
-          setActiveShopId(targetShopId);
-          setActiveShopName(shopRes.data.shop.name || 'Store');
-          if (Array.isArray(shopRes.data.shop.products)) {
-            setListedProductsCount(shopRes.data.shop.products.length);
-          }
-        }
-      } catch (sErr) {
-        console.warn('Could not auto-fetch my-shop:', sErr);
-      }
-
-      const endpoint = targetShopId ? `/orders/shop/${targetShopId}` : '/orders/shop/my-shop';
-      const res = await apiClient.get(endpoint);
-
-      if (res.data?.orders) {
-        setOrders(res.data.orders);
-      }
-    } catch (e: any) {
-      console.warn('Could not load received orders:', e);
-      showError('Could not load received orders. Pull down to retry.');
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  };
-
   useEffect(() => {
-    fetchReceivedOrders();
-  }, [params.shopId]);
-
-  const handleRefresh = async () => {
-    setRefreshing(true);
-    await fetchReceivedOrders(true);
-  };
-
-  const handleDispatchOrder = async (orderId: string) => {
-    try {
-      setDispatchingId(orderId);
-      const res = await apiClient.patch(`/orders/${orderId}/dispatch`);
-
-      if (res.data?.success) {
-        showSuccess('Order marked as Dispatched! 🚚 Customer will now see the Order Received button.');
-        setOrders((prev) =>
-          prev.map((o) =>
-            o.id === orderId ? { ...o, orderStatus: 'DISPATCHED' } : o
-          )
-        );
+    apiClient.get('/shops/my-shop').then(({ data }) => {
+      if (data?.shop) {
+        setActiveShopId(data.shop.id);
+        setActiveShopName(data.shop.name || 'Store');
+        if (Array.isArray(data.shop.products)) setListedProductsCount(data.shop.products.length);
       }
-    } catch (e: any) {
-      console.error('Error dispatching order:', e);
-      showError(e.response?.data?.error || 'Failed to dispatch order');
-    } finally {
-      setDispatchingId(null);
-    }
-  };
+    }).catch((err) => console.warn('Could not load my-shop:', err));
+  }, []);
 
-  const handleCallCustomer = (phone?: string) => {
-    if (!phone) {
-      Alert.alert('Phone not provided', 'Customer did not provide a contact phone number.');
-      return;
-    }
-    const cleanPhone = phone.replace(/[^0-9+]/g, '');
-    Linking.openURL(`tel:${cleanPhone}`).catch(() => {
-      Alert.alert('Error', 'Unable to initiate phone call on this device.');
-    });
+  // The report needs every order, the other tabs only the open and the newest ones.
+  const { orders, more, older, loading, refreshing, refresh: handleRefresh, reload } = useLiveOrders(`/orders/shop/${activeShopId || 'my-shop'}`, 15, activeTab === 'audit');
+  const step = useOrderStep(reload);
+
+  // What the shop keeps of 100 rupees. Products have no purchase price, so the shop says it.
+  const [margin, setMargin] = useState(22);
+  useEffect(() => {
+    AsyncStorage.getItem(MARGIN).then((saved) => { if (saved) setMargin(Number(saved)); }).catch(() => {});
+  }, []);
+  const saveMargin = (text: string) => {
+    const value = Number(text.replace(',', '.'));
+    if (!text.trim() || !(value >= 0 && value <= 100)) return showError('The margin is between 0 and 100');
+    setMargin(value);
+    void AsyncStorage.setItem(MARGIN, String(value));
   };
 
   // Separate Active Received Orders vs Delivered Orders
   const activeReceivedOrders = useMemo(() => {
-    return orders.filter((o) => o.orderStatus !== 'DELIVERED');
+    return orders.filter((o) => !isClosed(o));
   }, [orders]);
 
   const deliveredOrders = useMemo(() => {
-    return orders.filter((o) => o.orderStatus === 'DELIVERED');
+    return orders.filter(isClosed);
   }, [orders]);
 
   // Analytics & ITR Calculations with Daily Sum
@@ -201,6 +111,7 @@ export default function ReceivedOrdersScreen() {
     const THIRTY_DAYS_MS = 30 * ONE_DAY_MS;
     const ONE_YEAR_MS = 365 * ONE_DAY_MS;
 
+    const sold = orders.filter((order) => order.orderStatus === 'DELIVERED'); // the others may still be cancelled
     let totalRevenue = 0;
     let dailySum = 0; // Today's sum
     let weeklySum = 0;
@@ -227,10 +138,10 @@ export default function ReceivedOrdersScreen() {
       turnaroundDays: string;
     }> = [];
 
-    orders.forEach((order) => {
+    sold.forEach((order) => {
       const orderDate = new Date(order.createdAt || nowMs);
       const ageMs = nowMs - orderDate.getTime();
-      const amount = Number(order.totalAmount || 0);
+      const amount = Number(order.subtotal ?? 0); // the delivery fee is not the shop's
 
       totalRevenue += amount;
 
@@ -251,7 +162,7 @@ export default function ReceivedOrdersScreen() {
         const days = diffMs / ONE_DAY_MS;
         totalTurnaroundDays += days;
         deliveredCount += 1;
-        turnaroundText = days < 0.5 ? 'Same Day' : `${days.toFixed(1)} days`;
+        turnaroundText = timeWords(days * 24);
       }
 
       // Parse items
@@ -263,7 +174,7 @@ export default function ReceivedOrdersScreen() {
       }
 
       if (itemsList.length === 0) {
-        const estProfit = Math.round(amount * 0.22); // ~22% average retail merchant margin
+        const estProfit = Math.round(amount * margin) / 100;
         ledgerItems.push({
           orderId: order.id,
           date: orderDate.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
@@ -284,7 +195,7 @@ export default function ReceivedOrdersScreen() {
           const qty = Number(it.quantity || 1);
           const pr = Number(it.price || 0);
           const tot = Number(it.itemTotal || pr * qty);
-          const estProfit = Math.round(tot * 0.22);
+          const estProfit = Math.round(tot * margin) / 100;
 
           ledgerItems.push({
             orderId: order.id,
@@ -306,20 +217,18 @@ export default function ReceivedOrdersScreen() {
     });
 
     // Avg turnaround days
-    const avgTurnaroundDays = deliveredCount > 0 ? (totalTurnaroundDays / deliveredCount).toFixed(1) : '1.0';
+    const avgTurnaroundDays = deliveredCount > 0 ? timeWords((totalTurnaroundDays / deliveredCount) * 24) : 'Not known yet';
 
     // Orders per day
     let ordersPerDay = '0.0';
-    if (orders.length > 0) {
-      const dates = orders.map((o) => new Date(o.createdAt || nowMs).getTime());
+    if (sold.length > 0) {
+      const dates = sold.map((o) => new Date(o.createdAt || nowMs).getTime());
       const oldestDate = Math.min(...dates);
       const spanDays = Math.max(1, (nowMs - oldestDate) / ONE_DAY_MS);
-      ordersPerDay = (orders.length / spanDays).toFixed(1);
+      ordersPerDay = (sold.length / spanDays).toFixed(1);
     }
 
-    // Estimated profit (22% standard retail net gross)
-    const estimatedTotalProfit = Math.round(totalRevenue * 0.22);
-    const estimatedLoss = 0; // Standard UPI direct settlement, no bad debt
+    const estimatedTotalProfit = Math.round((totalRevenue * margin) / 100);
 
     return {
       totalRevenue,
@@ -330,10 +239,9 @@ export default function ReceivedOrdersScreen() {
       avgTurnaroundDays,
       ordersPerDay,
       estimatedTotalProfit,
-      estimatedLoss,
       ledgerItems,
     };
-  }, [orders]);
+  }, [orders, margin]);
 
   // Export to CSV Function with Daily Sum
   const handleExportCSV = async () => {
@@ -355,7 +263,8 @@ export default function ReceivedOrdersScreen() {
       ].join(',');
 
       const rows = analytics.ledgerItems.map((item) => {
-        const clean = (val: any) => `"${String(val || '').replace(/"/g, '""')}"`;
+        // A text that starts like a formula must not run in Excel.
+        const clean = (val: any) => `"${String(val || '').replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
         return [
           clean(item.orderId),
           clean(item.date),
@@ -377,14 +286,13 @@ export default function ReceivedOrdersScreen() {
         `"Store Name",${JSON.stringify(activeShopName)}`,
         `"Catalog Items Listed",${listedProductsCount}`,
         `"Orders Per Day Rate",${analytics.ordersPerDay}`,
-        `"Avg Delivery Turnaround",${analytics.avgTurnaroundDays} days`,
+        `"Avg Delivery Turnaround",${analytics.avgTurnaroundDays}`,
         `"Daily Sum (Today) (INR)",${analytics.dailySum}`,
         `"Weekly Sum (Last 7 Days) (INR)",${analytics.weeklySum}`,
         `"Monthly Sum (Last 30 Days) (INR)",${analytics.monthlySum}`,
         `"Yearly Sum (FY To Date) (INR)",${analytics.yearlySum}`,
         `"Gross Sales Revenue (INR)",${analytics.totalRevenue}`,
-        `"Estimated Net Profit (INR)",${analytics.estimatedTotalProfit}`,
-        `"Estimated Loss / Bad Debt (INR)",0`,
+        `"Estimated Profit at ${margin}% (INR)",${analytics.estimatedTotalProfit}`,
         `"Export Generated On",${new Date().toISOString()}`,
       ];
 
@@ -454,7 +362,7 @@ export default function ReceivedOrdersScreen() {
 </head>
 <body>
   <table>
-    <tr><td colspan="11" class="title">Linkbek Merchant ITR & Sales Audit Ledger</td></tr>
+    <tr><td colspan="11" class="title">CityLinks Merchant ITR & Sales Audit Ledger</td></tr>
     <tr><td colspan="11"><b>Store:</b> ${activeShopName} | <b>Generated:</b> ${new Date().toLocaleString('en-IN')}</td></tr>
     <tr><td colspan="11"></td></tr>
     <tr class="kpi">
@@ -523,301 +431,6 @@ export default function ReceivedOrdersScreen() {
     }
   };
 
-  // Helper renderer for an individual order card
-  const renderOrderCard = (order: any, isDeliveredSection: boolean = false) => {
-    let itemsList: any[] = [];
-    try {
-      itemsList = typeof order.items === 'string' ? JSON.parse(order.items) : order.items || [];
-    } catch (e) {
-      itemsList = [];
-    }
-
-    const createdDate = order.createdAt
-      ? new Date(order.createdAt).toLocaleDateString('en-IN', {
-          day: 'numeric',
-          month: 'short',
-          year: 'numeric',
-          hour: '2-digit',
-          minute: '2-digit',
-        })
-      : 'Recent';
-
-    const status = order.orderStatus || 'PLACED';
-    const isDispatched = status === 'DISPATCHED';
-    const isDelivered = status === 'DELIVERED';
-    const isPlaced = status === 'PLACED';
-    const isDispatching = dispatchingId === order.id;
-
-    // Delivery turnaround time
-    let turnaroundLabel = null;
-    if (isDelivered && order.createdAt && order.updatedAt) {
-      const start = new Date(order.createdAt).getTime();
-      const end = new Date(order.updatedAt).getTime();
-      const diffDays = Math.max(0, (end - start) / (24 * 60 * 60 * 1000));
-      turnaroundLabel = diffDays < 0.5 ? 'Delivered Same Day ⚡' : `Delivered in ${diffDays.toFixed(1)} days`;
-    }
-
-    return (
-      <View
-        key={order.id}
-        className="bg-white rounded-2xl p-4 border border-slate-200 shadow-2xs mb-3.5"
-      >
-        {/* Header: Order ID & Status Badges */}
-        <View className="flex-row items-start justify-between pb-3 border-b border-slate-100">
-          <View className="flex-1 mr-2">
-            <View className="flex-row items-center">
-              <Package size={15} color={isDeliveredSection ? '#7c3aed' : '#ea580c'} />
-              <Text className="font-extrabold text-sm text-slate-900 ml-1.5">
-                #{order.id}
-              </Text>
-            </View>
-            <View className="flex-row items-center mt-1">
-              <Clock size={11} color="#94a3b8" />
-              <Text className="text-[10px] text-slate-400 ml-1">
-                {createdDate}
-              </Text>
-            </View>
-          </View>
-
-          {/* Payment & Order Status Badges */}
-          <View className="items-end gap-y-1">
-            <View className="bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full flex-row items-center">
-              <CheckCircle size={10} color="#059669" />
-              <Text className="text-[9px] font-extrabold text-emerald-700 ml-1">
-                PAID VIA UPI
-              </Text>
-            </View>
-
-            {isDelivered ? (
-              <View className="bg-purple-50 border border-purple-200 px-2 py-0.5 rounded-full flex-row items-center">
-                <PartyPopper size={10} color="#7c3aed" />
-                <Text className="text-[9px] font-extrabold text-purple-700 ml-1">
-                  DELIVERED 🎉
-                </Text>
-              </View>
-            ) : isDispatched ? (
-              <View className="bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full flex-row items-center">
-                <Truck size={10} color="#2563eb" />
-                <Text className="text-[9px] font-extrabold text-blue-700 ml-1">
-                  DISPATCHED 🚚
-                </Text>
-              </View>
-            ) : (
-              <View className="bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full flex-row items-center">
-                <Clock size={10} color="#d97706" />
-                <Text className="text-[9px] font-extrabold text-amber-700 ml-1">
-                  AWAITING DISPATCH
-                </Text>
-              </View>
-            )}
-          </View>
-        </View>
-
-        {/* Turnaround Badge if Delivered */}
-        {turnaroundLabel && (
-          <View className="bg-purple-50/70 border border-purple-100 rounded-lg px-2.5 py-1 mt-2.5 flex-row items-center">
-            <Clock size={11} color="#7c3aed" />
-            <Text className="text-[10px] font-bold text-purple-700 ml-1.5">
-              Turnaround: {turnaroundLabel}
-            </Text>
-          </View>
-        )}
-
-        {/* Customer Contact & Delivery Details */}
-        <View className="bg-slate-50 border border-slate-200/80 rounded-xl p-3 my-2.5">
-          <View className="flex-row items-center justify-between mb-1.5">
-            <Text className="text-xs font-bold text-slate-800">
-              👤 Customer: {order.userName || 'Customer'}
-            </Text>
-            {order.userPhone ? (
-              <TouchableOpacity
-                onPress={() => handleCallCustomer(order.userPhone)}
-                activeOpacity={0.7}
-                className="flex-row items-center bg-emerald-100/80 px-2 py-1 rounded-lg border border-emerald-300"
-              >
-                <Phone size={11} color="#047857" />
-                <Text className="text-[10px] font-bold text-emerald-800 ml-1">
-                  {order.userPhone}
-                </Text>
-              </TouchableOpacity>
-            ) : null}
-          </View>
-
-          <View className="flex-row items-start mt-1">
-            <MapPin size={13} color="#ea580c" style={{ marginTop: 2, marginRight: 5 }} />
-            <View className="flex-1">
-              <Text className="text-[11px] text-slate-700 font-medium leading-4">
-                {order.userAddress || 'Haveri, Karnataka'}
-              </Text>
-              {order.userLatitude && order.userLongitude ? (
-                <Text className="text-[9px] text-slate-400 mt-0.5">
-                  GPS: {Number(order.userLatitude).toFixed(4)}, {Number(order.userLongitude).toFixed(4)}
-                </Text>
-              ) : null}
-            </View>
-          </View>
-        </View>
-
-        {/* Ordered Products Items List with Photo Thumbnail & Enlarge Feature */}
-        <View className="mb-2.5">
-          <Text className="text-xs font-bold text-slate-700 mb-2">
-            Items Ordered ({itemsList.length}):
-          </Text>
-          {itemsList.map((item, idx) => (
-            <View
-              key={idx}
-              className="flex-row items-center justify-between py-2 border-b border-slate-100 last:border-b-0"
-            >
-              {/* Product Photo Thumbnail with Enlarge Feature */}
-              <TouchableOpacity
-                activeOpacity={item.imageUrl ? 0.7 : 1}
-                onPress={() => {
-                  if (item.imageUrl) {
-                    setEnlargedImage({
-                      url: item.imageUrl,
-                      title: item.productName || item.name || 'Product',
-                    });
-                  }
-                }}
-                className="w-12 h-12 rounded-lg bg-slate-100 overflow-hidden mr-2.5 border border-slate-200 items-center justify-center relative"
-              >
-                {item.imageUrl ? (
-                  <>
-                    <LazyImage
-                      source={{ uri: item.imageUrl }}
-                      style={{ width: '100%', height: '100%' }}
-                      contentFit="cover"
-                      loaderColor="#2563eb"
-                    />
-                    <View className="absolute bottom-0.5 right-0.5 bg-black/60 rounded px-0.5">
-                      <Text className="text-[7px] text-white">🔍</Text>
-                    </View>
-                  </>
-                ) : (
-                  <Package size={16} color="#94a3b8" />
-                )}
-              </TouchableOpacity>
-
-              <View className="flex-1 mr-2">
-                <Text className="text-xs text-slate-800 font-bold" numberOfLines={1}>
-                  {item.productName || item.name || 'Product'}
-                </Text>
-                <Text className="text-[10px] text-slate-500 mt-0.5">
-                  Qty: {item.quantity || 1} × ₹{item.price || 0}
-                </Text>
-              </View>
-
-              <Text className="text-xs font-bold text-slate-900">
-                ₹{item.itemTotal || (item.price || 0) * (item.quantity || 1)}
-              </Text>
-            </View>
-          ))}
-        </View>
-
-        {/* Financial summary */}
-        <View className="flex-row items-center justify-between py-2 border-t border-slate-100 mb-2">
-          <Text className="text-xs text-slate-500 font-medium">
-            Total Amount Received:
-          </Text>
-          <Text className="text-base font-black text-emerald-700">
-            ₹{order.totalAmount}
-          </Text>
-        </View>
-
-        {/* Action Area: DISPATCHED ORDER BUTTON (Only for active placed orders) */}
-        {isPlaced && (
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={() => handleDispatchOrder(order.id)}
-            disabled={isDispatching}
-            style={{
-              backgroundColor: '#ea580c',
-              borderRadius: 12,
-              paddingVertical: 12,
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexDirection: 'row',
-              shadowColor: '#ea580c',
-              shadowOffset: { width: 0, height: 2 },
-              shadowOpacity: 0.2,
-              shadowRadius: 4,
-              elevation: 2,
-            }}
-          >
-            {isDispatching ? (
-              <ActivityIndicator size="small" color="#ffffff" />
-            ) : (
-              <>
-                <Truck size={17} color="#ffffff" strokeWidth={2.2} />
-                <Text
-                  style={{
-                    color: '#ffffff',
-                    fontWeight: '800',
-                    fontSize: 13,
-                    marginLeft: 8,
-                  }}
-                >
-                  Dispatched Order
-                </Text>
-              </>
-            )}
-          </TouchableOpacity>
-        )}
-
-        {!isDelivered && (
-          <View className="mt-2.5 bg-slate-50 border border-slate-200 rounded-xl p-3">
-            <Text className="text-[11px] font-bold text-slate-700 mb-2">
-              Enter Customer 4-Digit Delivery OTP to Complete Order:
-            </Text>
-            <View className="flex-row items-center gap-2">
-              <TextInput
-                value={otpInputs[order.id] || ''}
-                onChangeText={(txt: string) =>
-                  setOtpInputs((prev) => ({ ...prev, [order.id]: txt.replace(/[^0-9]/g, '').slice(0, 4) }))
-                }
-                placeholder="4-digit OTP"
-                placeholderTextColor="#94a3b8"
-                keyboardType="number-pad"
-                maxLength={4}
-                className="flex-1 bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm font-black text-slate-900 tracking-widest"
-              />
-              <TouchableOpacity
-                activeOpacity={0.85}
-                disabled={verifyingOtpId === order.id}
-                onPress={() => handleVerifyOrderOtp(order.id)}
-                className="bg-emerald-600 px-4 py-2.5 rounded-xl flex-row items-center justify-center"
-              >
-                {verifyingOtpId === order.id ? (
-                  <ActivityIndicator size="small" color="#ffffff" />
-                ) : (
-                  <Text className="text-white text-xs font-extrabold">Verify & Deliver</Text>
-                )}
-              </TouchableOpacity>
-            </View>
-          </View>
-        )}
-
-        {isDispatched && (
-          <View className="bg-blue-50 border border-blue-200 rounded-xl p-3 flex-row items-center justify-center">
-            <Truck size={16} color="#2563eb" />
-            <Text className="text-xs font-bold text-blue-800 ml-2">
-              Order Dispatched 🚚 (Awaiting Customer Receipt)
-            </Text>
-          </View>
-        )}
-
-        {isDelivered && (
-          <View className="bg-purple-50 border border-purple-200 rounded-xl p-3 flex-row items-center justify-center">
-            <PartyPopper size={16} color="#7c3aed" />
-            <Text className="text-xs font-bold text-purple-800 ml-2">
-              Delivered & Confirmed by Customer 🎉
-            </Text>
-          </View>
-        )}
-      </View>
-    );
-  };
-
   return (
     <View className="flex-1 bg-white">
       <SafeAreaView edges={['top']} className="bg-white">
@@ -837,7 +450,7 @@ export default function ReceivedOrdersScreen() {
                   {activeTab === 'received'
                     ? 'Received Orders'
                     : activeTab === 'delivered'
-                    ? 'Delivered Orders'
+                    ? 'Closed Orders'
                     : 'ITR & Financial Ledger'}
                 </Text>
                 <View className="bg-orange-100 px-2 py-0.5 rounded-full ml-2">
@@ -893,7 +506,7 @@ export default function ReceivedOrdersScreen() {
                 activeTab === 'delivered' ? 'text-purple-700' : 'text-slate-500'
               }`}
             >
-              Delivered ({deliveredOrders.length})
+              Closed ({deliveredOrders.length}{more ? '+' : ''})
             </Text>
           </TouchableOpacity>
 
@@ -918,7 +531,7 @@ export default function ReceivedOrdersScreen() {
 
       {/* Main Scrollable Content */}
       <SafeAreaView edges={['bottom']} className="flex-1 bg-[#f8fafc]">
-        <RefreshableScrollView
+        <RefreshableScrollView keyboardShouldPersistTaps="handled"
           refreshing={refreshing}
           onRefresh={handleRefresh}
           contentContainerStyle={{ flexGrow: 1, paddingBottom: 50 }}
@@ -940,12 +553,12 @@ export default function ReceivedOrdersScreen() {
             <View className="flex-row items-center gap-1.5">
               <View className="bg-orange-100 px-2.5 py-1 rounded-full">
                 <Text className="text-orange-800 font-bold text-[11px]">
-                  {activeReceivedOrders.length} Pending
+                  {activeReceivedOrders.length} Open
                 </Text>
               </View>
               <View className="bg-purple-100 px-2.5 py-1 rounded-full">
                 <Text className="text-purple-800 font-bold text-[11px]">
-                  {deliveredOrders.length} Delivered
+                  {deliveredOrders.length}{more ? '+' : ''} Closed
                 </Text>
               </View>
             </View>
@@ -989,11 +602,11 @@ export default function ReceivedOrdersScreen() {
                         All Caught Up!
                       </Text>
                       <Text className="text-xs text-slate-400 text-center mt-1">
-                        No active pending orders right now. Completed orders are filed under Delivered Orders.
+                        No active pending orders right now. Finished orders are under Closed.
                       </Text>
                     </View>
                   ) : (
-                    activeReceivedOrders.map((order) => renderOrderCard(order, false))
+                    activeReceivedOrders.map((order) => <ShopOrderCard key={order.id} order={order} step={step} onEnlarge={setEnlargedImage} />)
                   )}
                 </View>
               )}
@@ -1007,16 +620,16 @@ export default function ReceivedOrdersScreen() {
                     <View className="flex-row items-center">
                       <View className="w-2.5 h-2.5 rounded-full bg-purple-600 mr-2" />
                       <Text className="text-base font-extrabold text-slate-900 tracking-tight">
-                        Delivered Orders
+                        Closed Orders
                       </Text>
                       <View className="bg-purple-100 px-2 py-0.5 rounded-full ml-2">
                         <Text className="text-[11px] font-bold text-purple-700">
-                          {deliveredOrders.length}
+                          {deliveredOrders.length}{more ? '+' : ''}
                         </Text>
                       </View>
                     </View>
                     <Text className="text-[11px] text-slate-500">
-                      Completed & received
+                      Delivered or cancelled
                     </Text>
                   </View>
 
@@ -1024,15 +637,16 @@ export default function ReceivedOrdersScreen() {
                     <View className="bg-white rounded-2xl p-6 border border-slate-200/90 items-center justify-center">
                       <Package size={34} color="#94a3b8" />
                       <Text className="text-sm font-bold text-slate-700 mt-2">
-                        No Delivered Orders Yet
+                        No Closed Orders Yet
                       </Text>
                       <Text className="text-xs text-slate-400 text-center mt-1">
-                        Orders completed and confirmed received by customers will appear in this section.
+                        Delivered and cancelled orders appear here.
                       </Text>
                     </View>
                   ) : (
-                    deliveredOrders.map((order) => renderOrderCard(order, true))
+                    deliveredOrders.map((order) => <ShopOrderCard key={order.id} order={order} step={step} onEnlarge={setEnlargedImage} />)
                   )}
+                  <OlderButton more={more} onPress={older} />
                 </View>
               )}
 
@@ -1078,10 +692,10 @@ export default function ReceivedOrdersScreen() {
                     {/* Avg Fulfillment Days */}
                     <View className="flex-1 min-w-[45%] bg-slate-50 border border-slate-200/80 rounded-xl p-2.5">
                       <Text className="text-[10px] font-semibold text-slate-500 uppercase">
-                        Avg Turnaround
+                        Time to Deliver
                       </Text>
                       <Text className="text-base font-extrabold text-slate-900 mt-0.5">
-                        {analytics.avgTurnaroundDays} Days
+                        {analytics.avgTurnaroundDays}
                       </Text>
                       <Text className="text-[9px] text-slate-400 mt-0.5">Order to Delivery</Text>
                     </View>
@@ -1105,7 +719,7 @@ export default function ReceivedOrdersScreen() {
                       <Text className="text-base font-black text-emerald-800 mt-0.5">
                         ₹{analytics.totalRevenue}
                       </Text>
-                      <Text className="text-[9px] text-emerald-600 mt-0.5">Settled via UPI</Text>
+                      <Text className="text-[9px] text-emerald-600 mt-0.5">Delivered, without the fee</Text>
                     </View>
 
                     {/* DAILY SUM (NEW) */}
@@ -1151,19 +765,19 @@ export default function ReceivedOrdersScreen() {
                   <View className="bg-slate-900 rounded-xl p-3 mb-3.5 flex-row items-center justify-between">
                     <View className="flex-1 mr-2">
                       <Text className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                        Taxable Net Profit (Estimated ~22%)
+                        Estimated Profit
                       </Text>
                       <Text className="text-base font-black text-emerald-400 mt-0.5">
-                        +₹{analytics.estimatedTotalProfit} Profit
+                        ₹{analytics.estimatedTotalProfit}
                       </Text>
                     </View>
                     <View className="items-end">
-                      <Text className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                        Loss / Default
-                      </Text>
-                      <Text className="text-sm font-black text-slate-300 mt-0.5">
-                        ₹{analytics.estimatedLoss} (0%)
-                      </Text>
+                      <Text className="text-[10px] font-bold text-slate-300 mb-1">Your Margin (%)</Text>
+                      <TextInput
+                        accessibilityLabel="Your margin in percent" keyboardType="decimal-pad" maxLength={4} defaultValue={String(margin)} key={margin}
+                        onEndEditing={({ nativeEvent }) => saveMargin(nativeEvent.text)}
+                        className="w-20 bg-white rounded-xl px-3 min-h-[44px] text-sm font-bold text-slate-900 text-right"
+                      />
                     </View>
                   </View>
 

@@ -1,18 +1,24 @@
 import express from 'express';
 import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
-import jwt from 'jsonwebtoken';
 import nodemailer from 'nodemailer';
+import { User } from '@prisma/client';
 import { z } from 'zod';
-import { cacheResponse, invalidateCache } from '../middleware/cache';
+import { invalidateCache } from '../middleware/cache';
+import { authenticateToken, isAdmin, SignedInUser } from '../middleware/auth';
+import { allowAddress, allowAttempt, clearAttempts, takeBackAddress, TOO_MANY } from '../middleware/limit';
+import { mails } from '../services/numbers';
 import { prisma } from '../lib/prisma';
-import { verifyGoogleToken, upsertGoogleUser, renderGoogleAccountChooserHtml } from '../services/googleAuthService';
-import { deleteCloudflareImage, deleteMultipleCloudflareImages, handleImageReplacement } from '../utils/cloudflareImages';
+import { signToken } from '../lib/token';
+import { fromWebsite, visitorOf } from '../lib/visitor';
+import { holdsRole, PartnerRole, PARTNER_ROLES } from '../services/ownership';
+import { openPartnerWork, openWork } from '../services/openWork';
+import { pendingOf, PRIVATE } from '../services/shopRules';
+import { verifyGoogleToken, upsertGoogleUser } from '../services/googleAuthService';
+import { handOver } from '../services/shopReview';
+import { deleteMultipleCloudflareImages, handleImageReplacement } from '../utils/cloudflareImages';
 
 const router = express.Router();
-
-// In production, these should come from .env
-const JWT_SECRET = process.env.JWT_SECRET || 'supersecretjwtkey';
 
 const transporter = nodemailer.createTransport({
   service: 'gmail',
@@ -22,13 +28,48 @@ const transporter = nodemailer.createTransport({
   },
 });
 
-const generateOTP = () => Math.floor(10000 + Math.random() * 90000).toString(); // 5 digit
+const generateOTP = () => crypto.randomInt(10000, 100000).toString(); // 5 digit
+
+/** What a sign-in answers. The user row itself also holds the password hash and the code. */
+const publicUser = (u: User) => ({
+  id: u.id,
+  email: u.email,
+  fullName: u.fullName,
+  firstName: u.firstName,
+  lastName: u.lastName,
+  phone: u.phone,
+  address: u.address,
+  avatarUrl: u.avatarUrl,
+  role: u.role,
+});
+
+const ownProfile = (u: User) => ({
+  ...publicUser(u),
+  aadhaarNumber: u.aadhaarNumber,
+  panNumber: u.panNumber,
+  isVerified: u.isVerified,
+  createdAt: u.createdAt,
+});
+
+// A code has only 90,000 values, so guesses are counted per account.
+const mayGuessCode = async (req: express.Request, email: string) => (await allowAddress(req, 'code')) && (await allowAttempt(`code:${email}`, 8, 15)) && allowAttempt(`code-day:${email}`, 20, 24 * 60);
+const codeAccepted = async (req: express.Request, email: string) => {
+  await takeBackAddress(req, 'code');
+  await clearAttempts(`code:${email}`);
+  await clearAttempts(`code-day:${email}`);
+};
+const maySendCode = (email: string) => allowAttempt(`send:${email}`, 5, 15);
+
+/** People choose their own names, and these mails go out under ours. */
+const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+// Compared when there is no account, so that the answer takes as long as with one.
+const NO_ACCOUNT = bcrypt.hashSync(crypto.randomBytes(16).toString('hex'), 10);
 
 const registerSchema = z.object({
   email: z.string().trim().toLowerCase().email("Invalid email format"),
   password: z.string().trim().min(6, "Password must be at least 6 characters"),
   fullName: z.string().trim().min(1, "Full name is required").optional().or(z.literal('')),
-  role: z.enum(['CUSTOMER', 'MERCHANT', 'MANUAL_SERVICE_PROVIDER', 'DIGITAL_SERVICE_PROVIDER', 'TRANSPORT', 'SUPER_ADMIN', 'DEVELOPER']).optional(),
 });
 
 const verifySchema = z.object({
@@ -57,7 +98,8 @@ router.post('/register', async (req, res) => {
     if (!parsed.success) {
       return res.status(400).json({ error: parsed.error.issues[0].message });
     }
-    const { email, password, fullName, role } = parsed.data;
+    const { email, password, fullName } = parsed.data;
+    if (!(await allowAddress(req, 'signup'))) return res.status(429).json({ error: TOO_MANY });
     
     // Check if user already exists
     let user = await prisma.user.findUnique({ where: { email } });
@@ -65,6 +107,7 @@ router.post('/register', async (req, res) => {
     if (user && user.isVerified) {
       return res.status(400).json({ error: 'User with this email already exists and is verified.' });
     }
+    if (!(await maySendCode(email))) return res.status(429).json({ error: TOO_MANY });
 
     const hashedPassword = await bcrypt.hash(password, 10);
     const otp = generateOTP();
@@ -77,7 +120,6 @@ router.post('/register', async (req, res) => {
         data: {
           password: hashedPassword,
           fullName,
-          ...(role && { role }),
           otp,
           otpExpiresAt,
         },
@@ -89,7 +131,6 @@ router.post('/register', async (req, res) => {
           email,
           password: hashedPassword,
           fullName,
-          ...(role && { role }),
           otp,
           otpExpiresAt,
         },
@@ -100,7 +141,7 @@ router.post('/register', async (req, res) => {
     const emailHtml = `
       <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #f9f9f9; border-radius: 10px; border: 1px solid #e0e0e0;">
         <div style="text-align: center; margin-bottom: 30px;">
-          <h1 style="color: #2563eb; margin: 0; font-size: 28px; font-weight: 800;">Linkbek</h1>
+          <h1 style="color: #2563eb; margin: 0; font-size: 28px; font-weight: 800;">CityLinks</h1>
           <p style="color: #64748b; font-size: 14px; margin-top: 5px;">Your digital connection to the city</p>
         </div>
         
@@ -119,22 +160,24 @@ router.post('/register', async (req, res) => {
         </div>
         
         <div style="text-align: center; margin-top: 20px; color: #94a3b8; font-size: 12px;">
-          <p>&copy; ${new Date().getFullYear()} Linkbek. All rights reserved.</p>
+          <p>&copy; ${new Date().getFullYear()} CityLinks. All rights reserved.</p>
         </div>
       </div>
     `;
 
     // Send email using real Gmail SMTP in the background
     transporter.sendMail({
-      from: `"Linkbek" <${process.env.MY_EMAIL}>`,
+      from: `"CityLinks" <${process.env.MY_EMAIL}>`,
       to: email,
-      subject: 'Your Linkbek Verification Code',
+      subject: 'Your CityLinks Verification Code',
       text: `Your verification code is: ${otp}. It will expire in 120 seconds.`,
       html: emailHtml,
-    }).then((info) => {
-      console.log(`Email successfully sent to ${email} (Message ID: ${info.messageId})`);
+    }).then(() => {
+      mails.inc({ result: 'sent' });
+      console.log('Email successfully sent');
     }).catch((mailErr: any) => {
-      console.log("Mail error:", mailErr);
+      mails.inc({ result: 'failed' });
+      console.error("Mail error:", mailErr);
     });
 
     // Automatically expire the OTP in the database after 120 seconds
@@ -147,7 +190,7 @@ router.post('/register', async (req, res) => {
             where: { email },
             data: { otp: null, otpExpiresAt: null },
           });
-          console.log(`OTP automatically expired and removed for ${email}`);
+          console.log('OTP automatically expired and removed');
         }
       } catch (e) {
         console.error("Failed to auto-expire OTP", e);
@@ -163,12 +206,14 @@ router.post('/register', async (req, res) => {
 // Route for Resend OTP
 router.post('/resend-otp', async (req, res) => {
   try {
-    const { email } = req.body;
-    if (!email) return res.status(400).json({ error: 'Email is required' });
+    const parsed = forgotPasswordSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
+    const { email } = parsed.data;
 
-    let user = await prisma.user.findUnique({ where: { email } });
-    if (!user) return res.status(404).json({ error: 'User not found' });
-    if (user.isVerified) return res.status(400).json({ error: 'User is already verified' });
+    if (!(await allowAddress(req, 'send')) || !(await maySendCode(email))) return res.status(429).json({ error: TOO_MANY });
+    const user = await prisma.user.findUnique({ where: { email } });
+    // The same answer as below, so that nobody can find out who has an account.
+    if (!user || user.isVerified) return res.json({ message: 'New OTP sent to email', email });
 
     const otp = generateOTP();
     const otpExpiresAt = new Date(Date.now() + 120 * 1000); // 120 seconds
@@ -181,7 +226,7 @@ router.post('/resend-otp', async (req, res) => {
     const emailHtml = `
       <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #f9f9f9; border-radius: 10px; border: 1px solid #e0e0e0;">
         <div style="text-align: center; margin-bottom: 30px;">
-          <h1 style="color: #2563eb; margin: 0; font-size: 28px; font-weight: 800;">Linkbek</h1>
+          <h1 style="color: #2563eb; margin: 0; font-size: 28px; font-weight: 800;">CityLinks</h1>
           <p style="color: #64748b; font-size: 14px; margin-top: 5px;">Your digital connection to the city</p>
         </div>
         <div style="background-color: #ffffff; padding: 30px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.05);">
@@ -198,15 +243,17 @@ router.post('/resend-otp', async (req, res) => {
     `;
 
     transporter.sendMail({
-      from: `"Linkbek" <${process.env.MY_EMAIL}>`,
+      from: `"CityLinks" <${process.env.MY_EMAIL}>`,
       to: email,
-      subject: 'Your New Linkbek Verification Code',
+      subject: 'Your New CityLinks Verification Code',
       text: `Your new verification code is: ${otp}. It will expire in 120 seconds.`,
       html: emailHtml,
-    }).then((info) => {
-      console.log(`Resend email successfully sent to ${email} (Message ID: ${info.messageId})`);
+    }).then(() => {
+      mails.inc({ result: 'sent' });
+      console.log('Resend email successfully sent');
     }).catch((mailErr: any) => {
-      console.log("Resend Mail error:", mailErr);
+      mails.inc({ result: 'failed' });
+      console.error("Resend Mail error:", mailErr);
     });
 
     setTimeout(async () => {
@@ -217,7 +264,7 @@ router.post('/resend-otp', async (req, res) => {
             where: { email },
             data: { otp: null, otpExpiresAt: null },
           });
-          console.log(`Resend OTP expired and removed for ${email}`);
+          console.log('Resend OTP expired and removed');
         }
       } catch (e) {
         console.error("Failed to auto-expire resend OTP", e);
@@ -237,41 +284,30 @@ router.post('/verify-otp', async (req, res) => {
       return res.status(400).json({ error: parsed.error.issues[0].message });
     }
     const { email, otp } = parsed.data;
+    if (!(await mayGuessCode(req, email))) return res.status(429).json({ error: TOO_MANY });
     
     const user = await prisma.user.findUnique({ where: { email } });
-    if (!user) return res.status(404).json({ error: 'User not found' });
-    if (user.isVerified) return res.status(400).json({ error: 'User already verified' });
-    
-    if (user.otp !== otp) return res.status(400).json({ error: 'Invalid OTP' });
+    if (!user || user.isVerified || user.otp !== otp) return res.status(400).json({ error: 'Invalid OTP' });
     if (!user.otpExpiresAt || user.otpExpiresAt < new Date()) {
       return res.status(400).json({ error: 'OTP expired' });
     }
 
+    await codeAccepted(req, email);
     await prisma.user.update({
       where: { email },
       data: { isVerified: true, otp: null, otpExpiresAt: null },
     });
+    const owner = await handOver(user);
 
     // Check if user has already completed profile setup
     const isProfileComplete = Boolean(user.firstName || user.phone);
 
-    // Generate permanent token (no expiration) until manual logout
-    const token = jwt.sign({ id: user.id, role: user.role }, JWT_SECRET);
+    const token = signToken(user.id, fromWebsite(req));
     res.json({ 
       message: 'Verification successful', 
       token, 
       isProfileComplete,
-      user: { 
-        id: user.id, 
-        email: user.email, 
-        fullName: user.fullName,
-        firstName: user.firstName,
-        lastName: user.lastName,
-        phone: user.phone,
-        address: user.address,
-        avatarUrl: user.avatarUrl,
-        role: user.role
-      } 
+      user: publicUser(owner),
     });
   } catch (err: any) {
     res.status(500).json({ error: err.message || 'Internal server error' });
@@ -286,16 +322,17 @@ router.post('/login', async (req, res) => {
       return res.status(400).json({ error: parsed.error.issues[0].message });
     }
     const { email, password } = parsed.data;
+    const attempt = `login:${email}:${visitorOf(req)}`;
+    if (!(await allowAddress(req, 'login')) || !(await allowAttempt(attempt, 10, 15))) return res.status(429).json({ error: TOO_MANY });
 
     const user = await prisma.user.findUnique({ where: { email } });
-    if (!user) {
+    const isMatch = await bcrypt.compare(password, user?.password ?? NO_ACCOUNT);
+    if (!user || !isMatch) {
       return res.status(401).json({ error: 'Your email or password is wrong' });
     }
 
-    const isMatch = await bcrypt.compare(password, user.password);
-    if (!isMatch) {
-      return res.status(401).json({ error: 'Your email or password is wrong' });
-    }
+    await clearAttempts(attempt);
+    await takeBackAddress(req, 'login');
 
     if (!user.isVerified) {
       return res.status(403).json({ 
@@ -307,23 +344,12 @@ router.post('/login', async (req, res) => {
 
     const isProfileComplete = Boolean(user.firstName || user.phone);
 
-    // Generate permanent token (no expiration) until manual logout
-    const token = jwt.sign({ id: user.id, role: user.role }, JWT_SECRET);
+    const token = signToken(user.id, fromWebsite(req));
     res.json({
       message: 'Login successful',
       token,
       isProfileComplete,
-      user: {
-        id: user.id,
-        email: user.email,
-        fullName: user.fullName,
-        firstName: user.firstName,
-        lastName: user.lastName,
-        phone: user.phone,
-        address: user.address,
-        avatarUrl: user.avatarUrl,
-        role: user.role,
-      },
+      user: publicUser(await handOver(user)),
     });
   } catch (err: any) {
     res.status(500).json({ error: err.message || 'Internal server error' });
@@ -354,55 +380,58 @@ const getGoogleCallbackUrl = (req: any): string => {
   return `${protocol}://${req.get('host')}/api/auth/google/callback`;
 };
 
-// 1. GET /api/auth/google/start - Initiates real Google OAuth / Account Chooser
-router.get('/google/start', async (req, res) => {
-  try {
-    const clientRedirectUri = (req.query.redirect_uri as string) || 'citylinksapp://auth';
-    const googleClientId = process.env.GOOGLE_CLIENT_ID;
-    const serverBase = `${req.protocol}://${req.get('host')}`;
-    const serverCallback = getGoogleCallbackUrl(req);
-
-    // Encode state for CSRF protection and deep link redirect tracking
-    const state = Buffer.from(
-      JSON.stringify({
-        redirect_uri: clientRedirectUri,
-        created: Date.now(),
-      })
-    ).toString('base64url');
-
-    if (googleClientId) {
-      // Direct live Google OAuth 2.0 Account Chooser screen (prompt=select_account)
-      const googleAuthUrl =
-        `https://accounts.google.com/o/oauth2/v2/auth?` +
-        `client_id=${encodeURIComponent(googleClientId)}&` +
-        `redirect_uri=${encodeURIComponent(serverCallback)}&` +
-        `response_type=code&` +
-        `scope=${encodeURIComponent('openid email profile')}&` +
-        `prompt=select_account&` +
-        `state=${encodeURIComponent(state)}`;
-
-      return res.redirect(googleAuthUrl);
-    }
-
-    // Google Account Chooser screen matching Google's exact UI
-    return res.send(renderGoogleAccountChooserHtml(clientRedirectUri, state, serverBase));
-  } catch (err: any) {
-    console.error('Google start error:', err);
-    return res.status(500).send('Failed to initiate Google authentication');
+/**
+ * Where a Google sign-in may return to. The address receives the session, so only the app itself
+ * and the addresses in APP_RETURN_URLS (website origins, exp:// for development) are accepted.
+ */
+const returnUrl = (value: unknown): string | null => {
+  const url = String(value || 'citylinksapp://oauthredirect');
+  // It is written into a page further down: letters that could end a string or tag are out.
+  if (!/^[a-z][a-z0-9+.-]*:\/\/[A-Za-z0-9:/._~%-]*$/i.test(url)) return null;
+  if (url.startsWith('citylinksapp://')) return url;
+  const allowed = (process.env.APP_RETURN_URLS || '').split(',').map((u) => u.trim()).filter(Boolean);
+  if (/^https?:/i.test(url)) {
+    const origin = URL.canParse(url) ? new URL(url).origin : null;
+    return allowed.some((a) => URL.canParse(a) && new URL(a).origin === origin) ? url : null;
   }
+  return allowed.some((a) => !/^https?:/i.test(a) && url.startsWith(a)) ? url : null;
+};
+
+// 1. GET /api/auth/google/start - Initiates Google OAuth
+router.get('/google/start', async (req, res) => {
+  const clientRedirectUri = returnUrl(req.query.redirect_uri);
+  if (!clientRedirectUri) {
+    return res.status(400).send('This return address is not allowed.');
+  }
+  const googleClientId = process.env.GOOGLE_CLIENT_ID;
+  if (!googleClientId) {
+    return res.status(503).send('Google sign-in is not set up.');
+  }
+
+  const state = Buffer.from(JSON.stringify({ redirect_uri: clientRedirectUri, created: Date.now() })).toString('base64url');
+  return res.redirect(
+    `https://accounts.google.com/o/oauth2/v2/auth?` +
+    `client_id=${encodeURIComponent(googleClientId)}&` +
+    `redirect_uri=${encodeURIComponent(getGoogleCallbackUrl(req))}&` +
+    `response_type=code&` +
+    `scope=${encodeURIComponent('openid email profile')}&` +
+    `prompt=select_account&` +
+    `state=${encodeURIComponent(state)}`
+  );
 });
 
 // 2. GET /api/auth/google/callback - Handles Google OAuth authorization code redirect
 router.get('/google/callback', async (req, res) => {
   try {
     const { code, state, error } = req.query;
-    let clientRedirectUri = 'citylinksapp://oauthredirect';
-
-    if (state && typeof state === 'string') {
-      try {
-        const decodedState = JSON.parse(Buffer.from(state, 'base64url').toString('utf8'));
-        if (decodedState.redirect_uri) clientRedirectUri = decodedState.redirect_uri;
-      } catch (e) {}
+    let requested: unknown;
+    try {
+      requested = JSON.parse(Buffer.from(String(state || ''), 'base64url').toString('utf8')).redirect_uri;
+    } catch (e) {}
+    // The state comes back through the browser, so the address is checked again.
+    const clientRedirectUri = returnUrl(requested);
+    if (!clientRedirectUri) {
+      return res.status(400).send('This return address is not allowed.');
     }
 
     if (error) {
@@ -413,7 +442,6 @@ router.get('/google/callback', async (req, res) => {
       return res.redirect(`${clientRedirectUri}?error=${encodeURIComponent('Missing authorization code from Google')}`);
     }
 
-    const serverBase = `${req.protocol}://${req.get('host')}`;
     const serverCallback = getGoogleCallbackUrl(req);
 
     const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
@@ -441,17 +469,17 @@ router.get('/google/callback', async (req, res) => {
       return res.redirect(`${clientRedirectUri}?error=${encodeURIComponent('Google user verification failed')}`);
     }
 
-    const { user, token, isProfileComplete } = await upsertGoogleUser(verified);
+    const { user, token, isProfileComplete } = await upsertGoogleUser(verified, /^https?:/i.test(clientRedirectUri));
 
-    const redirectUrl = `${clientRedirectUri}?token=${encodeURIComponent(token)}&user=${encodeURIComponent(JSON.stringify(user))}&isProfileComplete=${isProfileComplete}`;
+    const redirectUrl = `${clientRedirectUri}?token=${encodeURIComponent(token)}&user=${encodeURIComponent(JSON.stringify(publicUser(user)))}&isProfileComplete=${isProfileComplete}`;
 
-    // Return HTML bridge to automatically switch from in-app browser back to Linkbek mobile app
+    // Return HTML bridge to automatically switch from in-app browser back to CityLinks mobile app
     return res.send(`<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-  <title>Signed In - Returning to Linkbek</title>
+  <title>Signed In - Returning to CityLinks</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -507,8 +535,8 @@ router.get('/google/callback', async (req, res) => {
   <div class="card">
     <div class="icon">✓</div>
     <h2>Authentication Verified!</h2>
-    <p>Returning to your Linkbek app automatically...</p>
-    <a id="openAppBtn" href="${redirectUrl}" class="btn">Tap to Open Linkbek App</a>
+    <p>Returning to your CityLinks app automatically...</p>
+    <a id="openAppBtn" href="${redirectUrl}" class="btn">Tap to Open CityLinks App</a>
   </div>
   <script>
     var target = ${JSON.stringify(redirectUrl)};
@@ -526,83 +554,36 @@ router.get('/google/callback', async (req, res) => {
 </html>`);
   } catch (err: any) {
     console.error('Google callback error:', err);
-    return res.redirect(`citylinksapp://auth?error=${encodeURIComponent(err.message || 'OAuth error')}`);
+    return res.redirect(`citylinksapp://auth?error=${encodeURIComponent('Google sign-in did not work. Please try again.')}`);
   }
 });
 
-// 3. POST /api/auth/google/select-account - Handles account chooser authentication
-router.post('/google/select-account', async (req, res) => {
-  try {
-    const { email, name, picture, state } = req.body;
-
-    if (!email || typeof email !== 'string' || !email.includes('@')) {
-      return res.status(400).json({ error: 'Valid Google email is required' });
-    }
-
-    let clientRedirectUri = 'citylinksapp://auth';
-    if (state && typeof state === 'string') {
-      try {
-        const decodedState = JSON.parse(Buffer.from(state, 'base64url').toString('utf8'));
-        if (decodedState.redirect_uri) clientRedirectUri = decodedState.redirect_uri;
-      } catch (e) {}
-    }
-
-    // Verify user and sign in
-    const cleanEmail = email.trim().toLowerCase();
-    const cleanName = (name || '').trim() || cleanEmail.split('@')[0];
-
-    const { user, token, isProfileComplete } = await upsertGoogleUser({
-      email: cleanEmail,
-      name: cleanName,
-      picture: picture || undefined,
-      sub: 'g_' + crypto.createHash('md5').update(cleanEmail).digest('hex'),
-    });
-
-    const redirectUrl = `${clientRedirectUri}?token=${encodeURIComponent(token)}&user=${encodeURIComponent(JSON.stringify(user))}&isProfileComplete=${isProfileComplete}`;
-
-    return res.json({
-      success: true,
-      redirectUrl,
-    });
-  } catch (err: any) {
-    console.error('Select account error:', err);
-    return res.status(500).json({ error: err.message || 'Failed to select account' });
-  }
-});
-
-// 4. POST /api/auth/google - Authenticate using verified Google token (Strict Security)
+// 3. POST /api/auth/google - Authenticate using verified Google token (Strict Security)
 router.post('/google', async (req, res) => {
   try {
-    const { idToken, accessToken, user: clientUser } = req.body;
+    const { idToken, accessToken } = req.body;
 
-    if (!idToken && !accessToken && !clientUser?.email) {
+    if (!idToken && !accessToken) {
       return res.status(401).json({
-        error: 'Authentication failed: Google token or account is required.',
+        error: 'Authentication failed: Google token is required.',
       });
     }
 
-    const verified = await verifyGoogleToken(idToken, accessToken, clientUser);
+    // Every try asks Google.
+    if (!(await allowAddress(req, 'login'))) return res.status(429).json({ error: TOO_MANY });
+    const verified = await verifyGoogleToken(idToken, accessToken);
     if (!verified) {
       return res.status(401).json({ error: 'Invalid, expired, or unverified Google token.' });
     }
+    await takeBackAddress(req, 'login');
 
-    const { user, token, isProfileComplete } = await upsertGoogleUser(verified);
+    const { user, token, isProfileComplete } = await upsertGoogleUser(verified, fromWebsite(req));
 
     return res.json({
       message: 'Google authentication successful',
       token,
       isProfileComplete,
-      user: {
-        id: user.id,
-        email: user.email,
-        fullName: user.fullName,
-        firstName: user.firstName,
-        lastName: user.lastName,
-        phone: user.phone,
-        address: user.address,
-        role: user.role,
-        avatarUrl: user.avatarUrl,
-      },
+      user: publicUser(user),
     });
   } catch (err: any) {
     console.error('Google OAuth error:', err);
@@ -611,7 +592,7 @@ router.post('/google', async (req, res) => {
 });
 
 
-// Route for Forgot Password - sends OTP only if email exists in DB
+// Route for Forgot Password - sends a code only if the account exists, and answers the same either way
 router.post('/forgot-password', async (req, res) => {
   try {
     const parsed = forgotPasswordSchema.safeParse(req.body);
@@ -620,11 +601,11 @@ router.post('/forgot-password', async (req, res) => {
     }
     const { email } = parsed.data;
 
-    // Check if user exists in database
+    if (!(await allowAddress(req, 'send')) || !(await maySendCode(email))) return res.status(429).json({ error: TOO_MANY });
+
     const user = await prisma.user.findUnique({ where: { email } });
-    if (!user) {
-      return res.status(404).json({ error: 'No account found with this email address' });
-    }
+    // The same answer as below, so that nobody can find out who has an account.
+    if (!user) return res.json({ message: 'Password reset code sent to your email', email });
 
     const otp = generateOTP();
     const otpExpiresAt = new Date(Date.now() + 120 * 1000); // 120 seconds
@@ -637,12 +618,12 @@ router.post('/forgot-password', async (req, res) => {
     const emailHtml = `
       <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #f9f9f9; border-radius: 10px; border: 1px solid #e0e0e0;">
         <div style="text-align: center; margin-bottom: 30px;">
-          <h1 style="color: #2563eb; margin: 0; font-size: 28px; font-weight: 800;">Linkbek</h1>
+          <h1 style="color: #2563eb; margin: 0; font-size: 28px; font-weight: 800;">CityLinks</h1>
           <p style="color: #64748b; font-size: 14px; margin-top: 5px;">Password Reset Request</p>
         </div>
         <div style="background-color: #ffffff; padding: 30px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.05);">
           <h2 style="color: #1e293b; font-size: 20px; margin-top: 0;">Reset Your Password</h2>
-          <p style="color: #475569; font-size: 16px; line-height: 1.5;">Hello ${user.fullName ? user.fullName : ''},</p>
+          <p style="color: #475569; font-size: 16px; line-height: 1.5;">Hello ${escapeHtml(user.fullName || '')},</p>
           <p style="color: #475569; font-size: 16px; line-height: 1.5;">We received a request to reset your password. Use the verification code below to proceed. This code is valid for <strong>120 seconds</strong>.</p>
           <div style="text-align: center; margin: 30px 0;">
             <div style="display: inline-block; padding: 15px 30px; background: linear-gradient(135deg, #2563eb, #3b82f6); border-radius: 8px; box-shadow: 0 4px 15px rgba(37, 99, 235, 0.2);">
@@ -652,21 +633,23 @@ router.post('/forgot-password', async (req, res) => {
           <p style="color: #475569; font-size: 14px; line-height: 1.5; text-align: center;">If you didn't request a password reset, you can safely ignore this email.</p>
         </div>
         <div style="text-align: center; margin-top: 20px; color: #94a3b8; font-size: 12px;">
-          <p>&copy; ${new Date().getFullYear()} Linkbek. All rights reserved.</p>
+          <p>&copy; ${new Date().getFullYear()} CityLinks. All rights reserved.</p>
         </div>
       </div>
     `;
 
     transporter.sendMail({
-      from: `"Linkbek" <${process.env.MY_EMAIL}>`,
+      from: `"CityLinks" <${process.env.MY_EMAIL}>`,
       to: email,
-      subject: 'Your Linkbek Password Reset Code',
+      subject: 'Your CityLinks Password Reset Code',
       text: `Your password reset code is: ${otp}. It will expire in 120 seconds.`,
       html: emailHtml,
-    }).then((info) => {
-      console.log(`Password reset email sent to ${email} (Message ID: ${info.messageId})`);
+    }).then(() => {
+      mails.inc({ result: 'sent' });
+      console.log('Password reset email sent');
     }).catch((mailErr: any) => {
-      console.log("Password reset mail error:", mailErr);
+      mails.inc({ result: 'failed' });
+      console.error("Password reset mail error:", mailErr);
     });
 
     setTimeout(async () => {
@@ -677,7 +660,7 @@ router.post('/forgot-password', async (req, res) => {
             where: { email },
             data: { otp: null, otpExpiresAt: null },
           });
-          console.log(`Password reset OTP auto-expired for ${email}`);
+          console.log('Password reset OTP auto-expired');
         }
       } catch (e) {
         console.error("Failed to auto-expire reset OTP", e);
@@ -698,15 +681,15 @@ router.post('/verify-reset-otp', async (req, res) => {
       return res.status(400).json({ error: parsed.error.issues[0].message });
     }
     const { email, otp } = parsed.data;
+    if (!(await mayGuessCode(req, email))) return res.status(429).json({ error: TOO_MANY });
 
     const user = await prisma.user.findUnique({ where: { email } });
-    if (!user) return res.status(404).json({ error: 'User not found' });
-
-    if (user.otp !== otp) return res.status(400).json({ error: 'Invalid OTP' });
+    if (!user || user.otp !== otp) return res.status(400).json({ error: 'Invalid OTP' });
     if (!user.otpExpiresAt || user.otpExpiresAt < new Date()) {
       return res.status(400).json({ error: 'OTP expired' });
     }
 
+    await codeAccepted(req, email);
     res.json({ message: 'OTP verified successfully', email, otp });
   } catch (err: any) {
     res.status(500).json({ error: err.message || 'Internal server error' });
@@ -721,15 +704,15 @@ router.post('/reset-password', async (req, res) => {
       return res.status(400).json({ error: parsed.error.issues[0].message });
     }
     const { email, otp, password } = parsed.data;
+    if (!(await mayGuessCode(req, email))) return res.status(429).json({ error: TOO_MANY });
 
     const user = await prisma.user.findUnique({ where: { email } });
-    if (!user) return res.status(404).json({ error: 'User not found' });
-
-    if (user.otp !== otp) return res.status(400).json({ error: 'Invalid or expired OTP' });
+    if (!user || user.otp !== otp) return res.status(400).json({ error: 'Invalid or expired OTP' });
     if (!user.otpExpiresAt || user.otpExpiresAt < new Date()) {
       return res.status(400).json({ error: 'OTP has expired' });
     }
 
+    await codeAccepted(req, email);
     const hashedPassword = await bcrypt.hash(password, 10);
 
     const updatedUser = await prisma.user.update({
@@ -737,13 +720,14 @@ router.post('/reset-password', async (req, res) => {
       data: {
         password: hashedPassword,
         isVerified: true,
+        // Ends every sign-in made with the old password. Whole seconds, like the time in a token.
+        passwordChangedAt: new Date(Math.floor(Date.now() / 1000) * 1000),
         otp: null,
         otpExpiresAt: null,
       },
     });
 
-    // Permanent token upon successful reset
-    const token = jwt.sign({ id: updatedUser.id, role: updatedUser.role }, JWT_SECRET);
+    const token = signToken(updatedUser.id, fromWebsite(req));
 
     res.json({
       message: 'Password reset successfully',
@@ -760,24 +744,6 @@ router.post('/reset-password', async (req, res) => {
   }
 });
 
-// Middleware to authenticate JWT
-const authenticateToken = (req: any, res: any, next: any) => {
-  const authHeader = req.headers['authorization'];
-  const token = authHeader && authHeader.split(' ')[1];
-
-  if (!token) {
-    return res.status(401).json({ error: 'Authentication token required' });
-  }
-
-  jwt.verify(token, JWT_SECRET, (err: any, user: any) => {
-    if (err) {
-      return res.status(403).json({ error: 'Invalid or expired token' });
-    }
-    req.user = user;
-    next();
-  });
-};
-
 const updateProfileSchema = z.object({
   firstName: z.string().trim().optional(),
   lastName: z.string().trim().optional(),
@@ -787,82 +753,42 @@ const updateProfileSchema = z.object({
   avatarUrl: z.string().trim().optional(),
   aadhaarNumber: z.string().trim().optional(),
   panNumber: z.string().trim().optional(),
-  role: z.enum(['CUSTOMER', 'MERCHANT', 'MANUAL_SERVICE_PROVIDER', 'DIGITAL_SERVICE_PROVIDER', 'TRANSPORT', 'SUPER_ADMIN', 'DEVELOPER']).optional(),
 });
 
 // GET /api/auth/profile - Always return fresh user profile
 router.get('/profile', authenticateToken, async (req: any, res) => {
   try {
-    const userId = req.user.id;
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: {
-        id: true,
-        email: true,
-        fullName: true,
-        firstName: true,
-        lastName: true,
-        phone: true,
-        address: true,
-        avatarUrl: true,
-        aadhaarNumber: true,
-        panNumber: true,
-        role: true,
-        isVerified: true,
-        createdAt: true,
-      },
-    });
-
+    const user = await prisma.user.findUnique({ where: { id: req.user.id } });
     if (!user) {
       return res.status(404).json({ error: 'User not found' });
     }
-
-    res.json(user);
+    res.json(ownProfile(user));
   } catch (err: any) {
     res.status(500).json({ error: err.message || 'Internal server error' });
   }
 });
 
-// POST /api/auth/switch-role - Instantly switch active role
+// POST /api/auth/switch-role - Switch between CUSTOMER and the approved partner roles
 router.post('/switch-role', authenticateToken, async (req: any, res) => {
   try {
-    const userId = req.user.id;
-    const { role } = req.body;
-    const validRoles = [
-      'CUSTOMER',
-      'MERCHANT',
-      'MANUAL_SERVICE_PROVIDER',
-      'DIGITAL_SERVICE_PROVIDER',
-      'TRANSPORT',
-      'SUPER_ADMIN',
-      'DEVELOPER',
-    ];
-    if (!role || !validRoles.includes(role.toUpperCase())) {
-      return res.status(400).json({ error: 'Invalid role specified' });
+    const role = String(req.body.role || '').toUpperCase();
+    if (role !== req.user.role) {
+      if (role !== 'CUSTOMER' && !PARTNER_ROLES.includes(role as PartnerRole)) {
+        return res.status(400).json({ error: 'Invalid role specified' });
+      }
+      // There is no way back to a staff role from here.
+      if (isAdmin(req.user)) {
+        return res.status(403).json({ error: 'Staff accounts cannot switch roles.' });
+      }
+      if (role !== 'CUSTOMER' && !(await holdsRole(req.user, role as PartnerRole))) {
+        return res.status(403).json({ error: 'This role is not approved for your account. Please apply for it first.' });
+      }
     }
 
-    const updated = await prisma.user.update({
-      where: { id: userId },
-      data: { role: role.toUpperCase() as any },
-      select: {
-        id: true,
-        email: true,
-        fullName: true,
-        firstName: true,
-        lastName: true,
-        phone: true,
-        address: true,
-        avatarUrl: true,
-        aadhaarNumber: true,
-        panNumber: true,
-        role: true,
-        isVerified: true,
-        createdAt: true,
-      },
-    });
+    const updated = await prisma.user.update({ where: { id: req.user.id }, data: { role: role as any } });
 
-    invalidateCache(`user:${userId}`);
-    res.json({ message: 'Role switched successfully', user: updated });
+    invalidateCache(`user:${req.user.id}`);
+    res.json({ message: 'Role switched successfully', user: ownProfile(updated) });
   } catch (err: any) {
     res.status(500).json({ error: err.message || 'Internal server error' });
   }
@@ -877,448 +803,84 @@ router.put('/profile', authenticateToken, async (req: any, res) => {
       return res.status(400).json({ error: parsed.error.issues[0].message });
     }
 
-    const { firstName, lastName, phone, address, avatarUrl, aadhaarNumber, panNumber, role } = parsed.data;
-
     // Auto-compute fullName if firstName and lastName are provided
-    let calculatedFullName = req.body.fullName;
-    if (firstName !== undefined || lastName !== undefined) {
-      const parts = [firstName ?? '', lastName ?? ''].filter(Boolean);
-      if (parts.length > 0) {
-        calculatedFullName = parts.join(' ');
-      }
-    }
+    const { firstName, lastName, avatarUrl } = parsed.data;
+    const fullName = [firstName, lastName].filter(Boolean).join(' ') || parsed.data.fullName;
 
-    // Check if avatarUrl is changing to delete old Cloudflare image
-    const existingUser = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { avatarUrl: true },
-    });
-    if (existingUser && avatarUrl !== undefined) {
-      await handleImageReplacement(existingUser.avatarUrl, avatarUrl);
-    }
-
-    const updated = await prisma.user.update({
-      where: { id: userId },
-      data: {
-        ...(firstName !== undefined && { firstName }),
-        ...(lastName !== undefined && { lastName }),
-        ...(calculatedFullName !== undefined && { fullName: calculatedFullName }),
-        ...(phone !== undefined && { phone }),
-        ...(address !== undefined && { address }),
-        ...(avatarUrl !== undefined && { avatarUrl }),
-        ...(aadhaarNumber !== undefined && { aadhaarNumber }),
-        ...(panNumber !== undefined && { panNumber }),
-        ...(role !== undefined && { role }),
-      },
-      select: {
-        id: true,
-        email: true,
-        fullName: true,
-        firstName: true,
-        lastName: true,
-        phone: true,
-        address: true,
-        avatarUrl: true,
-        aadhaarNumber: true,
-        panNumber: true,
-        role: true,
-        isVerified: true,
-        createdAt: true,
-      },
-    });
+    const before = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { avatarUrl: true } });
+    const updated = await prisma.user.update({ where: { id: userId }, data: { ...parsed.data, fullName } });
+    if (avatarUrl !== undefined) await handleImageReplacement(before.avatarUrl, avatarUrl);
 
     // Invalidate user cache on profile update
     invalidateCache(`user:${userId}`);
 
-    res.json({ message: 'Profile updated successfully', user: updated });
+    res.json({ message: 'Profile updated successfully', user: ownProfile(updated) });
   } catch (err: any) {
     res.status(500).json({ error: err.message || 'Internal server error' });
   }
 });
-
 // DELETE /api/auth/role-account - Permanently deletes role profile, shop, products, services, vehicles, deals, and Cloudflare images
 router.delete('/role-account', authenticateToken, async (req: any, res) => {
   try {
-    const userId = req.user.id;
+    const user: SignedInUser = req.user;
+    const ownerId = user.id;
+    const targetRole = String(req.body?.role || user.role) as PartnerRole;
 
-    // Check if user exists
-    const user = await prisma.user.findUnique({ where: { id: userId } });
-    if (!user) {
-      return res.status(404).json({ error: 'User not found' });
-    }
-
-    const targetRole = (req.body?.role || user.role) as string;
-
-    // Reject if attempting to delete Super Admin
-    if (user.role === 'SUPER_ADMIN' || targetRole === 'SUPER_ADMIN') {
+    if (isAdmin(user)) {
       return res.status(403).json({ error: 'Super Admin account cannot be deleted via role removal.' });
     }
-
-    if (user.role === 'CUSTOMER' && targetRole === 'CUSTOMER') {
+    if (!PARTNER_ROLES.includes(targetRole)) {
       return res.status(400).json({ error: 'Customer accounts do not have a specialized role to delete.' });
     }
 
-    const imagesToDelete: (string | null | undefined)[] = [];
+    const open = await openPartnerWork(ownerId, { shop: targetRole === 'MERCHANT', driver: targetRole === 'TRANSPORT', worker: targetRole === 'MANUAL_SERVICE_PROVIDER' });
+    if (open) return res.status(409).json({ error: open });
 
-    if (targetRole === 'MERCHANT') {
-      // 1. Collect Join Requests & their images
-      const joinRequests = await prisma.joinRequest.findMany({
-        where: { userId, role: 'MERCHANT' },
-      });
-      for (const jr of joinRequests) {
-        if (jr.imageUrl) imagesToDelete.push(jr.imageUrl);
-        if (jr.aadhaarPhoto) imagesToDelete.push(jr.aadhaarPhoto);
-        if (jr.drivingLicensePhoto) imagesToDelete.push(jr.drivingLicensePhoto);
-      }
-      const shopNamesFromJr = joinRequests.map((j) => j.shopName?.trim()).filter(Boolean) as string[];
+    // Only records that belong to this account. A matching name, phone or e-mail is no proof.
+    const requests = await prisma.joinRequest.findMany({ where: { userId: ownerId, role: targetRole } });
+    const shops = targetRole === 'MERCHANT' ? await prisma.shop.findMany({ where: { ownerId }, include: { products: true }, omit: PRIVATE }) : [];
+    const services = targetRole === 'MANUAL_SERVICE_PROVIDER' ? await prisma.service.findMany({ where: { ownerId } }) : [];
+    const digital = targetRole === 'DIGITAL_SERVICE_PROVIDER' ? await prisma.digitalServiceProvider.findMany({ where: { ownerId } }) : [];
+    const drivers = targetRole === 'TRANSPORT' ? await prisma.transportProvider.findMany({ where: { userId: ownerId } }) : [];
 
-      // 2. Find all Shops associated with this merchant
-      const shopOrConditions: any[] = [];
-      if (user.email) {
-        shopOrConditions.push({ email: { equals: user.email.trim(), mode: 'insensitive' } });
-      }
-      if (user.phone && user.phone.trim().length > 0) {
-        shopOrConditions.push({ phone: user.phone.trim() });
-      }
-      for (const sName of shopNamesFromJr) {
-        shopOrConditions.push({ name: { equals: sName, mode: 'insensitive' } });
-      }
-      const defaultStoreName = `${user.fullName || user.firstName || 'My'} Store`.trim();
-      shopOrConditions.push({ name: { equals: defaultStoreName, mode: 'insensitive' } });
-
-      const shops = await prisma.shop.findMany({
-        where: { OR: shopOrConditions },
-        include: { products: true },
-      });
-
-      for (const shop of shops) {
-        if (shop.imageUrl) imagesToDelete.push(shop.imageUrl);
-
-        // Products
-        const productIds = shop.products.map((p) => p.id);
-        for (const prod of shop.products) {
-          if (prod.imageUrl) imagesToDelete.push(prod.imageUrl);
-        }
-
-        if (productIds.length > 0) {
-          // Delete CartItems referencing these products
-          await prisma.cartItem.deleteMany({
-            where: { productId: { in: productIds } },
-          }).catch(() => {});
-
-          // Delete Marketplace Items for these products
-          await prisma.marketplaceItem.deleteMany({
-            where: { entity_type: 'product', entity_id: { in: productIds } },
-          }).catch(() => {});
-
-          // Delete Products
-          await prisma.product.deleteMany({
-            where: { id: { in: productIds } },
-          }).catch(() => {});
-        }
-
-        // Delete Marketplace Item for this Shop
-        await prisma.marketplaceItem.deleteMany({
-          where: { entity_type: 'shop', entity_id: shop.id },
-        }).catch(() => {});
-
-        // Delete Deals matching this shop name or shop linkUrl
-        const deals = await prisma.deal.findMany({
-          where: {
-            OR: [
-              { merchantName: { equals: shop.name.trim(), mode: 'insensitive' } },
-              { linkUrl: { contains: shop.id } },
-            ],
-          },
-        });
-        for (const d of deals) {
-          if (d.imageUrl) imagesToDelete.push(d.imageUrl);
-        }
-        if (deals.length > 0) {
-          await prisma.deal.deleteMany({
-            where: { id: { in: deals.map((d) => d.id) } },
-          }).catch(() => {});
-        }
-
-        // Delete orders belonging to this shop
-        await prisma.order.deleteMany({
-          where: { shopId: shop.id },
-        }).catch(() => {});
-
-        // Delete the shop
-        await prisma.shop.delete({
-          where: { id: shop.id },
-        }).catch(() => {});
-      }
-
-      // Check any other deals created under user's name
-      const remainingDeals = await prisma.deal.findMany({
-        where: {
-          merchantName: {
-            in: [user.fullName || '', defaultStoreName, ...shopNamesFromJr].filter(Boolean) as string[],
-            mode: 'insensitive',
-          },
-        },
-      });
-      for (const d of remainingDeals) {
-        if (d.imageUrl) imagesToDelete.push(d.imageUrl);
-      }
-      if (remainingDeals.length > 0) {
-        await prisma.deal.deleteMany({
-          where: { id: { in: remainingDeals.map((d) => d.id) } },
-        }).catch(() => {});
-      }
-
-      // Delete Merchant Join Requests
-      await prisma.joinRequest.deleteMany({
-        where: { userId, role: 'MERCHANT' },
-      }).catch(() => {});
-    } else if (targetRole === 'MANUAL_SERVICE_PROVIDER') {
-      // 1. Collect Join Requests & images
-      const joinRequests = await prisma.joinRequest.findMany({
-        where: {
-          userId,
-          role: 'MANUAL_SERVICE_PROVIDER',
-        },
-      });
-      for (const jr of joinRequests) {
-        if (jr.imageUrl) imagesToDelete.push(jr.imageUrl);
-        if (jr.aadhaarPhoto) imagesToDelete.push(jr.aadhaarPhoto);
-        if (jr.drivingLicensePhoto) imagesToDelete.push(jr.drivingLicensePhoto);
-      }
-      const providerNamesFromJr = joinRequests.map((j) => j.shopName?.trim()).filter(Boolean) as string[];
-
-      const providerNames = Array.from(
-        new Set([
-          user.fullName || '',
-          `${user.fullName || ''} Services`.trim(),
-          'My Technical Services',
-          ...providerNamesFromJr,
-        ])
-      ).filter((n) => n.length > 1);
-
-      // 2. Find services
-      const serviceOrConditions: any[] = [];
-      if (user.phone && user.phone.trim().length > 0) {
-        serviceOrConditions.push({ phone: user.phone.trim() });
-      }
-      for (const pName of providerNames) {
-        serviceOrConditions.push({ providerName: { equals: pName, mode: 'insensitive' } });
-      }
-
-      const services = serviceOrConditions.length > 0
-        ? await prisma.service.findMany({ where: { OR: serviceOrConditions } })
-        : [];
-
-      for (const s of services) {
-        if (s.imageUrl) imagesToDelete.push(s.imageUrl);
-        await prisma.marketplaceItem.deleteMany({
-          where: { entity_type: 'service', entity_id: s.id },
-        }).catch(() => {});
-      }
-      if (services.length > 0) {
-        await prisma.service.deleteMany({
-          where: { id: { in: services.map((s) => s.id) } },
-        }).catch(() => {});
-      }
-
-      // Deals
-      const deals = await prisma.deal.findMany({
-        where: {
-          merchantName: { in: providerNames, mode: 'insensitive' },
-        },
-      });
-      for (const d of deals) {
-        if (d.imageUrl) imagesToDelete.push(d.imageUrl);
-      }
-      if (deals.length > 0) {
-        await prisma.deal.deleteMany({
-          where: { id: { in: deals.map((d) => d.id) } },
-        }).catch(() => {});
-      }
-
-      // Delete Join Requests
-      await prisma.joinRequest.deleteMany({
-        where: {
-          userId,
-          role: 'MANUAL_SERVICE_PROVIDER',
-        },
-      }).catch(() => {});
-    } else if (targetRole === 'DIGITAL_SERVICE_PROVIDER') {
-      // 1. Collect Join Requests & images
-      const joinRequests = await prisma.joinRequest.findMany({
-        where: {
-          userId,
-          role: 'DIGITAL_SERVICE_PROVIDER',
-        },
-      });
-      for (const jr of joinRequests) {
-        if (jr.imageUrl) imagesToDelete.push(jr.imageUrl);
-        if (jr.aadhaarPhoto) imagesToDelete.push(jr.aadhaarPhoto);
-      }
-      const specialistNamesFromJr = joinRequests.map((j) => j.shopName?.trim()).filter(Boolean) as string[];
-
-      const specialistNames = Array.from(
-        new Set([
-          user.fullName || '',
-          `${user.fullName || ''} Digital Studio`.trim(),
-          'My Digital Solutions',
-          ...specialistNamesFromJr,
-        ])
-      ).filter((n) => n.length > 1);
-
-      // 2. Find digital services
-      const digitalOrConditions: any[] = [];
-      if (user.phone && user.phone.trim().length > 0) {
-        digitalOrConditions.push({ phone: user.phone.trim() });
-      }
-      for (const sName of specialistNames) {
-        digitalOrConditions.push({ name: { equals: sName, mode: 'insensitive' } });
-      }
-
-      const digitalProviders = digitalOrConditions.length > 0
-        ? await prisma.digitalServiceProvider.findMany({ where: { OR: digitalOrConditions } })
-        : [];
-
-      for (const dp of digitalProviders) {
-        if (dp.imageUrl) imagesToDelete.push(dp.imageUrl);
-        await prisma.marketplaceItem.deleteMany({
-          where: { entity_id: dp.id },
-        }).catch(() => {});
-      }
-      if (digitalProviders.length > 0) {
-        await prisma.digitalServiceProvider.deleteMany({
-          where: { id: { in: digitalProviders.map((dp) => dp.id) } },
-        }).catch(() => {});
-      }
-
-      // Deals
-      const deals = await prisma.deal.findMany({
-        where: {
-          merchantName: { in: specialistNames, mode: 'insensitive' },
-        },
-      });
-      for (const d of deals) {
-        if (d.imageUrl) imagesToDelete.push(d.imageUrl);
-      }
-      if (deals.length > 0) {
-        await prisma.deal.deleteMany({
-          where: { id: { in: deals.map((d) => d.id) } },
-        }).catch(() => {});
-      }
-
-      // Delete Join Requests
-      await prisma.joinRequest.deleteMany({
-        where: {
-          userId,
-          role: 'DIGITAL_SERVICE_PROVIDER',
-        },
-      }).catch(() => {});
-    } else if (targetRole === 'TRANSPORT') {
-      // 1. Collect Join Requests & images
-      const joinRequests = await prisma.joinRequest.findMany({
-        where: { userId, role: 'TRANSPORT' },
-      });
-      for (const jr of joinRequests) {
-        if (jr.imageUrl) imagesToDelete.push(jr.imageUrl);
-        if (jr.drivingLicensePhoto) imagesToDelete.push(jr.drivingLicensePhoto);
-        if (jr.aadhaarPhoto) imagesToDelete.push(jr.aadhaarPhoto);
-      }
-
-      // 2. Find TransportProvider
-      const transportOrConditions: any[] = [{ userId }];
-      if (user.phone && user.phone.trim().length > 0) {
-        transportOrConditions.push({ phone: user.phone.trim() });
-      }
-
-      const transportProviders = await prisma.transportProvider.findMany({
-        where: { OR: transportOrConditions },
-        include: { vehicles: true },
-      });
-
-      for (const tp of transportProviders) {
-        if (tp.drivingLicensePhoto) imagesToDelete.push(tp.drivingLicensePhoto);
-        if (tp.aadhaarPhoto) imagesToDelete.push(tp.aadhaarPhoto);
-
-        // Delete DriverVehicles
-        await prisma.driverVehicle.deleteMany({
-          where: { driverId: tp.id },
-        }).catch(() => {});
-
-        // Delete Marketplace Items
-        await prisma.marketplaceItem.deleteMany({
-          where: { entity_id: tp.id },
-        }).catch(() => {});
-
-        // Delete Ride Bookings
-        await prisma.rideBooking.deleteMany({
-          where: { driverId: tp.id },
-        }).catch(() => {});
-      }
-
-      if (transportProviders.length > 0) {
-        await prisma.transportProvider.deleteMany({
-          where: { id: { in: transportProviders.map((tp) => tp.id) } },
-        }).catch(() => {});
-      }
-
-      // Delete any driver vehicles linked directly to userId
-      await prisma.driverVehicle.deleteMany({
-        where: { userId },
-      }).catch(() => {});
-
-      // Delete Join Requests
-      await prisma.joinRequest.deleteMany({
-        where: { userId, role: 'TRANSPORT' },
-      }).catch(() => {});
-    }
-
-    // Permanently wipe all collected images from Cloudflare
-    await deleteMultipleCloudflareImages(imagesToDelete);
-
-    // Revert user role to CUSTOMER
-    const updatedUser = await prisma.user.update({
-      where: { id: userId },
-      data: { role: 'CUSTOMER' },
-      select: {
-        id: true,
-        email: true,
-        fullName: true,
-        firstName: true,
-        lastName: true,
-        phone: true,
-        address: true,
-        aadhaarNumber: true,
-        panNumber: true,
-        role: true,
-        avatarUrl: true,
-        isVerified: true,
-        createdAt: true,
-        updatedAt: true,
-      },
+    // Someone with two businesses keeps the offers of the other one.
+    const hasOtherBusiness = await prisma.joinRequest.count({ where: { userId: ownerId, status: 'APPROVED', role: { not: targetRole } } });
+    const names = [...requests.map((r) => r.shopName), ...shops.map((s) => s.name), ...services.map((s) => s.providerName), ...digital.map((d) => d.name)];
+    const deals = targetRole === 'TRANSPORT' ? [] : await prisma.deal.findMany({
+      where: { ownerId, ...(hasOtherBusiness ? { merchantName: { in: names, mode: 'insensitive' as const } } : {}) },
     });
 
-    // Issue a permanent refreshed JWT token with the new CUSTOMER role (no expiration)
-    const newToken = jwt.sign(
-      {
-        id: updatedUser.id,
-        email: updatedUser.email,
-        role: updatedUser.role,
-      },
-      JWT_SECRET
-    );
+    const products = shops.flatMap((s) => s.products);
+    const ids = (rows: { id: string }[]) => ({ in: rows.map((r) => r.id) });
 
-    // Invalidate caches
+    // Orders and rides stay: they are the history of the customers too.
+    const [updatedUser] = await prisma.$transaction([
+      prisma.user.update({ where: { id: ownerId }, data: { role: 'CUSTOMER' } }),
+      prisma.marketplaceItem.deleteMany({ where: { entity_id: ids([...shops, ...products, ...services, ...digital, ...drivers]) } }),
+      prisma.deal.deleteMany({ where: { id: ids(deals) } }),
+      prisma.shop.deleteMany({ where: { id: ids(shops) } }), // takes its products and their cart lines along
+      prisma.service.deleteMany({ where: { id: ids(services) } }),
+      ...(targetRole === 'MANUAL_SERVICE_PROVIDER' ? [prisma.workerProfile.deleteMany({ where: { userId: ownerId } })] : []),
+      prisma.digitalServiceProvider.deleteMany({ where: { id: ids(digital) } }),
+      prisma.transportProvider.deleteMany({ where: { id: ids(drivers) } }), // takes its vehicles along
+      prisma.joinRequest.deleteMany({ where: { userId: ownerId, role: targetRole } }),
+    ]);
+
+    await deleteMultipleCloudflareImages([
+      ...requests.flatMap((r) => [r.imageUrl, r.aadhaarPhoto, r.drivingLicensePhoto, r.foodLicencePhoto]),
+      ...shops.flatMap((s) => [s.foodLicencePhoto, pendingOf(s)?.foodLicencePhoto]),
+      ...drivers.flatMap((d) => [d.aadhaarPhoto, d.drivingLicensePhoto]),
+      ...[...shops, ...products, ...services, ...digital, ...deals].map((r) => r.imageUrl),
+    ]);
+
     invalidateCache();
-    invalidateCache(`user:${userId}`);
-
-    console.log(`[Role Account Deleted] User ${userId} (${user.email}) deleted role ${targetRole}. Cloudflare images deleted: ${imagesToDelete.length}. Role reverted to CUSTOMER.`);
+    console.log(`[Role Account Deleted] User ${ownerId} deleted role ${targetRole}.`);
 
     res.json({
       success: true,
       message: `${targetRole} role account and all associated details have been permanently deleted.`,
-      user: updatedUser,
-      token: newToken,
+      user: ownProfile(updatedUser),
+      token: signToken(ownerId, fromWebsite(req)),
     });
   } catch (err: any) {
     console.error('Error deleting role account:', err);
@@ -1330,53 +892,43 @@ router.delete('/role-account', authenticateToken, async (req: any, res) => {
 router.delete('/account', authenticateToken, async (req: any, res) => {
   try {
     const userId = req.user.id;
-    
-    // Check if user exists
-    const user = await prisma.user.findUnique({ where: { id: userId } });
-    if (!user) {
-      return res.status(404).json({ error: 'User not found' });
-    }
+    const open = await openWork(userId);
+    if (open) return res.status(409).json({ error: open });
+    const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+    const requests = await prisma.joinRequest.findMany({ where: { userId } });
+    const drivers = await prisma.transportProvider.findMany({ where: { userId } });
+    // Nobody could answer for these any more.
+    const owned = { where: { ownerId: userId } };
+    const [shops, services, digital, deals] = await Promise.all([
+      prisma.shop.findMany({ ...owned, include: { products: true }, omit: PRIVATE }), prisma.service.findMany(owned),
+      prisma.digitalServiceProvider.findMany(owned), prisma.deal.findMany(owned),
+    ]);
+    const listed = [...shops, ...shops.flatMap((s) => s.products), ...services, ...digital];
 
-    // Permanently delete user from database and clean up all Cloudflare images
-    const imagesToDelete: (string | null | undefined)[] = [user.avatarUrl];
-
-    // Find and delete join requests images
-    try {
-      const joinReqs = await prisma.joinRequest.findMany({
+    await prisma.$transaction([
+      // The driver stays for the passengers' ride history, without papers and out of the search.
+      prisma.transportProvider.updateMany({
         where: { userId },
-        select: { imageUrl: true, drivingLicensePhoto: true, aadhaarPhoto: true },
-      });
-      joinReqs.forEach((jr) => {
-        if (jr.imageUrl) imagesToDelete.push(jr.imageUrl);
-        if (jr.drivingLicensePhoto) imagesToDelete.push(jr.drivingLicensePhoto);
-        if (jr.aadhaarPhoto) imagesToDelete.push(jr.aadhaarPhoto);
-      });
-    } catch (e) {}
+        data: { userId: null, isAvailable: false, drivingLicense: null, drivingLicensePhoto: null, aadhaarNumber: null, aadhaarPhoto: null },
+      }),
+      prisma.marketplaceItem.deleteMany({ where: { entity_id: { in: listed.map((r) => r.id) } } }),
+      prisma.deal.deleteMany(owned),
+      prisma.shop.deleteMany(owned), // takes its products and their cart lines along
+      prisma.service.deleteMany(owned),
+      prisma.digitalServiceProvider.deleteMany(owned),
+      prisma.user.delete({ where: { id: userId } }),
+    ]);
 
-    // Find and delete transport driver photos
-    try {
-      const drivers = await prisma.transportProvider.findMany({
-        where: { userId },
-        select: { drivingLicensePhoto: true, aadhaarPhoto: true },
-      });
-      drivers.forEach((dr) => {
-        if (dr.drivingLicensePhoto) imagesToDelete.push(dr.drivingLicensePhoto);
-        if (dr.aadhaarPhoto) imagesToDelete.push(dr.aadhaarPhoto);
-      });
-    } catch (e) {}
+    await deleteMultipleCloudflareImages([
+      user.avatarUrl,
+      ...requests.flatMap((r) => [r.imageUrl, r.drivingLicensePhoto, r.aadhaarPhoto, r.foodLicencePhoto]),
+      ...shops.flatMap((s) => [s.foodLicencePhoto, pendingOf(s)?.foodLicencePhoto]),
+      ...drivers.flatMap((d) => [d.drivingLicensePhoto, d.aadhaarPhoto]),
+      ...[...listed, ...deals].map((r) => r.imageUrl),
+    ]);
 
-    // Delete collected images from Cloudflare
-    await deleteMultipleCloudflareImages(imagesToDelete);
-
-    // Permanently delete user from database
-    await prisma.user.delete({
-      where: { id: userId },
-    });
-
-    // Invalidate user cache
-    invalidateCache(`user:${userId}`);
-
-    console.log(`[Account Deleted] User ${userId} (${user.email}) permanently removed.`);
+    invalidateCache();
+    console.log(`[Account Deleted] User ${userId} permanently removed.`);
 
     res.json({ message: 'Account permanently deleted successfully' });
   } catch (err: any) {

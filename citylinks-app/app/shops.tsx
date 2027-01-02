@@ -29,6 +29,7 @@ import {
 import { useToast } from '../context/ToastContext';
 import { useApp } from '../context/AppContext';
 import { AppRefreshControl } from '../components/ui/RefreshableScrollView';
+import { ListSkeleton } from '../components/ui/Skeleton';
 import { LazyImage } from '../components/ui/LazyImage';
 import { useShops, ShopItem } from '../queries/marketplaceQueries';
 import { useUserLocation } from '../hooks/useUserLocation';
@@ -53,6 +54,7 @@ export default function NearbyShopsScreen() {
 
   const [selectedCategory, setSelectedCategory] = useState<string>(initialCategory);
   const [searchQuery, setSearchQuery] = useState(params.q || '');
+  const [within, setWithin] = useState<number | null>(null); // km
   const [sortByNearest, setSortByNearest] = useState<boolean>(true);
 
   // Hook handles caching, deduplication, and debounced search
@@ -139,7 +141,7 @@ export default function NearbyShopsScreen() {
         ...shop,
         distance,
       };
-    });
+    }).filter((shop) => !within || shop.distance.meters <= within * 1000);
 
     if (sortByNearest) {
       list.sort((a, b) => {
@@ -152,7 +154,7 @@ export default function NearbyShopsScreen() {
       });
     }
     return list;
-  }, [filteredShops, mobileCoords, sortByNearest]);
+  }, [filteredShops, mobileCoords, sortByNearest, within]);
 
   const onRefresh = () => {
     refetch({ force: true });
@@ -279,6 +281,17 @@ export default function NearbyShopsScreen() {
             })}
           </ScrollView>
 
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-1.5">
+            {[null, 3, 5, 10, 25].map((km) => (
+              <TouchableOpacity
+                key={String(km)} accessibilityRole="radio" accessibilityState={{ checked: within === km }} hitSlop={{ top: 6, bottom: 6 }} onPress={() => setWithin(km)}
+                className={`mr-1.5 px-3 py-1.5 rounded-full border ${within === km ? 'bg-blue-50 border-blue-600' : 'bg-white border-slate-200'}`}
+              >
+                <Text className={`text-[11px] font-semibold ${within === km ? 'text-blue-700' : 'text-slate-600'}`}>{km ? `Within ${km} km` : 'Any distance'}</Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+
           {/* Subheader: Counts & Sort Toggle */}
           <View className="flex-row items-center justify-between pt-1">
             <Text className="text-[11px] font-semibold text-slate-500">
@@ -312,10 +325,7 @@ export default function NearbyShopsScreen() {
       {/* SHOP LIST CONTENT */}
       <SafeAreaView edges={['bottom']} className="flex-1 bg-[#f8fafc]">
         {loading ? (
-          <View className="flex-1 items-center justify-center">
-            <ActivityIndicator size="large" color="#2563eb" />
-            <Text className="text-slate-500 text-xs mt-3">Loading nearby shops...</Text>
-          </View>
+          <View style={{ padding: 14 }}><ListSkeleton /></View>
         ) : (
           <ScrollView
             contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 10, paddingBottom: 25 }}
@@ -329,12 +339,13 @@ export default function NearbyShopsScreen() {
                 <Store size={40} color="#94a3b8" />
                 <Text className="text-sm font-bold text-slate-800 mt-2">No shops found</Text>
                 <Text className="text-xs text-slate-500 text-center mt-1 mb-3">
-                  No verified shops found in "{selectedCategory}".
+                  {within ? `No shop within ${within} km.` : 'No shop matches your search.'}
                 </Text>
                 <TouchableOpacity
                   onPress={() => {
                     setSelectedCategory('All');
                     setSearchQuery('');
+                    setWithin(null);
                   }}
                   className="bg-blue-600 px-3.5 py-1.5 rounded-lg"
                 >
@@ -393,6 +404,7 @@ export default function NearbyShopsScreen() {
                             {shop.distance.awayText}
                           </Text>
                         </View>
+                        {!!shop.closedNote && <Text className="text-[11px] font-semibold text-amber-800 mt-1.5">{shop.closedNote}</Text>}
                       </View>
                     </View>
 

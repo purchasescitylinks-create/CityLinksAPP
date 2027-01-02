@@ -1,6 +1,9 @@
 import express from 'express';
 import { authenticateToken, optionalAuthToken, AuthenticatedRequest } from '../middleware/auth';
 import { prisma } from '../lib/prisma';
+import { getShopPhoneDisplayEnabled } from './admin';
+import { forSale } from '../services/stock';
+import { SUSPENDED } from '../services/shopRules';
 
 const router = express.Router();
 
@@ -102,6 +105,7 @@ router.get('/', optionalAuthToken, async (req: AuthenticatedRequest, res) => {
     }
 
     // Filter valid items where product exists
+    const showPhone = getShopPhoneDisplayEnabled();
     const validItems = (cart.items || []).filter((item) => item && item.product);
 
     const totalCount = validItems.reduce((sum, item) => sum + (item.quantity || 0), 0);
@@ -122,9 +126,9 @@ router.get('/', optionalAuthToken, async (req: AuthenticatedRequest, res) => {
           description: item.product.description,
           price: item.product.price,
           unit: item.product.unit,
-          stock: item.product.stock,
+          stock: forSale(item.product).stock,
           imageUrl: item.product.imageUrl,
-          shop: item.product.shop,
+          shop: showPhone ? item.product.shop : { ...item.product.shop, phone: null },
         },
         itemTotal: (item.product.price || 0) * (item.quantity || 0),
       })),
@@ -165,15 +169,21 @@ router.post('/items', authenticateToken, async (req: AuthenticatedRequest, res) 
     const userId = req.user!.id;
     const { productId, quantity = 1, setExact = false } = req.body;
 
-    if (!productId) {
+    if (typeof productId !== 'string' || !productId) {
       return res.status(400).json({ error: 'Product ID is required' });
+    }
+    if (!Number.isInteger(Number(quantity)) || Math.abs(Number(quantity)) > 1000) {
+      return res.status(400).json({ error: 'Quantity must be a whole number up to 1000' });
     }
 
     // Verify product exists
     const product = await prisma.product.findUnique({
       where: { id: productId },
+      include: { shop: { select: { status: true } } },
     });
-    if (!product) {
+    // Taking less or nothing stays possible.
+    const withdrawn = product && (product.reviewReason || product.shop.status === SUSPENDED) && Number(quantity) > 0;
+    if (!product || withdrawn) {
       return res.status(404).json({ error: 'Product not found' });
     }
 
@@ -244,15 +254,19 @@ router.patch('/items/:id', authenticateToken, async (req: AuthenticatedRequest, 
     const id = req.params.id as string;
     const { quantity } = req.body;
 
-    if (quantity === undefined || typeof quantity !== 'number') {
-      return res.status(400).json({ error: 'Numeric quantity is required' });
+    if (!Number.isInteger(quantity) || quantity > 1000) {
+      return res.status(400).json({ error: 'Quantity must be a whole number up to 1000' });
     }
 
+    const own = { id, cart: { userId: req.user!.id } };
     if (quantity <= 0) {
-      await prisma.cartItem.delete({ where: { id } }).catch(() => {});
+      await prisma.cartItem.deleteMany({ where: own });
       return res.json({ message: 'Item removed from cart', removed: true });
     }
 
+    if ((await prisma.cartItem.count({ where: own })) === 0) {
+      return res.status(404).json({ error: 'Item not found in your cart' });
+    }
     const updated = await prisma.cartItem.update({
       where: { id },
       data: { quantity },
@@ -273,7 +287,7 @@ router.patch('/items/:id', authenticateToken, async (req: AuthenticatedRequest, 
 router.delete('/items/:id', authenticateToken, async (req: AuthenticatedRequest, res) => {
   try {
     const id = req.params.id as string;
-    await prisma.cartItem.delete({ where: { id } });
+    await prisma.cartItem.deleteMany({ where: { id, cart: { userId: req.user!.id } } });
     return res.json({ message: 'Item removed from cart' });
   } catch (error) {
     console.error('Error removing cart item:', error);

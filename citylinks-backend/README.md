@@ -113,6 +113,8 @@ pm2 start dist/src/server.js --name "citylinks-backend"
 pm2 save
 ```
 
+The server starts one process for each CPU core by itself, at most 4, so PM2 needs no `-i`. `WORKERS` in `.env` sets another number. The processes share cached answers and attempt limits over PostgreSQL.
+
 ---
 
 ## 📦 Database Operations & Syncing (Local ➔ VPS)

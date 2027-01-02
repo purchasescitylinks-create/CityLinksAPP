@@ -1,3 +1,4 @@
+import { HomeService } from '../services/bookings';
 import { useMemo, useCallback } from 'react';
 import { useApiQuery } from '../hooks/useApiQuery';
 import { useDebounce } from '../hooks/useDebounce';
@@ -64,6 +65,8 @@ export function useProfile(enabled: boolean = true) {
 
 // ----------------- Shops Hook -----------------
 export interface ProductItem {
+  /** A doubtful word: staff looks at the product before customers see it. Only for the owner and staff. */
+  reviewReason?: string | null;
   id: string;
   shopId: string;
   name: string;
@@ -73,6 +76,16 @@ export interface ProductItem {
   stock: number;
   imageUrl?: string | null;
   isActive?: boolean;
+}
+
+/** What an approved shop wants to change. It waits for staff. */
+export interface ShopChange {
+  name?: string;
+  category?: string;
+  foodLicence?: string;
+  foodLicenceExpiry?: string;
+  foodLicencePhoto?: string;
+  sentAt: string;
 }
 
 export interface ShopItem {
@@ -92,6 +105,19 @@ export interface ShopItem {
   isPopular?: boolean;
   isFeatured?: boolean;
   isSponsored?: boolean;
+  /** False: it takes no orders at the moment, and closedNote says until when. */
+  isOpen?: boolean;
+  closedNote?: string | null;
+  /** Only for the owner */
+  isPaused?: boolean;
+  openingHours?: ({ open: string; close: string } | null)[] | null;
+  /** The FSSAI licence of a shop that sells food */
+  foodLicence?: string | null;
+  foodLicenceExpiry?: string | null;
+  /** Only for the owner and staff */
+  needsFoodLicence?: boolean;
+  suspendReason?: string | null;
+  pendingChange?: ShopChange | null;
   products?: ProductItem[];
 }
 
@@ -175,59 +201,17 @@ export interface ServiceItem {
   description: string | null;
   imageUrl?: string | null;
   isAvailable: boolean;
+  /** Customers can book it: its worker has set working hours. */
+  takesBookings?: boolean;
+  reviewCount?: number | null;
 }
 
-export function useServices(category: string = 'All', rawQuery: string = '') {
-  const debouncedQuery = useDebounce(rawQuery.trim(), 350);
-
-  const params = useMemo(() => {
-    const p: Record<string, any> = {};
-    if (category && category !== 'All') p.category = category;
-    if (debouncedQuery) p.q = debouncedQuery;
-    return Object.keys(p).length > 0 ? p : undefined;
-  }, [category, debouncedQuery]);
-
-  const query = useApiQuery<ServiceItem[]>('/services', {
-    params,
-    ttlMs: 120_000,
-    persist: true,
-  });
-
-  const categoriesQuery = useApiQuery<string[]>('/services/categories', {
-    ttlMs: 300_000,
-    persist: true,
-  });
-
-  const refetch = async (opts?: { force?: boolean }) => {
-    await Promise.all([
-      query.refetch(opts),
-      categoriesQuery.refetch(opts),
-    ]);
-  };
-
-  const rawServices = query.data || [];
-  const services = useMemo(() => {
-    const unique: ServiceItem[] = [];
-    const seen = new Set<string>();
-    for (const s of rawServices) {
-      const key = `${s.title.trim().toLowerCase()}:${(s.providerName || '').trim().toLowerCase()}`;
-      if (key && !seen.has(key)) {
-        seen.add(key);
-        unique.push(s);
-      }
-    }
-    return unique;
-  }, [rawServices]);
-
-  return {
-    services,
-    categories: categoriesQuery.data || ['All', 'Plumbing', 'Electrician', 'Cleaning', 'Painting', 'Salon', 'Carpentry', 'General', 'Others'],
-    loading: query.loading || categoriesQuery.loading,
-    refreshing: query.refreshing || categoriesQuery.refreshing,
-    error: query.error || categoriesQuery.error,
-    refetch,
-  };
+/** The price list: what customers can book at home */
+export function useHomeServices() {
+  const { data, loading, refreshing, error, refetch } = useApiQuery<{ services: HomeService[] }>('/service-bookings/services', { ttlMs: 60_000, persist: true });
+  return { services: data?.services ?? NO_SERVICES, loading, refreshing, error, refetch };
 }
+const NO_SERVICES: HomeService[] = [];
 
 // ----------------- Transport Hook -----------------
 export interface TransportProviderItem {
@@ -469,28 +453,6 @@ export interface CategoryTileItem {
   iconName: string;
 }
 
-export interface FeaturedServiceItem {
-  id: string;
-  title?: string;
-  name: string;
-  category?: string;
-  providerName?: string;
-  provider: string;
-  phone?: string | null;
-  rating: number;
-  reviewCount?: number;
-  reviews: number;
-  priceLabel?: string;
-  price: string;
-  location?: string;
-  description?: string | null;
-  isFeatured?: boolean;
-  isPopular?: boolean;
-  isSponsored?: boolean;
-  tag: string;
-  emoji: string;
-}
-
 const POPULAR_QUERY_PARAMS = { limit: 20 };
 
 export function useMarketplaceHome(preloadedPopular: PopularItem[] = []) {
@@ -509,11 +471,6 @@ export function useMarketplaceHome(preloadedPopular: PopularItem[] = []) {
   const tilesQuery = useApiQuery<CategoryTileItem[]>('/marketplace/category-tiles', {
     ttlMs: 300_000, // 5 min TTL
     persist: true,
-  });
-
-  const featuredQuery = useApiQuery<FeaturedServiceItem[]>('/marketplace/featured-services', {
-    ttlMs: 5_000,
-    persist: false,
   });
 
   const rawPopular = popularQuery.data !== null ? popularQuery.data : preloadedPopular;
@@ -575,44 +532,25 @@ export function useMarketplaceHome(preloadedPopular: PopularItem[] = []) {
     return unique;
   }, [tiles]);
 
-  const rawFeatured = featuredQuery.data || [];
-  const featuredServices = useMemo(() => {
-    const unique: FeaturedServiceItem[] = [];
-    const seen = new Set<string>();
-    for (const item of rawFeatured) {
-      const name = (item.name || item.title || '').trim().toLowerCase();
-      const prov = (item.provider || item.providerName || '').trim().toLowerCase();
-      const key = `${name}:${prov}`;
-      if (key !== ':' && !seen.has(key)) {
-        seen.add(key);
-        unique.push(item);
-      }
-    }
-    return unique;
-  }, [rawFeatured]);
-
   const { refetch: refetchPopular } = popularQuery;
   const { refetch: refetchDigital } = digitalQuery;
   const { refetch: refetchTiles } = tilesQuery;
-  const { refetch: refetchFeatured } = featuredQuery;
 
   const refetch = useCallback(async (opts?: { force?: boolean }) => {
     await Promise.all([
       refetchPopular(opts),
       refetchDigital(opts),
       refetchTiles(opts),
-      refetchFeatured(opts),
     ]);
-  }, [refetchPopular, refetchDigital, refetchTiles, refetchFeatured]);
+  }, [refetchPopular, refetchDigital, refetchTiles]);
 
   return {
     popularItems,
     digitalServices,
     serviceTiles,
     shopCategories,
-    featuredServices,
     loading: popularQuery.loading && (preloadedPopular.length === 0),
-    refreshing: popularQuery.refreshing || digitalQuery.refreshing || tilesQuery.refreshing || featuredQuery.refreshing,
+    refreshing: popularQuery.refreshing || digitalQuery.refreshing || tilesQuery.refreshing,
     refetch,
   };
 }
@@ -640,6 +578,12 @@ export interface JoinRequestItem {
   ratePerKm?: number | null;
   baseFare?: number | null;
   vehiclesJson?: string | null;
+  foodLicence?: string | null;
+  foodLicenceExpiry?: string | null;
+  foodLicencePhoto?: string | null;
+  rejectionReason?: string | null;
+  /** What staff should look at before they approve */
+  warnings?: string[];
   status: 'PENDING' | 'APPROVED' | 'REJECTED';
   approvedAt?: string | null;
   createdAt: string;
@@ -673,11 +617,14 @@ export function useJoinRequests(status?: string) {
 }
 // ----------------- Notifications Hook -----------------
 export interface NotificationItem {
+  /** The page it belongs to */
+  target?: string | null;
   id: string;
   title: string;
   message: string;
   type: string;
   route?: string;
+  userId?: string | null;
   isRead: boolean;
   createdAt: string;
   updatedAt?: string;

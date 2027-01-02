@@ -56,7 +56,7 @@ export default function SplashScreenView() {
           className="mb-4"
         />
         <Text className="text-3xl font-extrabold text-slate-900 tracking-tight">
-          Link<Text className="text-[#2563eb]">bek</Text>
+          City<Text className="text-[#2563eb]">Links</Text>
         </Text>
         <Text className="text-slate-400 text-sm mt-1 font-medium">
           Your city is now Linked

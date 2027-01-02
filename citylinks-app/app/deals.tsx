@@ -24,12 +24,15 @@ import {
 import { apiClient } from '../api/apiClient';
 import { useToast } from '../context/ToastContext';
 import { AppRefreshControl } from '../components/ui/RefreshableScrollView';
+import { PausedNotice } from '../components/PausedNotice';
+import { useFeature } from '../services/features';
 import { useApp } from '../context/AppContext';
 import { useDeals, DealItem } from '../queries/marketplaceQueries';
 
 export default function DealsScreen() {
   const { showSuccess, showError } = useToast();
-  const { userToken } = useApp();
+  const { userToken, isAppReady } = useApp();
+  const isOn = useFeature('offers');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
 
@@ -37,11 +40,12 @@ export default function DealsScreen() {
   const { deals, loading, refreshing, refetch } = useDeals(selectedCategory, searchQuery);
 
   useEffect(() => {
-    if (!userToken) {
+    // The saved login is read a moment after a cold start, for example from a notification.
+    if (isAppReady && !userToken) {
       showError('Please sign in to access deals & offers', 'Sign In Required');
       router.replace('/auth' as any);
     }
-  }, [userToken]);
+  }, [isAppReady, userToken]);
 
   // Revalidate on screen focus to reflect newly added or deleted deals
   useFocusEffect(
@@ -93,6 +97,7 @@ export default function DealsScreen() {
           <Text className="text-slate-500 text-sm mt-0.5 mb-3">
             Today's best deals and trending items
           </Text>
+          <PausedNotice feature="offers" />
 
           {/* Search box if user wants to filter deals */}
           <View className="flex-row items-center bg-[#f8fafc] rounded-2xl px-4 h-11 border border-slate-200/80 mb-1">
@@ -168,7 +173,7 @@ export default function DealsScreen() {
               <AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
             }
           >
-            {deals.length === 0 ? (
+            {!isOn ? null : deals.length === 0 ? (
               /* Empty state matching attachment */
               <View className="flex-1 items-center justify-center py-24 px-6">
                 <View className="w-20 h-20 items-center justify-center mb-5">

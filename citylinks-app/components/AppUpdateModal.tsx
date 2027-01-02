@@ -10,6 +10,7 @@ import {
   BackHandler,
   Platform,
 } from 'react-native';
+import Constants from 'expo-constants';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Rocket, Sparkles, ExternalLink, ArrowRight } from 'lucide-react-native';
 import { apiClient } from '../api/apiClient';
@@ -23,6 +24,19 @@ interface AppRelease {
   releasedBy?: string;
   createdAt: string;
 }
+
+// True when the announced version ("v1.1.1") is higher than the installed one.
+// A name without numbers cannot be compared, so it counts as new.
+const isNewer = (announced: string, installed = Constants.expoConfig?.version) => {
+  const a = announced.match(/\d+/g)?.map(Number);
+  const b = installed?.match(/\d+/g)?.map(Number);
+  if (!a || !b) return true;
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const diff = (a[i] ?? 0) - (b[i] ?? 0);
+    if (diff) return diff > 0;
+  }
+  return false;
+};
 
 export const AppUpdateModal: React.FC = () => {
   const [release, setRelease] = useState<AppRelease | null>(null);
@@ -40,7 +54,7 @@ export const AppUpdateModal: React.FC = () => {
       const res = await apiClient.get('/app-release/latest');
       const latest: AppRelease | null = res.data?.release;
 
-      if (latest && latest.updateUrl) {
+      if (latest && latest.updateUrl && isNewer(latest.version)) {
         const ackKey = `citylinks_acknowledged_update_${latest.id}`;
         const isAcknowledged = await AsyncStorage.getItem(ackKey);
 
@@ -197,7 +211,7 @@ export const AppUpdateModal: React.FC = () => {
 
             <Text style={styles.title}>New Update Released!</Text>
             <Text style={styles.subtitle}>
-              An official update is now available for Linkbek. Please update to enjoy the latest features, security enhancements, and smooth performance.
+              An official update is now available for CityLinks. Please update to enjoy the latest features, security enhancements, and smooth performance.
             </Text>
           </View>
 

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   View,
   Text,
-  ScrollView,
+  FlatList,
   TouchableOpacity,
   ActivityIndicator,
   Animated,
@@ -28,11 +28,14 @@ import {
 } from 'lucide-react-native';
 import { apiClient } from '../api/apiClient';
 import { useApp } from '../context/AppContext';
+import { screenOf } from '../services/notificationRoute';
 import { useToast } from '../context/ToastContext';
 import { AppRefreshControl } from '../components/ui/RefreshableScrollView';
 import { triggerLocalNotification } from '../services/pushNotifications';
 import * as WebBrowser from 'expo-web-browser';
 import { useNotifications, NotificationItem } from '../queries/marketplaceQueries';
+
+const isAppUpdate = (n: NotificationItem) => n.type === 'app_update' || /tap to update|new update/i.test(n.message);
 
 // Swipeable Notification Row Component
 interface SwipeableNotificationCardProps {
@@ -198,10 +201,7 @@ const SwipeableNotificationCard: React.FC<SwipeableNotificationCardProps> = ({
                 {notification.message}
               </Text>
 
-              {(notification.type === 'app_update' ||
-                notification.title.toLowerCase().includes('update') ||
-                notification.message.toLowerCase().includes('tap to update') ||
-                notification.message.toLowerCase().includes('new update')) && (
+              {isAppUpdate(notification) && (
                 <TouchableOpacity
                   activeOpacity={0.75}
                   onPress={(e) => {
@@ -248,7 +248,7 @@ const SwipeableNotificationCard: React.FC<SwipeableNotificationCardProps> = ({
                       ? '🚀 App Update'
                       : notification.type === 'promo'
                         ? 'Special Offer'
-                        : 'Linkbek Alert'}
+                        : 'CityLinks Alert'}
                   </Text>
                 </View>
 
@@ -267,7 +267,7 @@ const SwipeableNotificationCard: React.FC<SwipeableNotificationCardProps> = ({
 };
 
 export default function NotificationsScreen() {
-  const { userToken, userData, refreshNotificationCount } = useApp();
+  const { userToken, isAppReady, userData, refreshNotificationCount } = useApp();
   const { showSuccess, showError } = useToast();
 
   const [activeTab, setActiveTab] = useState<'all' | 'unread'>('all');
@@ -283,18 +283,21 @@ export default function NotificationsScreen() {
   } = useNotifications(Boolean(userToken));
 
   useEffect(() => {
-    if (!userToken) {
+    if (isAppReady && !userToken) {
       showError('Please sign in to view your notifications', 'Sign In Required');
       router.replace('/auth' as any);
     }
-  }, [userToken]);
+  }, [isAppReady, userToken]);
 
   useFocusEffect(
     React.useCallback(() => {
-      if (userToken) {
-        refetch();
-        refreshNotificationCount();
-      }
+      if (!userToken) return;
+      // Seen is read: the badge goes, while the new ones stay marked on this visit.
+      void (async () => {
+        await refetch({ force: true });
+        await apiClient.post('/notifications/mark-all-read').catch(() => {});
+        await refreshNotificationCount();
+      })();
     }, [userToken, refetch, refreshNotificationCount])
   );
 
@@ -409,7 +412,7 @@ export default function NotificationsScreen() {
         }
       }
 
-      // 3. Fallback to Linkbek website
+      // 3. Fallback to CityLinks website
       if (!targetUrl) {
         targetUrl = 'https://linkbek.com';
       }
@@ -481,14 +484,14 @@ export default function NotificationsScreen() {
 
       // 1. Immediately trigger native Android system notification (status bar icon, pull-down alert, sound, vibration)
       await triggerLocalNotification(
-        '🔔 Linkbek Mobile Push Alert',
+        '🔔 CityLinks Mobile Push Alert',
         'Your push notification system is working properly on this mobile phone!',
         { type: 'test_alert', route: '/notifications' }
       );
 
       // 2. Also dispatch via backend API to test server push & database insertion
       await apiClient.post('/notifications/test-push', {
-        title: '🔔 Linkbek Mobile Push Alert',
+        title: '🔔 CityLinks Mobile Push Alert',
         message: 'Your push notification system is working properly on this mobile device!',
       });
 
@@ -676,68 +679,36 @@ export default function NotificationsScreen() {
             </Text>
           </View>
         ) : (
-          <ScrollView
-            className="flex-1 px-4 pt-3"
-            contentContainerStyle={{ paddingBottom: 30 }}
+          <FlatList
+            data={filteredNotifications}
+            keyExtractor={(n) => n.id}
+            initialNumToRender={6}
+            maxToRenderPerBatch={4}
+            windowSize={5}
+            contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 30 }}
             refreshControl={
               <AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
             }
-          >
-            {filteredNotifications.map((n) => (
+            renderItem={({ item: n }) => (
               <SwipeableNotificationCard
-                key={n.id}
                 notification={n}
                 onUpdatePress={handleOpenUpdateLink}
                 onPress={() => {
                   handleMarkAsRead(n.id, n.isRead);
 
-                  const isAppUpdate =
-                    n.type === 'app_update' ||
-                    n.title.toLowerCase().includes('update') ||
-                    n.message.toLowerCase().includes('tap to update') ||
-                    n.message.toLowerCase().includes('new update');
-
-                  if (isAppUpdate) {
+                  if (isAppUpdate(n)) {
                     handleOpenUpdateLink(n);
                     return;
                   }
-
-                  const isTransport =
-                    n.type === 'transport' ||
-                    n.title.toLowerCase().includes('ride') ||
-                    n.message.toLowerCase().includes('ride') ||
-                    n.title.toLowerCase().includes('driver');
-
-                  if (isTransport) {
-                    const isForDriver =
-                      n.title.toLowerCase().includes('new ride request') ||
-                      n.message.toLowerCase().includes('transport dashboard') ||
-                      userData?.role === 'TRANSPORT';
-                    if (isForDriver) {
-                      router.push('/transport-dashboard' as any);
-                    } else {
-                      router.push('/book-transport' as any);
-                    }
-                    return;
-                  }
-
-                  const isDealOrOffer =
-                    n.type === 'promo' ||
-                    n.title.toLowerCase().includes('deal') ||
-                    n.title.toLowerCase().includes('offer') ||
-                    n.message.toLowerCase().includes('deal') ||
-                    n.message.toLowerCase().includes('offer');
-                  if (isDealOrOffer) {
-                    router.push('/deals');
-                    return;
-                  }
+                  const screen = screenOf(n);
+                  if (screen !== '/notifications') router.push(screen as any);
                 }}
                 onDelete={handleDeleteNotification}
                 formatRelativeTime={formatRelativeTime}
                 getTypeIcon={getTypeIcon}
               />
-            ))}
-          </ScrollView>
+            )}
+          />
         )}
       </SafeAreaView>
     </View>

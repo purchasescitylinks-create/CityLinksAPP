@@ -177,7 +177,7 @@ export default function OAuthRedirectScreen() {
           resizeMode="contain"
         />
         <Text style={styles.brandTitle}>
-          Link<Text style={styles.brandAccent}>bek</Text>
+          City<Text style={styles.brandAccent}>Links</Text>
         </Text>
         <Text style={styles.subtitle}>Completing Google Sign-In...</Text>
       </Animated.View>

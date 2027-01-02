@@ -1,6 +1,26 @@
 /**
  * Utility for managing and deleting images from Cloudflare Images API.
  */
+import { prisma } from '../lib/prisma';
+
+/**
+ * True while any record still shows the image. Image addresses are public, so somebody could
+ * enter the picture of another person's shop as their own and then remove it.
+ */
+export async function imageInUse(imageId: string): Promise<boolean> {
+  const imageUrl = { contains: imageId };
+  const counts = await Promise.all([
+    prisma.user.count({ where: { avatarUrl: imageUrl } }),
+    prisma.shop.count({ where: { OR: [{ imageUrl }, { foodLicencePhoto: imageUrl }, { pendingChange: { path: ['foodLicencePhoto'], string_contains: imageId } }] } }),
+    prisma.product.count({ where: { imageUrl } }),
+    prisma.service.count({ where: { imageUrl } }),
+    prisma.digitalServiceProvider.count({ where: { imageUrl } }),
+    prisma.deal.count({ where: { imageUrl } }),
+    prisma.transportProvider.count({ where: { OR: [{ drivingLicensePhoto: imageUrl }, { aadhaarPhoto: imageUrl }] } }),
+    prisma.joinRequest.count({ where: { OR: [{ imageUrl }, { drivingLicensePhoto: imageUrl }, { aadhaarPhoto: imageUrl }, { foodLicencePhoto: imageUrl }] } }),
+  ]);
+  return counts.some((n) => n > 0);
+}
 
 /**
  * Extracts the Cloudflare Image ID from a delivery URL or raw ID.
@@ -38,6 +58,7 @@ export function extractCloudflareImageId(input: string | null | undefined): stri
  * Deletes an image from Cloudflare Images using its URL or ID.
  * Returns true if deleted or already non-existent, false if skipped or failed.
  * Safe to call: will not throw an error, preventing database transactions from aborting.
+ * Call it after the record was changed or deleted: an image that is still shown somewhere stays.
  */
 export async function deleteCloudflareImage(imageUrlOrId: string | null | undefined): Promise<boolean> {
   const imageId = extractCloudflareImageId(imageUrlOrId);
@@ -55,6 +76,9 @@ export async function deleteCloudflareImage(imageUrlOrId: string | null | undefi
   }
 
   try {
+    if (await imageInUse(imageId)) {
+      return false;
+    }
     const endpoint = `https://api.cloudflare.com/client/v4/accounts/${accountId}/images/v1/${imageId}`;
     const response = await fetch(endpoint, {
       method: 'DELETE',

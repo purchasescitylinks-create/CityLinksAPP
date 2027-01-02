@@ -143,7 +143,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#ffffff',
     borderRadius: 20,
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     paddingVertical: 12,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 6 },
@@ -164,17 +164,15 @@ const styles = StyleSheet.create({
   metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 2,
+    marginBottom: 4,
   },
   appTitle: {
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '800',
     color: '#2563eb',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
   },
   bannerTitle: {
-    fontSize: 13.5,
+    fontSize: 14,
     fontWeight: '800',
     color: '#0f172a',
   },
@@ -182,12 +180,12 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '500',
     color: '#475569',
-    marginTop: 2,
+    marginTop: 4,
     lineHeight: 16,
   },
   closeBtn: {
-    padding: 6,
-    marginLeft: 6,
+    padding: 8,
+    marginLeft: 8,
   },
 });
 export default LiveNotificationBanner;

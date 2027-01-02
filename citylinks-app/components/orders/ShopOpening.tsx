@@ -64,7 +64,7 @@ export function ShopOpening({ shopId, state, onChange }: { shopId: string; state
   return (
     <View className={`rounded-2xl border p-4 mb-4 ${closed ? 'bg-amber-50 border-amber-200' : 'bg-emerald-50 border-emerald-200'}`}>
       <Text className="text-sm font-extrabold text-slate-900">{state.isPaused ? 'Orders are paused' : closed ? 'Your shop is closed' : 'Your shop takes orders'}</Text>
-      <Text className="text-xs text-slate-700 mt-0.5 mb-3 leading-4">
+      <Text className="text-xs text-slate-700 mt-1 mb-3 leading-4">
         {state.isPaused ? 'Customers see your products, but cannot order until you take orders again.' : closed ? state.closedNote : 'Pause it when you have too much to do or close early.'}
       </Text>
       <View className="flex-row flex-wrap gap-2">

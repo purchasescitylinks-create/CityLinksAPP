@@ -13,9 +13,8 @@ import {
   Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import {
-  ChevronLeft,
   Sparkles,
   MapPin,
   Phone,
@@ -41,7 +40,6 @@ import {
   Globe,
   Palette,
   FileText,
-  Target,
   Server,
   TrendingUp,
   Users,
@@ -68,6 +66,7 @@ import { LazyImage } from '../components/ui/LazyImage';
 import { uploadImageToCloudflare } from '../services/imageUpload';
 import { approvedBusiness, rowsOf } from '../services/business';
 import { BOTTOM } from '../utils/insets';
+import { ScreenHeader } from '../components/ui/ScreenHeader';
 
 export default function DigitalServiceDashboardScreen() {
   const { userData, setUserData, setUserToken } = useApp();
@@ -627,65 +626,13 @@ export default function DigitalServiceDashboardScreen() {
     <View style={{ flex: 1, backgroundColor: '#f8fafc' }}>
       {/* Top Navbar */}
       <SafeAreaView edges={['top']} style={{ backgroundColor: '#ffffff' }}>
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            paddingHorizontal: 16,
-            paddingVertical: 14,
-            borderBottomWidth: 1,
-            borderBottomColor: '#f1f5f9',
-          }}
-        >
-          <TouchableOpacity
-            onPress={() => router.back()}
-            activeOpacity={0.7}
-            style={{
-              width: 40,
-              height: 40,
-              borderRadius: 20,
-              backgroundColor: '#f1f5f9',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <ChevronLeft size={22} color="#1e293b" />
-          </TouchableOpacity>
-
-          <View style={{ alignItems: 'center' }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Text style={{ fontSize: 17, fontWeight: '800', color: '#0f172a' }}>
-                Digital Specialist Hub
-              </Text>
-              <View
-                style={{
-                  backgroundColor: '#f5f3ff',
-                  borderColor: '#ddd6fe',
-                  borderWidth: 1,
-                  paddingHorizontal: 6,
-                  paddingVertical: 1.5,
-                  borderRadius: 8,
-                }}
-              >
-                <Text style={{ fontSize: 9, fontWeight: '800', color: '#7c3aed' }}>
-                  DIGITAL
-                </Text>
-              </View>
-            </View>
-            <Text style={{ fontSize: 11, fontWeight: '600', color: '#64748b' }}>
-              Web, Design, Ads & Digital Directory Sync
-            </Text>
-          </View>
-
-          <View style={{ width: 40 }} />
-        </View>
+        <ScreenHeader title="Digital Specialist Hub" tag="Digital" hint="Web, Design, Ads & Digital Directory Sync" />
       </SafeAreaView>
 
       {loading ? (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator size="large" color="#7c3aed" />
-          <Text style={{ fontSize: 13, fontWeight: '600', color: '#64748b', marginTop: 12 }}>
+          <Text style={{ fontSize: 14, fontWeight: '600', color: '#64748b', marginTop: 12 }}>
             Loading Digital Specialist Console...
           </Text>
         </View>
@@ -702,10 +649,10 @@ export default function DigitalServiceDashboardScreen() {
             style={{
               backgroundColor: '#ffffff',
               borderRadius: 22,
-              padding: 18,
+              padding: 16,
               borderWidth: 1,
               borderColor: '#e2e8f0',
-              marginBottom: 18,
+              marginBottom: 16,
               shadowColor: '#000',
               shadowOffset: { width: 0, height: 2 },
               shadowOpacity: 0.04,
@@ -715,28 +662,28 @@ export default function DigitalServiceDashboardScreen() {
           >
             {/* Header row */}
             <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 12 }}>
-              <View style={{ flex: 1, marginRight: 10 }}>
+              <View style={{ flex: 1, marginRight: 8 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 4 }}>
-                  <Text style={{ fontSize: 18, fontWeight: '800', color: '#0f172a' }}>
+                  <Text style={{ fontSize: 16, fontWeight: '800', color: '#0f172a' }}>
                     {specialistName}
                   </Text>
                   <View
                     style={{
                       backgroundColor: '#f5f3ff',
                       paddingHorizontal: 8,
-                      paddingVertical: 2.5,
+                      paddingVertical: 4,
                       borderRadius: 8,
                       borderWidth: 1,
                       borderColor: '#ddd6fe',
                     }}
                   >
-                    <Text style={{ fontSize: 11, fontWeight: '800', color: '#7c3aed' }}>
+                    <Text style={{ fontSize: 12, fontWeight: '800', color: '#7c3aed' }}>
                       {primaryDomain}
                     </Text>
                   </View>
                 </View>
 
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                   <MapPin size={13} color="#64748b" />
                   <Text style={{ fontSize: 12, color: '#64748b' }} numberOfLines={1}>
                     {locationStr}
@@ -756,7 +703,7 @@ export default function DigitalServiceDashboardScreen() {
                 style={{
                   width: 36,
                   height: 36,
-                  borderRadius: 10,
+                  borderRadius: 12,
                   backgroundColor: '#f8fafc',
                   borderWidth: 1,
                   borderColor: '#e2e8f0',
@@ -769,16 +716,16 @@ export default function DigitalServiceDashboardScreen() {
             </View>
 
             {/* Quick Stats Grid */}
-            <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
+            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
               <View style={{ flex: 1, backgroundColor: '#f8fafc', borderRadius: 12, padding: 12, borderWidth: 1, borderColor: '#f1f5f9' }}>
-                <Text style={{ fontSize: 11, fontWeight: '600', color: '#64748b' }}>Digital Services</Text>
-                <Text style={{ fontSize: 18, fontWeight: '800', color: '#0f172a', marginTop: 2 }}>
+                <Text style={{ fontSize: 12, fontWeight: '600', color: '#64748b' }}>Digital Services</Text>
+                <Text style={{ fontSize: 16, fontWeight: '800', color: '#0f172a', marginTop: 4 }}>
                   {services.length} Listed
                 </Text>
               </View>
               <View style={{ flex: 1, backgroundColor: '#f5f3ff', borderRadius: 12, padding: 12, borderWidth: 1, borderColor: '#ede9fe' }}>
-                <Text style={{ fontSize: 11, fontWeight: '700', color: '#7c3aed' }}>Directory Sync</Text>
-                <Text style={{ fontSize: 13, fontWeight: '800', color: '#6d28d9', marginTop: 3 }}>
+                <Text style={{ fontSize: 12, fontWeight: '700', color: '#7c3aed' }}>Directory Sync</Text>
+                <Text style={{ fontSize: 14, fontWeight: '800', color: '#6d28d9', marginTop: 4 }}>
                   Live in Digital
                 </Text>
               </View>
@@ -791,9 +738,9 @@ export default function DigitalServiceDashboardScreen() {
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 backgroundColor: isAvailable ? '#f5f3ff' : '#f8fafc',
-                borderRadius: 14,
+                borderRadius: 12,
                 paddingHorizontal: 12,
-                paddingVertical: 10,
+                paddingVertical: 12,
                 borderWidth: 1,
                 borderColor: isAvailable ? '#ddd6fe' : '#e2e8f0',
               }}
@@ -808,10 +755,10 @@ export default function DigitalServiceDashboardScreen() {
                   }}
                 />
                 <View>
-                  <Text style={{ fontSize: 13, fontWeight: '800', color: '#0f172a' }}>
+                  <Text style={{ fontSize: 14, fontWeight: '800', color: '#0f172a' }}>
                     {isAvailable ? 'Open for Client Projects & Leads' : 'Currently Fully Booked'}
                   </Text>
-                  <Text style={{ fontSize: 10, color: '#64748b' }}>
+                  <Text style={{ fontSize: 12, color: '#64748b' }}>
                     {isAvailable ? 'Businesses can hire you in Digital Services' : 'Marked temporarily unavailable'}
                   </Text>
                 </View>
@@ -836,10 +783,10 @@ export default function DigitalServiceDashboardScreen() {
             style={{
               backgroundColor: '#ffffff',
               borderRadius: 22,
-              padding: 18,
+              padding: 16,
               borderWidth: 1,
               borderColor: '#e2e8f0',
-              marginBottom: 18,
+              marginBottom: 16,
               shadowColor: '#000',
               shadowOffset: { width: 0, height: 2 },
               shadowOpacity: 0.04,
@@ -853,11 +800,11 @@ export default function DigitalServiceDashboardScreen() {
                 flexDirection: 'row',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                marginBottom: 14,
-                gap: 10,
+                marginBottom: 12,
+                gap: 8,
               }}
             >
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
                 <View
                   style={{
                     width: 40,
@@ -878,17 +825,17 @@ export default function DigitalServiceDashboardScreen() {
                   >
                     Digital Offerings
                   </Text>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }}>
                     <View
                       style={{
                         backgroundColor: '#ede9fe',
-                        paddingHorizontal: 6,
+                        paddingHorizontal: 8,
                         paddingVertical: 1.5,
                         borderRadius: 6,
                         flexShrink: 0,
                       }}
                     >
-                      <Text style={{ fontSize: 10, fontWeight: '800', color: '#6d28d9' }}>
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: '#6d28d9' }}>
                         {services.length} ACTIVE
                       </Text>
                     </View>
@@ -902,7 +849,7 @@ export default function DigitalServiceDashboardScreen() {
                 onPress={() => setAddServiceModalOpen(true)}
                 style={{
                   backgroundColor: '#7c3aed',
-                  paddingHorizontal: 13,
+                  paddingHorizontal: 12,
                   paddingVertical: 8,
                   borderRadius: 12,
                   flexDirection: 'row',
@@ -926,7 +873,7 @@ export default function DigitalServiceDashboardScreen() {
             {loadingServices ? (
               <View style={{ padding: 24, alignItems: 'center' }}>
                 <ActivityIndicator size="small" color="#7c3aed" />
-                <Text style={{ fontSize: 11, color: '#64748b', marginTop: 8 }}>
+                <Text style={{ fontSize: 12, color: '#64748b', marginTop: 8 }}>
                   Loading your digital offerings...
                 </Text>
               </View>
@@ -938,7 +885,7 @@ export default function DigitalServiceDashboardScreen() {
                   alignItems: 'center',
                   justifyContent: 'center',
                   backgroundColor: '#f5f3ff',
-                  borderRadius: 18,
+                  borderRadius: 16,
                   borderWidth: 1.5,
                   borderColor: '#ddd6fe',
                   borderStyle: 'dashed',
@@ -952,12 +899,12 @@ export default function DigitalServiceDashboardScreen() {
                     backgroundColor: '#ede9fe',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    marginBottom: 10,
+                    marginBottom: 12,
                   }}
                 >
                   <Sparkles size={24} color="#7c3aed" />
                 </View>
-                <Text style={{ fontSize: 15, fontWeight: '800', color: '#0f172a' }}>
+                <Text style={{ fontSize: 16, fontWeight: '800', color: '#0f172a' }}>
                   No Digital Services Listed Yet
                 </Text>
                 <Text
@@ -968,7 +915,7 @@ export default function DigitalServiceDashboardScreen() {
                     marginTop: 4,
                     marginBottom: 16,
                     lineHeight: 18,
-                    paddingHorizontal: 10,
+                    paddingHorizontal: 12,
                   }}
                 >
                   Add your first digital solution (e.g. Website Creation, Poster Design, Google & Meta Ads, Content Writing) so businesses can discover and contact you.
@@ -978,8 +925,8 @@ export default function DigitalServiceDashboardScreen() {
                   onPress={() => setAddServiceModalOpen(true)}
                   style={{
                     backgroundColor: '#7c3aed',
-                    paddingHorizontal: 20,
-                    paddingVertical: 10,
+                    paddingHorizontal: 16,
+                    paddingVertical: 12,
                     borderRadius: 12,
                     flexDirection: 'row',
                     alignItems: 'center',
@@ -988,17 +935,17 @@ export default function DigitalServiceDashboardScreen() {
                     shadowOpacity: 0.25,
                     shadowRadius: 4,
                     elevation: 2,
-                    gap: 6,
+                    gap: 8,
                   }}
                 >
                   <Plus size={16} color="#ffffff" strokeWidth={3} />
-                  <Text style={{ fontSize: 13, fontWeight: '800', color: '#ffffff' }}>
+                  <Text style={{ fontSize: 14, fontWeight: '800', color: '#ffffff' }}>
                     Add Your First Digital Service
                   </Text>
                 </TouchableOpacity>
               </View>
             ) : (
-              <View style={{ gap: 10 }}>
+              <View style={{ gap: 8 }}>
                 {services.map((svc) => {
                   const coverUrl = getDigitalServiceCoverImage(svc);
                   return (
@@ -1009,7 +956,7 @@ export default function DigitalServiceDashboardScreen() {
                         backgroundColor: '#f8fafc',
                         borderWidth: 1,
                         borderColor: '#e2e8f0',
-                        padding: 14,
+                        padding: 16,
                       }}
                     >
                       {/* Image Thumbnail with Tap to Enlarge */}
@@ -1028,7 +975,7 @@ export default function DigitalServiceDashboardScreen() {
                           height: 105,
                           borderRadius: 12,
                           overflow: 'hidden',
-                          marginBottom: 10,
+                          marginBottom: 12,
                           borderWidth: 1,
                           borderColor: '#e2e8f0',
                         }}
@@ -1045,16 +992,16 @@ export default function DigitalServiceDashboardScreen() {
                             top: 6,
                             right: 6,
                             backgroundColor: 'rgba(0,0,0,0.6)',
-                            paddingHorizontal: 7,
-                            paddingVertical: 3,
-                            borderRadius: 10,
+                            paddingHorizontal: 8,
+                            paddingVertical: 4,
+                            borderRadius: 12,
                             flexDirection: 'row',
                             alignItems: 'center',
-                            gap: 3,
+                            gap: 4,
                           }}
                         >
                           <Maximize2 size={10} color="#ffffff" />
-                          <Text style={{ fontSize: 9, fontWeight: '800', color: '#ffffff' }}>Enlarge</Text>
+                          <Text style={{ fontSize: 12, fontWeight: '800', color: '#ffffff' }}>Enlarge</Text>
                         </View>
                         <TouchableOpacity
                           activeOpacity={0.85}
@@ -1075,32 +1022,32 @@ export default function DigitalServiceDashboardScreen() {
                           }}
                         >
                           <Camera size={11} color="#ffffff" />
-                          <Text style={{ fontSize: 10, fontWeight: '700', color: '#ffffff' }}>Edit Photo</Text>
+                          <Text style={{ fontSize: 12, fontWeight: '700', color: '#ffffff' }}>Edit Photo</Text>
                         </TouchableOpacity>
                       </TouchableOpacity>
 
-                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                           <View
                             style={{
                               backgroundColor: '#f5f3ff',
                               borderColor: '#ddd6fe',
                               borderWidth: 1,
                               paddingHorizontal: 8,
-                              paddingVertical: 3,
+                              paddingVertical: 4,
                               borderRadius: 8,
                             }}
                           >
-                            <Text style={{ fontSize: 10, fontWeight: '800', color: '#7c3aed' }}>
+                            <Text style={{ fontSize: 12, fontWeight: '800', color: '#7c3aed' }}>
                               {svc.serviceType}
                             </Text>
                           </View>
-                          <Text style={{ fontSize: 13, fontWeight: '900', color: '#7c3aed' }}>
+                          <Text style={{ fontSize: 14, fontWeight: '900', color: '#7c3aed' }}>
                             {svc.priceLabel}
                           </Text>
                         </View>
 
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                           <TouchableOpacity
                             activeOpacity={0.7}
                             onPress={() => handleOpenServicePhotoAction(svc)}
@@ -1146,26 +1093,26 @@ export default function DigitalServiceDashboardScreen() {
                         </View>
                       </View>
 
-                      <Text style={{ fontSize: 14, fontWeight: '800', color: '#0f172a', marginBottom: 4, lineHeight: 19 }}>
+                      <Text style={{ fontSize: 14, fontWeight: '800', color: '#0f172a', marginBottom: 4, lineHeight: 20 }}>
                         {svc.serviceType}
                       </Text>
 
                       {Boolean(svc.description) && (
-                        <Text style={{ fontSize: 11, color: '#64748b', lineHeight: 16, marginBottom: 8 }} numberOfLines={2}>
+                        <Text style={{ fontSize: 12, color: '#64748b', lineHeight: 16, marginBottom: 8 }} numberOfLines={2}>
                           {svc.description}
                         </Text>
                       )}
 
-                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 6, borderTopWidth: 1, borderTopColor: '#f1f5f9' }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 8, borderTopWidth: 1, borderTopColor: '#f1f5f9' }}>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                           <MapPin size={11} color="#64748b" />
-                          <Text style={{ fontSize: 11, color: '#64748b' }}>
+                          <Text style={{ fontSize: 12, color: '#64748b' }}>
                             {svc.location}
                           </Text>
                         </View>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                           <Phone size={11} color="#7c3aed" />
-                          <Text style={{ fontSize: 11, fontWeight: '700', color: '#7c3aed' }}>
+                          <Text style={{ fontSize: 12, fontWeight: '700', color: '#7c3aed' }}>
                             {svc.phone || phoneStr}
                           </Text>
                         </View>
@@ -1182,7 +1129,7 @@ export default function DigitalServiceDashboardScreen() {
             style={{
               backgroundColor: '#ffffff',
               borderRadius: 22,
-              padding: 18,
+              padding: 16,
               borderWidth: 1,
               borderColor: '#e2e8f0',
               marginBottom: 24,
@@ -1199,11 +1146,11 @@ export default function DigitalServiceDashboardScreen() {
                 flexDirection: 'row',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                marginBottom: 14,
-                gap: 10,
+                marginBottom: 12,
+                gap: 8,
               }}
             >
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
                 <View
                   style={{
                     width: 40,
@@ -1224,17 +1171,17 @@ export default function DigitalServiceDashboardScreen() {
                   >
                     Deals & Packages
                   </Text>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }}>
                     <View
                       style={{
                         backgroundColor: '#fef3c7',
-                        paddingHorizontal: 6,
+                        paddingHorizontal: 8,
                         paddingVertical: 1.5,
                         borderRadius: 6,
                         flexShrink: 0,
                       }}
                     >
-                      <Text style={{ fontSize: 10, fontWeight: '800', color: '#b45309' }}>
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: '#b45309' }}>
                         {specialistDeals.length} ACTIVE
                       </Text>
                     </View>
@@ -1248,7 +1195,7 @@ export default function DigitalServiceDashboardScreen() {
                 onPress={() => setAddDealModalOpen(true)}
                 style={{
                   backgroundColor: '#d97706',
-                  paddingHorizontal: 13,
+                  paddingHorizontal: 12,
                   paddingVertical: 8,
                   borderRadius: 12,
                   flexDirection: 'row',
@@ -1270,9 +1217,9 @@ export default function DigitalServiceDashboardScreen() {
             </View>
 
             {loadingDeals ? (
-              <View style={{ padding: 20, alignItems: 'center' }}>
+              <View style={{ padding: 16, alignItems: 'center' }}>
                 <ActivityIndicator size="small" color="#d97706" />
-                <Text style={{ fontSize: 11, color: '#64748b', marginTop: 6 }}>
+                <Text style={{ fontSize: 12, color: '#64748b', marginTop: 8 }}>
                   Loading digital offers...
                 </Text>
               </View>
@@ -1284,7 +1231,7 @@ export default function DigitalServiceDashboardScreen() {
                   alignItems: 'center',
                   justifyContent: 'center',
                   backgroundColor: '#fffbeb',
-                  borderRadius: 18,
+                  borderRadius: 16,
                   borderWidth: 1.5,
                   borderColor: '#fde68a',
                   borderStyle: 'dashed',
@@ -1298,12 +1245,12 @@ export default function DigitalServiceDashboardScreen() {
                     backgroundColor: '#fef3c7',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    marginBottom: 10,
+                    marginBottom: 12,
                   }}
                 >
                   <Sparkles size={24} color="#d97706" />
                 </View>
-                <Text style={{ fontSize: 15, fontWeight: '800', color: '#0f172a', textAlign: 'center' }}>
+                <Text style={{ fontSize: 16, fontWeight: '800', color: '#0f172a', textAlign: 'center' }}>
                   No Active Digital Packages Yet
                 </Text>
                 <Text
@@ -1314,7 +1261,7 @@ export default function DigitalServiceDashboardScreen() {
                     marginTop: 4,
                     marginBottom: 16,
                     lineHeight: 18,
-                    paddingHorizontal: 10,
+                    paddingHorizontal: 12,
                   }}
                 >
                   Publish introductory packages (e.g. 25% OFF Website Setup, FLAT ₹500 OFF Branding) to feature in Deals & Offers and send instant push alerts.
@@ -1324,8 +1271,8 @@ export default function DigitalServiceDashboardScreen() {
                   onPress={() => setAddDealModalOpen(true)}
                   style={{
                     backgroundColor: '#d97706',
-                    paddingHorizontal: 20,
-                    paddingVertical: 10,
+                    paddingHorizontal: 16,
+                    paddingVertical: 12,
                     borderRadius: 12,
                     flexDirection: 'row',
                     alignItems: 'center',
@@ -1334,17 +1281,17 @@ export default function DigitalServiceDashboardScreen() {
                     shadowOpacity: 0.25,
                     shadowRadius: 4,
                     elevation: 2,
-                    gap: 6,
+                    gap: 8,
                   }}
                 >
                   <Plus size={16} color="#ffffff" strokeWidth={3} />
-                  <Text style={{ fontSize: 13, fontWeight: '800', color: '#ffffff' }}>
+                  <Text style={{ fontSize: 14, fontWeight: '800', color: '#ffffff' }}>
                     Publish First Deal
                   </Text>
                 </TouchableOpacity>
               </View>
             ) : (
-              <View style={{ gap: 10 }}>
+              <View style={{ gap: 8 }}>
                 {specialistDeals.map((deal) => (
                   <View
                     key={deal.id}
@@ -1353,7 +1300,7 @@ export default function DigitalServiceDashboardScreen() {
                       backgroundColor: '#f8fafc',
                       borderWidth: 1,
                       borderColor: '#e2e8f0',
-                      padding: 14,
+                      padding: 16,
                     }}
                   >
                     {/* Optional Deal Image */}
@@ -1364,7 +1311,7 @@ export default function DigitalServiceDashboardScreen() {
                           height: 110,
                           borderRadius: 12,
                           overflow: 'hidden',
-                          marginBottom: 10,
+                          marginBottom: 12,
                           backgroundColor: '#e2e8f0',
                           position: 'relative',
                         }}
@@ -1394,7 +1341,7 @@ export default function DigitalServiceDashboardScreen() {
                           }}
                         >
                           <Camera size={11} color="#ffffff" />
-                          <Text style={{ fontSize: 10, fontWeight: '700', color: '#ffffff' }}>Edit Photo</Text>
+                          <Text style={{ fontSize: 12, fontWeight: '700', color: '#ffffff' }}>Edit Photo</Text>
                         </TouchableOpacity>
                       </View>
                     ) : (
@@ -1404,33 +1351,33 @@ export default function DigitalServiceDashboardScreen() {
                         style={{
                           flexDirection: 'row',
                           alignItems: 'center',
-                          gap: 6,
+                          gap: 8,
                           backgroundColor: '#f8fafc',
-                          paddingVertical: 6,
-                          paddingHorizontal: 10,
-                          borderRadius: 10,
+                          paddingVertical: 8,
+                          paddingHorizontal: 12,
+                          borderRadius: 12,
                           borderWidth: 1,
                           borderColor: '#e2e8f0',
                           borderStyle: 'dashed',
-                          marginBottom: 10,
+                          marginBottom: 12,
                         }}
                       >
                         <Camera size={12} color="#64748b" />
-                        <Text style={{ fontSize: 11, fontWeight: '700', color: '#64748b' }}>
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: '#64748b' }}>
                           + Add Photo to this Deal
                         </Text>
                       </TouchableOpacity>
                     )}
 
-                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                         <View
                           style={{
                             backgroundColor: '#fef3c7',
                             borderColor: '#fde68a',
                             borderWidth: 1,
                             paddingHorizontal: 8,
-                            paddingVertical: 3,
+                            paddingVertical: 4,
                             borderRadius: 8,
                             flexDirection: 'row',
                             alignItems: 'center',
@@ -1438,18 +1385,18 @@ export default function DigitalServiceDashboardScreen() {
                           }}
                         >
                           <Tag size={11} color="#d97706" />
-                          <Text style={{ fontSize: 11, fontWeight: '800', color: '#d97706' }}>
+                          <Text style={{ fontSize: 12, fontWeight: '800', color: '#d97706' }}>
                             {deal.discount}
                           </Text>
                         </View>
-                        <View style={{ backgroundColor: '#e2e8f0', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6 }}>
-                          <Text style={{ fontSize: 10, fontWeight: '700', color: '#475569' }}>
+                        <View style={{ backgroundColor: '#e2e8f0', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 }}>
+                          <Text style={{ fontSize: 12, fontWeight: '700', color: '#475569' }}>
                             {deal.category}
                           </Text>
                         </View>
                       </View>
 
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                         <TouchableOpacity
                           activeOpacity={0.7}
                           onPress={() => handleOpenDealPhotoAction(deal)}
@@ -1500,16 +1447,16 @@ export default function DigitalServiceDashboardScreen() {
                       {deal.title}
                     </Text>
 
-                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 6, borderTopWidth: 1, borderTopColor: '#f1f5f9' }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 8, borderTopWidth: 1, borderTopColor: '#f1f5f9' }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                         <Clock size={11} color="#64748b" />
-                        <Text style={{ fontSize: 11, color: '#64748b' }}>
+                        <Text style={{ fontSize: 12, color: '#64748b' }}>
                           {deal.validUntil || 'Active Offer'}
                         </Text>
                       </View>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#ecfdf5', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#ecfdf5', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 }}>
                         <Bell size={10} color="#059669" />
-                        <Text style={{ fontSize: 9, fontWeight: '700', color: '#059669' }}>
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: '#059669' }}>
                           Broadcast Alert Sent
                         </Text>
                       </View>
@@ -1534,16 +1481,16 @@ export default function DigitalServiceDashboardScreen() {
                 backgroundColor: '#ffffff',
                 borderTopLeftRadius: 30,
                 borderTopRightRadius: 30,
-                padding: 20, paddingBottom: 20 + BOTTOM,
+                padding: 16, paddingBottom: 20 + BOTTOM,
                 maxHeight: '92%',
               }}
             >
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
                 <View>
-                  <Text style={{ fontSize: 18, fontWeight: '900', color: '#0f172a' }}>
+                  <Text style={{ fontSize: 16, fontWeight: '900', color: '#0f172a' }}>
                     Add Digital Service Offering
                   </Text>
-                  <Text style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>
+                  <Text style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>
                     Will be displayed immediately in the Digital Services section
                   </Text>
                 </View>
@@ -1558,7 +1505,7 @@ export default function DigitalServiceDashboardScreen() {
               <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
                 {/* Title / Offering */}
                 <View style={{ marginBottom: 12 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Offering Name / Scope *
                   </Text>
                   <TextInput
@@ -1567,16 +1514,16 @@ export default function DigitalServiceDashboardScreen() {
                     maxLength={60}
                     placeholder="e.g. Modern Business Website & Online Store"
                     placeholderTextColor="#94a3b8"
-                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 13, fontWeight: '600' }}
+                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 14, fontWeight: '600' }}
                   />
                 </View>
 
                 {/* Domain Picker */}
                 <View style={{ marginBottom: 12 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Digital Category / Domain *
                   </Text>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, marginBottom: 8 }}>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, marginBottom: 8 }}>
                     {digitalDomainCategories.map((cat) => (
                       <TouchableOpacity
                         key={cat}
@@ -1586,8 +1533,8 @@ export default function DigitalServiceDashboardScreen() {
                           borderColor: serviceDomain === cat ? '#7c3aed' : '#ddd6fe',
                           borderWidth: 1,
                           paddingHorizontal: 12,
-                          paddingVertical: 6,
-                          borderRadius: 10,
+                          paddingVertical: 8,
+                          borderRadius: 12,
                         }}
                       >
                         <Text style={{ fontSize: 12, fontWeight: '700', color: serviceDomain === cat ? '#ffffff' : '#6d28d9' }}>
@@ -1602,13 +1549,13 @@ export default function DigitalServiceDashboardScreen() {
                     maxLength={40}
                     placeholder="Or type custom digital domain"
                     placeholderTextColor="#94a3b8"
-                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 10, padding: 10, fontSize: 12 }}
+                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 12 }}
                   />
                 </View>
 
                 {/* Price Label */}
                 <View style={{ marginBottom: 12 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Starting Rate / Price Label *
                   </Text>
                   <TextInput
@@ -1617,9 +1564,9 @@ export default function DigitalServiceDashboardScreen() {
                     maxLength={30}
                     placeholder="e.g. ₹2,999 onwards / ₹499 per post"
                     placeholderTextColor="#94a3b8"
-                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 13, fontWeight: '700', color: '#7c3aed', marginBottom: 6 }}
+                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 14, fontWeight: '700', color: '#7c3aed', marginBottom: 8 }}
                   />
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
                     {['₹499 onwards', '₹999 onwards', '₹1,999 onwards', '₹2,999 onwards', '₹4,999 onwards', '₹199 / creative', 'Custom Quote'].map((preset) => (
                       <TouchableOpacity
                         key={preset}
@@ -1628,12 +1575,12 @@ export default function DigitalServiceDashboardScreen() {
                           backgroundColor: servicePriceLabel === preset ? '#7c3aed' : '#f5f3ff',
                           borderColor: servicePriceLabel === preset ? '#7c3aed' : '#ddd6fe',
                           borderWidth: 1,
-                          paddingHorizontal: 9,
-                          paddingVertical: 5,
+                          paddingHorizontal: 8,
+                          paddingVertical: 4,
                           borderRadius: 8,
                         }}
                       >
-                        <Text style={{ fontSize: 11, fontWeight: '700', color: servicePriceLabel === preset ? '#ffffff' : '#6d28d9' }}>
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: servicePriceLabel === preset ? '#ffffff' : '#6d28d9' }}>
                           {preset}
                         </Text>
                       </TouchableOpacity>
@@ -1643,7 +1590,7 @@ export default function DigitalServiceDashboardScreen() {
 
                 {/* Service Phone */}
                 <View style={{ marginBottom: 12 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Contact Phone Number *
                   </Text>
                   <TextInput
@@ -1653,13 +1600,13 @@ export default function DigitalServiceDashboardScreen() {
                     keyboardType="phone-pad"
                     placeholder="Phone number for client inquiries"
                     placeholderTextColor="#94a3b8"
-                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 13, fontWeight: '600' }}
+                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 14, fontWeight: '600' }}
                   />
                 </View>
 
                 {/* Delivery Location / Mode */}
                 <View style={{ marginBottom: 12 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Delivery Mode / Location
                   </Text>
                   <TextInput
@@ -1668,16 +1615,16 @@ export default function DigitalServiceDashboardScreen() {
                     maxLength={80}
                     placeholder="Online & Haveri Region"
                     placeholderTextColor="#94a3b8"
-                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 13, fontWeight: '600' }}
+                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 14, fontWeight: '600' }}
                   />
                 </View>
 
                 {/* Badge Tag */}
                 <View style={{ marginBottom: 12 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Trust Badge
                   </Text>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
                     {['Verified', 'Top Rated', 'Fast 24h Delivery', 'Featured Specialist', 'High ROI'].map((b) => (
                       <TouchableOpacity
                         key={b}
@@ -1686,12 +1633,12 @@ export default function DigitalServiceDashboardScreen() {
                           backgroundColor: serviceBadge === b ? '#7c3aed' : '#f5f3ff',
                           borderColor: serviceBadge === b ? '#7c3aed' : '#ddd6fe',
                           borderWidth: 1,
-                          paddingHorizontal: 9,
-                          paddingVertical: 5,
+                          paddingHorizontal: 8,
+                          paddingVertical: 4,
                           borderRadius: 8,
                         }}
                       >
-                        <Text style={{ fontSize: 11, fontWeight: '700', color: serviceBadge === b ? '#ffffff' : '#6d28d9' }}>
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: serviceBadge === b ? '#ffffff' : '#6d28d9' }}>
                           {b}
                         </Text>
                       </TouchableOpacity>
@@ -1700,8 +1647,8 @@ export default function DigitalServiceDashboardScreen() {
                 </View>
 
                 {/* Description */}
-                <View style={{ marginBottom: 14 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                <View style={{ marginBottom: 12 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Service Scope & Deliverables (Optional)
                   </Text>
                   <TextInput
@@ -1712,40 +1659,40 @@ export default function DigitalServiceDashboardScreen() {
                     numberOfLines={3}
                     placeholder="Describe technologies, revisions, deliverables..."
                     placeholderTextColor="#94a3b8"
-                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 13, minHeight: 70 }}
+                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 14, minHeight: 70 }}
                   />
                 </View>
 
                 {/* Portfolio / Banner Photo - Camera & Gallery */}
                 <View style={{ marginBottom: 16 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
                     <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a' }}>
                       Portfolio / Banner Photo <Text style={{ color: '#ef4444' }}>*</Text>
                     </Text>
-                    <Text style={{ fontSize: 10, color: '#ef4444', fontWeight: '800' }}>
+                    <Text style={{ fontSize: 12, color: '#ef4444', fontWeight: '800' }}>
                       Required *
                     </Text>
                   </View>
 
                   {/* Selected Photo Preview */}
                   {serviceImageUrl.trim().length > 0 ? (
-                    <View style={{ height: 130, borderRadius: 14, overflow: 'hidden', marginBottom: 10, position: 'relative', borderWidth: 1, borderColor: '#cbd5e1' }}>
+                    <View style={{ height: 130, borderRadius: 12, overflow: 'hidden', marginBottom: 12, position: 'relative', borderWidth: 1, borderColor: '#cbd5e1' }}>
                       <Image source={{ uri: serviceImageUrl.trim() }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
                       <TouchableOpacity
                         onPress={() => setServiceImageUrl('')}
-                        style={{ position: 'absolute', top: 8, right: 8, backgroundColor: 'rgba(15,23,42,0.7)', padding: 6, borderRadius: 20 }}
+                        style={{ position: 'absolute', top: 8, right: 8, backgroundColor: 'rgba(15,23,42,0.7)', padding: 8, borderRadius: 16 }}
                       >
                         <X size={14} color="#ffffff" />
                       </TouchableOpacity>
                     </View>
                   ) : (
-                    <Text style={{ fontSize: 11, color: '#64748b', marginBottom: 8, lineHeight: 16 }}>
+                    <Text style={{ fontSize: 12, color: '#64748b', marginBottom: 8, lineHeight: 16 }}>
                       💡 If you don't choose a photo, a verified professional {serviceDomain} cover photo is automatically used as the demo image.
                     </Text>
                   )}
 
                   {/* Camera & Gallery Buttons */}
-                  <View style={{ flexDirection: 'row', gap: 10 }}>
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
                     <TouchableOpacity
                       disabled={pickingServiceImage}
                       onPress={handleTakeServicePhoto}
@@ -1754,12 +1701,12 @@ export default function DigitalServiceDashboardScreen() {
                         flexDirection: 'row',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        paddingVertical: 11,
+                        paddingVertical: 12,
                         borderRadius: 12,
                         backgroundColor: '#faf5ff',
                         borderWidth: 1.5,
                         borderColor: '#e9d5ff',
-                        gap: 6,
+                        gap: 8,
                       }}
                     >
                       <Camera size={16} color="#7c3aed" />
@@ -1774,12 +1721,12 @@ export default function DigitalServiceDashboardScreen() {
                         flexDirection: 'row',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        paddingVertical: 11,
+                        paddingVertical: 12,
                         borderRadius: 12,
                         backgroundColor: '#eff6ff',
                         borderWidth: 1.5,
                         borderColor: '#bfdbfe',
-                        gap: 6,
+                        gap: 8,
                       }}
                     >
                       <ImageIcon size={16} color="#2563eb" />
@@ -1794,7 +1741,7 @@ export default function DigitalServiceDashboardScreen() {
                   onPress={handleAddService}
                   style={{
                     backgroundColor: '#7c3aed',
-                    paddingVertical: 14,
+                    paddingVertical: 16,
                     borderRadius: 14,
                     alignItems: 'center',
                     shadowColor: '#7c3aed',
@@ -1825,13 +1772,13 @@ export default function DigitalServiceDashboardScreen() {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
           <View style={{ flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.65)', justifyContent: 'flex-end' }}>
-            <View style={{ backgroundColor: '#ffffff', borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 20, paddingBottom: 20 + BOTTOM, maxHeight: '90%' }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+            <View style={{ backgroundColor: '#ffffff', borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 16, paddingBottom: 20 + BOTTOM, maxHeight: '90%' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
                 <View>
-                  <Text style={{ fontSize: 18, fontWeight: '900', color: '#0f172a' }}>
+                  <Text style={{ fontSize: 16, fontWeight: '900', color: '#0f172a' }}>
                     Publish Digital Package Deal
                   </Text>
-                  <Text style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>
+                  <Text style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>
                     Broadcasts push alert to all users and lists in Deals & Offers
                   </Text>
                 </View>
@@ -1842,7 +1789,7 @@ export default function DigitalServiceDashboardScreen() {
 
               <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
                 <View style={{ marginBottom: 12 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Deal Title *
                   </Text>
                   <TextInput
@@ -1851,12 +1798,12 @@ export default function DigitalServiceDashboardScreen() {
                     maxLength={60}
                     placeholder="e.g. Flat 25% Off on Business Website & Hosting Package"
                     placeholderTextColor="#94a3b8"
-                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 13, fontWeight: '600' }}
+                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 14, fontWeight: '600' }}
                   />
                 </View>
 
                 <View style={{ marginBottom: 12 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Discount Badge *
                   </Text>
                   <TextInput
@@ -1865,9 +1812,9 @@ export default function DigitalServiceDashboardScreen() {
                     maxLength={30}
                     placeholder="e.g. 25% OFF, FLAT ₹500 OFF"
                     placeholderTextColor="#94a3b8"
-                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 13, fontWeight: '700', color: '#d97706', marginBottom: 6 }}
+                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 14, fontWeight: '700', color: '#d97706', marginBottom: 8 }}
                   />
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
                     {['20% OFF', '25% OFF', '30% OFF', '40% OFF', '50% OFF', 'FLAT ₹500 OFF'].map((preset) => (
                       <TouchableOpacity
                         key={preset}
@@ -1876,12 +1823,12 @@ export default function DigitalServiceDashboardScreen() {
                           backgroundColor: dealDiscount === preset ? '#d97706' : '#fffbeb',
                           borderColor: dealDiscount === preset ? '#d97706' : '#fde68a',
                           borderWidth: 1,
-                          paddingHorizontal: 9,
-                          paddingVertical: 5,
+                          paddingHorizontal: 8,
+                          paddingVertical: 4,
                           borderRadius: 8,
                         }}
                       >
-                        <Text style={{ fontSize: 11, fontWeight: '700', color: dealDiscount === preset ? '#ffffff' : '#92400e' }}>
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: dealDiscount === preset ? '#ffffff' : '#92400e' }}>
                           {preset}
                         </Text>
                       </TouchableOpacity>
@@ -1890,7 +1837,7 @@ export default function DigitalServiceDashboardScreen() {
                 </View>
 
                 <View style={{ marginBottom: 16 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Validity Period
                   </Text>
                   <TextInput
@@ -1899,7 +1846,7 @@ export default function DigitalServiceDashboardScreen() {
                     maxLength={40}
                     placeholder="Valid this month / Limited slots"
                     placeholderTextColor="#94a3b8"
-                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 13, fontWeight: '600' }}
+                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 14, fontWeight: '600' }}
                   />
                 </View>
 
@@ -1909,7 +1856,7 @@ export default function DigitalServiceDashboardScreen() {
                   onPress={handleAddDeal}
                   style={{
                     backgroundColor: '#d97706',
-                    paddingVertical: 14,
+                    paddingVertical: 16,
                     borderRadius: 14,
                     alignItems: 'center',
                     shadowColor: '#d97706',
@@ -1940,9 +1887,9 @@ export default function DigitalServiceDashboardScreen() {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
           <View style={{ flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.65)', justifyContent: 'flex-end' }}>
-            <View style={{ backgroundColor: '#ffffff', borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 20, paddingBottom: 20 + BOTTOM, maxHeight: '90%' }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
-                <Text style={{ fontSize: 18, fontWeight: '900', color: '#0f172a' }}>
+            <View style={{ backgroundColor: '#ffffff', borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 16, paddingBottom: 20 + BOTTOM, maxHeight: '90%' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+                <Text style={{ fontSize: 16, fontWeight: '900', color: '#0f172a' }}>
                   Edit Digital Specialist Profile
                 </Text>
                 <TouchableOpacity onPress={() => setEditProfileModal(false)} style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: '#f1f5f9', alignItems: 'center', justifyContent: 'center' }}>
@@ -1952,7 +1899,7 @@ export default function DigitalServiceDashboardScreen() {
 
               <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
                 <View style={{ marginBottom: 12 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Specialist / Agency Name *
                   </Text>
                   <TextInput
@@ -1961,12 +1908,12 @@ export default function DigitalServiceDashboardScreen() {
                     maxLength={50}
                     placeholder="e.g. PixelCraft Digital Studio"
                     placeholderTextColor="#94a3b8"
-                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 13, fontWeight: '600' }}
+                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 14, fontWeight: '600' }}
                   />
                 </View>
 
                 <View style={{ marginBottom: 12 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Primary Domain
                   </Text>
                   <TextInput
@@ -1975,12 +1922,12 @@ export default function DigitalServiceDashboardScreen() {
                     maxLength={40}
                     placeholder="e.g. Website Creation, Graphic Design"
                     placeholderTextColor="#94a3b8"
-                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 13, fontWeight: '600' }}
+                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 14, fontWeight: '600' }}
                   />
                 </View>
 
                 <View style={{ marginBottom: 12 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Contact Phone Number
                   </Text>
                   <TextInput
@@ -1990,12 +1937,12 @@ export default function DigitalServiceDashboardScreen() {
                     keyboardType="phone-pad"
                     placeholder="Phone number"
                     placeholderTextColor="#94a3b8"
-                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 13, fontWeight: '600' }}
+                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 14, fontWeight: '600' }}
                   />
                 </View>
 
                 <View style={{ marginBottom: 16 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
                     <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a' }}>
                       Delivery Location / Base Town
                     </Text>
@@ -2005,7 +1952,7 @@ export default function DigitalServiceDashboardScreen() {
                       style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
                     >
                       <Crosshair size={13} color="#7c3aed" />
-                      <Text style={{ fontSize: 11, fontWeight: '700', color: '#7c3aed' }}>
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: '#7c3aed' }}>
                         {fetchingGps ? 'Detecting...' : 'Detect GPS'}
                       </Text>
                     </TouchableOpacity>
@@ -2016,14 +1963,14 @@ export default function DigitalServiceDashboardScreen() {
                     maxLength={80}
                     placeholder="Haveri Region & Online"
                     placeholderTextColor="#94a3b8"
-                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 13, fontWeight: '600' }}
+                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 14, fontWeight: '600' }}
                   />
                 </View>
 
                 <TouchableOpacity
                   activeOpacity={0.85}
                   onPress={handleSaveProfile}
-                  style={{ backgroundColor: '#7c3aed', paddingVertical: 14, borderRadius: 14, alignItems: 'center' }}
+                  style={{ backgroundColor: '#7c3aed', paddingVertical: 16, borderRadius: 12, alignItems: 'center' }}
                 >
                   <Text style={{ fontSize: 14, fontWeight: '800', color: '#ffffff' }}>
                     Save Profile Changes
@@ -2037,7 +1984,7 @@ export default function DigitalServiceDashboardScreen() {
 
       {/* CONFIRMATION CARD MODAL */}
       <Modal visible={deleteConfirmTarget !== null} transparent animationType="fade">
-        <View style={{ flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.65)', justifyContent: 'center', alignItems: 'center', padding: 20 }}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.65)', justifyContent: 'center', alignItems: 'center', padding: 16 }}>
           <View
             style={{
               backgroundColor: '#ffffff',
@@ -2070,11 +2017,11 @@ export default function DigitalServiceDashboardScreen() {
               <Trash2 size={28} color="#dc2626" />
             </View>
 
-            <Text style={{ fontSize: 18, fontWeight: '900', color: '#0f172a', textAlign: 'center', marginBottom: 6 }}>
+            <Text style={{ fontSize: 16, fontWeight: '900', color: '#0f172a', textAlign: 'center', marginBottom: 8 }}>
               {deleteConfirmTarget?.type === 'service' ? 'Delete Digital Offering?' : 'Delete Deal & Offer?'}
             </Text>
 
-            <Text style={{ fontSize: 13, color: '#64748b', textAlign: 'center', lineHeight: 18, marginBottom: 16 }}>
+            <Text style={{ fontSize: 14, color: '#64748b', textAlign: 'center', lineHeight: 20, marginBottom: 16 }}>
               {deleteConfirmTarget?.type === 'service'
                 ? `Are you sure you want to delete "${deleteConfirmTarget?.title}"? It will be removed immediately from the Digital Services section.`
                 : `Are you sure you want to delete this offer? It will be removed from all listings in Deals & Offers and citizen notifications.`}
@@ -2088,22 +2035,22 @@ export default function DigitalServiceDashboardScreen() {
                   padding: 12,
                   borderWidth: 1,
                   borderColor: '#fde68a',
-                  marginBottom: 20,
+                  marginBottom: 16,
                 }}
               >
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 }}>
                   <Tag size={13} color="#d97706" />
-                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#d97706' }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#d97706' }}>
                     {deleteConfirmTarget?.discount || 'SPECIAL OFFER'}
                   </Text>
                 </View>
-                <Text style={{ fontSize: 13, fontWeight: '800', color: '#78350f' }} numberOfLines={2}>
+                <Text style={{ fontSize: 14, fontWeight: '800', color: '#78350f' }} numberOfLines={2}>
                   {deleteConfirmTarget?.title}
                 </Text>
               </View>
             )}
 
-            <View style={{ flexDirection: 'row', gap: 10 }}>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
               <TouchableOpacity
                 activeOpacity={0.8}
                 disabled={deletingId !== null}
@@ -2111,13 +2058,13 @@ export default function DigitalServiceDashboardScreen() {
                 style={{
                   flex: 1,
                   backgroundColor: '#f1f5f9',
-                  borderRadius: 14,
-                  paddingVertical: 13,
+                  borderRadius: 12,
+                  paddingVertical: 12,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
-                <Text style={{ fontSize: 13, fontWeight: '700', color: '#475569' }}>
+                <Text style={{ fontSize: 14, fontWeight: '700', color: '#475569' }}>
                   Cancel
                 </Text>
               </TouchableOpacity>
@@ -2130,7 +2077,7 @@ export default function DigitalServiceDashboardScreen() {
                   flex: 1,
                   backgroundColor: '#dc2626',
                   borderRadius: 14,
-                  paddingVertical: 13,
+                  paddingVertical: 12,
                   alignItems: 'center',
                   justifyContent: 'center',
                   shadowColor: '#dc2626',
@@ -2143,7 +2090,7 @@ export default function DigitalServiceDashboardScreen() {
                 {deletingId !== null ? (
                   <ActivityIndicator size="small" color="#ffffff" />
                 ) : (
-                  <Text style={{ fontSize: 13, fontWeight: '800', color: '#ffffff' }}>
+                  <Text style={{ fontSize: 14, fontWeight: '800', color: '#ffffff' }}>
                     Yes, Delete
                   </Text>
                 )}
@@ -2184,10 +2131,10 @@ export default function DigitalServiceDashboardScreen() {
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
               <View>
-                <Text style={{ fontSize: 17, fontWeight: '900', color: '#0f172a' }}>
+                <Text style={{ fontSize: 16, fontWeight: '900', color: '#0f172a' }}>
                   {targetPhotoService ? 'Update Digital Service Photo' : 'Update Deal Photo'}
                 </Text>
-                <Text style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
+                <Text style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>
                   {targetPhotoService ? `${targetPhotoService.serviceType} (${targetPhotoService.name})` : targetPhotoDeal?.title || 'Offer Banner'}
                 </Text>
               </View>
@@ -2201,14 +2148,14 @@ export default function DigitalServiceDashboardScreen() {
             </View>
 
             {uploadingPhoto ? (
-              <View style={{ paddingVertical: 30, alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ paddingVertical: 32, alignItems: 'center', justifyContent: 'center' }}>
                 <ActivityIndicator size="large" color="#7c3aed" />
-                <Text style={{ fontSize: 13, fontWeight: '700', color: '#0f172a', marginTop: 12 }}>
+                <Text style={{ fontSize: 14, fontWeight: '700', color: '#0f172a', marginTop: 12 }}>
                   Uploading & updating photo...
                 </Text>
               </View>
             ) : (
-              <View style={{ gap: 10 }}>
+              <View style={{ gap: 8 }}>
                 <TouchableOpacity
                   activeOpacity={0.8}
                   onPress={() => handlePickTargetPhoto('camera')}
@@ -2216,19 +2163,19 @@ export default function DigitalServiceDashboardScreen() {
                     backgroundColor: '#f8fafc',
                     borderWidth: 1,
                     borderColor: '#e2e8f0',
-                    borderRadius: 14,
-                    padding: 14,
+                    borderRadius: 12,
+                    padding: 16,
                     flexDirection: 'row',
                     alignItems: 'center',
                     gap: 12,
                   }}
                 >
-                  <View style={{ width: 40, height: 40, borderRadius: 10, backgroundColor: '#eff6ff', alignItems: 'center', justifyContent: 'center' }}>
+                  <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: '#eff6ff', alignItems: 'center', justifyContent: 'center' }}>
                     <Camera size={20} color="#2563eb" />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={{ fontSize: 14, fontWeight: '800', color: '#0f172a' }}>Take New Photo</Text>
-                    <Text style={{ fontSize: 11, color: '#64748b' }}>Capture workspace, setup, or agency banner</Text>
+                    <Text style={{ fontSize: 12, color: '#64748b' }}>Capture workspace, setup, or agency banner</Text>
                   </View>
                 </TouchableOpacity>
 
@@ -2239,19 +2186,19 @@ export default function DigitalServiceDashboardScreen() {
                     backgroundColor: '#f8fafc',
                     borderWidth: 1,
                     borderColor: '#e2e8f0',
-                    borderRadius: 14,
-                    padding: 14,
+                    borderRadius: 12,
+                    padding: 16,
                     flexDirection: 'row',
                     alignItems: 'center',
                     gap: 12,
                   }}
                 >
-                  <View style={{ width: 40, height: 40, borderRadius: 10, backgroundColor: '#fef3c7', alignItems: 'center', justifyContent: 'center' }}>
+                  <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: '#fef3c7', alignItems: 'center', justifyContent: 'center' }}>
                     <ImageIcon size={20} color="#d97706" />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={{ fontSize: 14, fontWeight: '800', color: '#0f172a' }}>Choose from Gallery</Text>
-                    <Text style={{ fontSize: 11, color: '#64748b' }}>Select graphic banner or flyer from gallery</Text>
+                    <Text style={{ fontSize: 12, color: '#64748b' }}>Select graphic banner or flyer from gallery</Text>
                   </View>
                 </TouchableOpacity>
 
@@ -2263,19 +2210,19 @@ export default function DigitalServiceDashboardScreen() {
                       backgroundColor: '#fff1f2',
                       borderWidth: 1,
                       borderColor: '#fecdd3',
-                      borderRadius: 14,
-                      padding: 14,
+                      borderRadius: 12,
+                      padding: 16,
                       flexDirection: 'row',
                       alignItems: 'center',
                       gap: 12,
                     }}
                   >
-                    <View style={{ width: 40, height: 40, borderRadius: 10, backgroundColor: '#fee2e2', alignItems: 'center', justifyContent: 'center' }}>
+                    <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: '#fee2e2', alignItems: 'center', justifyContent: 'center' }}>
                       <Trash2 size={20} color="#e11d48" />
                     </View>
                     <View style={{ flex: 1 }}>
                       <Text style={{ fontSize: 14, fontWeight: '800', color: '#e11d48' }}>Reset to Default</Text>
-                      <Text style={{ fontSize: 11, color: '#9f1239' }}>Revert back to default service artwork</Text>
+                      <Text style={{ fontSize: 12, color: '#9f1239' }}>Revert back to default service artwork</Text>
                     </View>
                   </TouchableOpacity>
                 )}

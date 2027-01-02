@@ -15,12 +15,12 @@ export function StaffLinks({ onLeave }: { onLeave?: () => void }) {
       {LINKS.map(({ to, icon: Icon, name, hint }) => (
         <TouchableOpacity
           key={to} accessibilityRole="button" activeOpacity={0.8} onPress={() => { onLeave?.(); router.push(to as any); }}
-          className="bg-white rounded-[20px] border border-emerald-200 p-3.5 flex-row items-center"
+          className="bg-white rounded-2xl border border-emerald-200 p-4 flex-row items-center"
         >
           <View className="w-11 h-11 rounded-xl bg-emerald-50 border border-emerald-200 items-center justify-center mr-3"><Icon size={21} color="#047857" /></View>
           <View className="flex-1 mr-2">
             <Text className="text-sm font-bold text-slate-900">{name}</Text>
-            <Text className="text-[11px] text-slate-600 mt-0.5">{hint}</Text>
+            <Text className="text-xs text-slate-600 mt-1">{hint}</Text>
           </View>
           <ArrowRight size={18} color="#047857" />
         </TouchableOpacity>

@@ -234,7 +234,7 @@ export default function CompleteProfileScreen() {
         className="flex-1"
       >
         <ScrollView
-          contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: 140 }}
+          contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 140 }}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
@@ -249,7 +249,7 @@ export default function CompleteProfileScreen() {
           {/* Header */}
           <View className="items-center mb-6">
             <Image
-              source={require('../assets/images/logo.png')}
+              source={require('../assets/images/logo-mark.png')}
               style={{ width: 48, height: 48 }}
               resizeMode="contain"
               className="mb-2"
@@ -263,7 +263,7 @@ export default function CompleteProfileScreen() {
           </View>
 
           {/* User Banner Card */}
-          <View className="bg-white rounded-3xl p-5 mb-4 shadow-sm border border-slate-100 flex-row items-center">
+          <View className="bg-white rounded-2xl p-4 mb-4 shadow-sm border border-slate-100 flex-row items-center">
             <UserAvatar
               avatarUrl={paramAvatarUrl || userData?.avatarUrl}
               name={displayName}
@@ -273,17 +273,17 @@ export default function CompleteProfileScreen() {
               style={{ marginRight: 16 }}
             />
             <View className="flex-1 justify-center">
-              <Text className="text-lg font-bold text-slate-900" numberOfLines={1}>
+              <Text className="text-base font-bold text-slate-900" numberOfLines={1}>
                 {displayName}
               </Text>
-              <Text className="text-slate-500 text-sm mt-0.5" numberOfLines={1}>
+              <Text className="text-slate-500 text-sm mt-1" numberOfLines={1}>
                 {paramEmail || 'work.citylinks@gmail.com'}
               </Text>
             </View>
           </View>
 
           {/* Personal Details Card */}
-          <View className="bg-white rounded-3xl p-5 mb-4 shadow-sm border border-slate-100">
+          <View className="bg-white rounded-2xl p-4 mb-4 shadow-sm border border-slate-100">
             <View className="flex-row items-center mb-4 pb-2 border-b border-slate-100">
               <User size={18} color="#2563eb" />
               <Text className="text-base font-bold text-slate-900 ml-2">
@@ -293,7 +293,7 @@ export default function CompleteProfileScreen() {
 
             {/* First Name (Required) */}
             <View className="mb-4">
-              <Text className="text-xs font-semibold text-slate-700 mb-1.5">
+              <Text className="text-xs font-semibold text-slate-700 mb-2">
                 First Name <Text className="text-red-500">*</Text>
               </Text>
               <TextInput
@@ -301,13 +301,13 @@ export default function CompleteProfileScreen() {
                 maxLength={35}
                 value={firstName}
                 onChangeText={setFirstName}
-                className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-3 text-slate-800 text-sm"
+                className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-800 text-sm"
               />
             </View>
 
             {/* Last Name */}
             <View className="mb-4">
-              <Text className="text-xs font-semibold text-slate-700 mb-1.5">
+              <Text className="text-xs font-semibold text-slate-700 mb-2">
                 Last Name
               </Text>
               <TextInput
@@ -315,13 +315,13 @@ export default function CompleteProfileScreen() {
                 maxLength={35}
                 value={lastName}
                 onChangeText={setLastName}
-                className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-3 text-slate-800 text-sm"
+                className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-800 text-sm"
               />
             </View>
 
             {/* Phone */}
             <View className="mb-4">
-              <Text className="text-xs font-semibold text-slate-700 mb-1.5">
+              <Text className="text-xs font-semibold text-slate-700 mb-2">
                 Phone Number
               </Text>
               <TextInput
@@ -330,16 +330,16 @@ export default function CompleteProfileScreen() {
                 maxLength={14}
                 value={phone}
                 onChangeText={setPhone}
-                className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-3 text-slate-800 text-sm"
+                className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-800 text-sm"
               />
             </View>
 
             {/* Email (Readonly) */}
             <View className="mb-4">
-              <Text className="text-xs font-semibold text-slate-700 mb-1.5">
+              <Text className="text-xs font-semibold text-slate-700 mb-2">
                 Email
               </Text>
-              <View className="bg-slate-100 border border-slate-200 rounded-xl px-3.5 py-3">
+              <View className="bg-slate-100 border border-slate-200 rounded-xl px-4 py-3">
                 <Text className="text-slate-600 text-sm font-medium">
                   {paramEmail || 'work.citylinks@gmail.com'}
                 </Text>
@@ -351,7 +351,7 @@ export default function CompleteProfileScreen() {
               <View className="flex-row items-center justify-between mb-2">
                 <View className="flex-row items-center">
                   <MapPin size={15} color="#2563eb" />
-                  <Text className="text-xs font-bold text-slate-800 ml-1.5 uppercase tracking-wider">
+                  <Text className="text-xs font-bold text-slate-800 ml-2">
                     Doorstep Address
                   </Text>
                 </View>
@@ -365,31 +365,31 @@ export default function CompleteProfileScreen() {
                     flexDirection: 'row',
                     alignItems: 'center',
                     backgroundColor: '#eff6ff',
-                    paddingHorizontal: 10,
-                    paddingVertical: 5.5,
+                    paddingHorizontal: 12,
+                    paddingVertical: 4,
                     borderRadius: 12,
                     borderWidth: 1,
                     borderColor: '#bfdbfe',
                   }}
                 >
                   {fetchingLocation ? (
-                    <ActivityIndicator size="small" color="#2563eb" style={{ marginRight: 5 }} />
+                    <ActivityIndicator size="small" color="#2563eb" style={{ marginRight: 4 }} />
                   ) : (
-                    <Crosshair size={13} color="#2563eb" strokeWidth={2.5} style={{ marginRight: 5 }} />
+                    <Crosshair size={13} color="#2563eb" strokeWidth={2.5} style={{ marginRight: 4 }} />
                   )}
-                  <Text style={{ fontSize: 11, fontWeight: '700', color: '#1d4ed8' }}>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: '#1d4ed8' }}>
                     {fetchingLocation ? 'Locating GPS...' : 'Auto Fetch Location'}
                   </Text>
                 </TouchableOpacity>
               </View>
 
-              <Text className="text-[11px] text-slate-400 mb-2 leading-4">
+              <Text className="text-xs text-slate-500 mb-2 leading-4">
                 Tap 'Auto Fetch Location' to detect via GPS, or enter your doorstep street, locality and city manually below.
               </Text>
 
               {/* Manual Address Input Box */}
               <View className="bg-slate-50 border border-slate-200 rounded-2xl p-3 flex-row items-start focus:border-blue-500">
-                <MapPin size={17} color="#64748b" style={{ marginTop: 2, marginRight: 8 }} />
+                <MapPin size={17} color="#64748b" style={{ marginTop: 4, marginRight: 8 }} />
                 <TextInput
                   placeholder="Enter house/flat no., street, landmark, city (e.g. Haveri Town, Karnataka)"
                   placeholderTextColor="#94a3b8"
@@ -421,8 +421,8 @@ export default function CompleteProfileScreen() {
               </View>
 
               {/* Quick Locality Suggestions for Haveri Region */}
-              <View className="mt-2.5">
-                <Text className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">
+              <View className="mt-2">
+                <Text className="text-xs font-bold text-slate-500 mb-2">
                   Quick Select Area (Haveri District)
                 </Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} className="flex-row">
@@ -437,9 +437,9 @@ export default function CompleteProfileScreen() {
                           setAddress(`${address}, ${loc}`);
                         }
                       }}
-                      className="bg-white border border-slate-200 px-2.5 py-1 rounded-lg mr-1.5 shadow-2xs"
+                      className="bg-white border border-slate-200 px-2 py-1 rounded-lg mr-2 shadow-2xs"
                     >
-                      <Text className="text-[11px] font-semibold text-slate-600">
+                      <Text className="text-xs font-semibold text-slate-600">
                         + {loc}
                       </Text>
                     </TouchableOpacity>
@@ -450,7 +450,7 @@ export default function CompleteProfileScreen() {
           </View>
 
           {/* Identity Documents Card */}
-          <View className="bg-white rounded-3xl p-5 mb-4 shadow-sm border border-slate-100">
+          <View className="bg-white rounded-2xl p-4 mb-4 shadow-sm border border-slate-100">
             <View className="flex-row items-center mb-4 pb-2 border-b border-slate-100">
               <CreditCard size={18} color="#2563eb" />
               <Text className="text-base font-bold text-slate-900 ml-2">
@@ -460,7 +460,7 @@ export default function CompleteProfileScreen() {
 
             {/* Aadhaar Number */}
             <View className="mb-4">
-              <Text className="text-xs font-semibold text-slate-700 mb-1.5">
+              <Text className="text-xs font-semibold text-slate-700 mb-2">
                 Aadhaar Number (Optional)
               </Text>
               <TextInput
@@ -469,13 +469,13 @@ export default function CompleteProfileScreen() {
                 maxLength={14}
                 value={aadhaarNumber}
                 onChangeText={setAadhaarNumber}
-                className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-3 text-slate-800 text-sm"
+                className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-800 text-sm"
               />
             </View>
 
             {/* PAN Number */}
             <View>
-              <Text className="text-xs font-semibold text-slate-700 mb-1.5">
+              <Text className="text-xs font-semibold text-slate-700 mb-2">
                 PAN Number (Optional)
               </Text>
               <TextInput
@@ -484,16 +484,16 @@ export default function CompleteProfileScreen() {
                 maxLength={10}
                 value={panNumber}
                 onChangeText={(val) => setPanNumber(val.toUpperCase())}
-                className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-3 text-slate-800 text-sm"
+                className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-800 text-sm"
               />
             </View>
           </View>
 
           {/* Security Guarantee Callout */}
           <View className="bg-white rounded-2xl p-4 mb-6 shadow-sm border border-slate-100 flex-row items-start">
-            <ShieldCheck size={20} color="#2563eb" className="mt-0.5 mr-3" />
+            <ShieldCheck size={20} color="#2563eb" style={{ marginTop: 2, marginRight: 12 }} />
             <View className="flex-1">
-              <Text className="text-sm font-bold text-slate-900 mb-0.5">
+              <Text className="text-sm font-bold text-slate-900 mb-1">
                 Your data is secure
               </Text>
               <Text className="text-xs text-slate-500 leading-4">

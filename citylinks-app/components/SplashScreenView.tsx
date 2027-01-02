@@ -50,15 +50,15 @@ export default function SplashScreenView() {
         }}
       >
         <Image
-          source={require('../assets/images/logo.png')}
+          source={require('../assets/images/logo-mark.png')}
           style={{ width: 115, height: 115 }}
           resizeMode="contain"
           className="mb-4"
         />
-        <Text className="text-3xl font-extrabold text-slate-900 tracking-tight">
+        <Text className="text-2xl font-extrabold text-slate-900 tracking-tight">
           City<Text className="text-[#2563eb]">Links</Text>
         </Text>
-        <Text className="text-slate-400 text-sm mt-1 font-medium">
+        <Text className="text-slate-500 text-sm mt-1 font-medium">
           Your city is now Linked
         </Text>
       </Animated.View>

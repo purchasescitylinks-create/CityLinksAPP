@@ -6,12 +6,10 @@ import {
   TouchableOpacity,
   TextInput,
   Linking,
-  Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import {
-  ArrowLeft,
   Laptop,
   Search,
   Globe,
@@ -45,6 +43,7 @@ import {
   DigitalServiceItem,
   DigitalServiceProviderItem,
 } from '../queries/marketplaceQueries';
+import { ScreenHeader } from '../components/ui/ScreenHeader';
 
 // Redesigned Digital Specialist Card with guaranteed demo fallback
 const DigitalProviderCard = ({
@@ -64,7 +63,7 @@ const DigitalProviderCard = ({
   }, [provider.imageUrl, provider.serviceType, provider.name]);
 
   return (
-    <View className="bg-white rounded-3xl mb-4.5 shadow-sm border border-slate-200/90 overflow-hidden">
+    <View className="bg-white rounded-2xl mb-4 shadow-sm border border-slate-200/90 overflow-hidden">
       {/* Visual Image Preview with Tap to Enlarge */}
       <TouchableOpacity
         activeOpacity={0.9}
@@ -89,19 +88,19 @@ const DigitalProviderCard = ({
 
         {/* Top-Left Category Badge */}
         <View className="absolute top-3 left-3 bg-[#7c3aed] px-3 py-1 rounded-full shadow-sm flex-row items-center border border-white/20">
-          <Text className="text-[11px] font-extrabold text-white uppercase tracking-wider">
+          <Text className="text-xs font-extrabold text-white">
             {provider.serviceType}
           </Text>
         </View>
 
         {/* Top-Right Tap to Enlarge Badge */}
-        <View className="absolute top-3 right-3 bg-black/65 px-2.5 py-1 rounded-full flex-row items-center gap-1.5 border border-white/25">
+        <View className="absolute top-3 right-3 bg-black/65 px-2 py-1 rounded-full flex-row items-center gap-2 border border-white/25">
           <Maximize2 size={11} color="#ffffff" />
-          <Text className="text-[10px] font-bold text-white">Tap to Enlarge</Text>
+          <Text className="text-xs font-bold text-white">Tap to Enlarge</Text>
         </View>
 
         {/* Bottom-Right Price Tag Pill */}
-        <View className="absolute bottom-3 right-3 bg-white px-3 py-1.5 rounded-xl shadow-md border border-slate-100/80">
+        <View className="absolute bottom-3 right-3 bg-white px-3 py-2 rounded-xl shadow-md border border-slate-100/80">
           <Text className="text-xs font-black text-[#7c3aed]">
             {provider.priceLabel}
           </Text>
@@ -111,27 +110,27 @@ const DigitalProviderCard = ({
       {/* Card Content Area */}
       <View className="p-4">
         {/* Name */}
-        <Text className="text-base font-extrabold text-slate-900 tracking-tight leading-snug mb-1.5">
+        <Text className="text-base font-extrabold text-slate-900 tracking-tight leading-snug mb-2">
           {provider.name}
         </Text>
 
         {/* Trust Badge & Live Status */}
-        <View className="flex-row items-center mb-2.5">
-          <View className="bg-purple-50 px-2.5 py-0.5 rounded-full border border-purple-200 mr-2">
-            <Text className="text-[10px] font-bold text-[#7c3aed]">
+        <View className="flex-row items-center mb-2">
+          <View className="bg-purple-50 px-2 py-1 rounded-full border border-purple-200 mr-2">
+            <Text className="text-xs font-bold text-[#7c3aed]">
               {provider.badge || 'Verified Specialist'}
             </Text>
           </View>
-          <Text className="text-slate-300 mx-1">·</Text>
-          <View className="flex-row items-center bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+          <Text className="text-slate-500 mx-1">·</Text>
+          <View className="flex-row items-center bg-emerald-50 px-2 py-1 rounded-full border border-emerald-200">
             <View className="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1" />
-            <Text className="text-[10px] font-extrabold text-emerald-700">Available</Text>
+            <Text className="text-xs font-extrabold text-emerald-700">Available</Text>
           </View>
         </View>
 
         {/* Deliverables / Scope */}
         {provider.description ? (
-          <Text className="text-xs text-slate-500 mb-3.5 leading-relaxed" numberOfLines={2}>
+          <Text className="text-xs text-slate-500 mb-3 leading-relaxed" numberOfLines={2}>
             {provider.description}
           </Text>
         ) : null}
@@ -147,17 +146,17 @@ const DigitalProviderCard = ({
 
           <TouchableOpacity
             accessibilityLabel={`WhatsApp ${provider.name}`} activeOpacity={0.85} onPress={() => onCall(provider.phone, provider.name, true)}
-            className="border border-emerald-600 px-3.5 py-2.5 rounded-xl mr-2"
+            className="border border-emerald-600 px-4 py-3 rounded-xl mr-2"
           >
             <Text className="text-emerald-700 font-bold text-xs">WhatsApp</Text>
           </TouchableOpacity>
           <TouchableOpacity
             activeOpacity={0.85}
             onPress={() => onCall(provider.phone, provider.name)}
-            className="bg-[#7c3aed] flex-row items-center px-4 py-2.5 rounded-xl shadow-sm"
+            className="bg-[#7c3aed] flex-row items-center px-4 py-3 rounded-xl shadow-sm"
           >
             <Phone size={13} color="#ffffff" />
-            <Text className="text-white font-bold text-xs ml-1.5">
+            <Text className="text-white font-bold text-xs ml-2">
               Call
             </Text>
           </TouchableOpacity>
@@ -259,34 +258,12 @@ export default function DigitalServicesScreen() {
     <View className="flex-1 bg-white">
       {/* Top Header with White Status Bar */}
       <SafeAreaView edges={['top']} className="bg-white">
-        <View className="px-5 pt-3 pb-3 bg-white">
-          {/* Back to Home */}
-          <TouchableOpacity
-            activeOpacity={0.7}
-            onPress={() => router.back()}
-            className="flex-row items-center mb-3 self-start py-1"
-          >
-            <ArrowLeft size={18} color="#1e293b" />
-            <Text className="ml-2 text-base font-semibold text-slate-800">
-              Back to Home
-            </Text>
-          </TouchableOpacity>
-
-          <View className="flex-row items-center mb-1">
-            <View className="w-10 h-10 rounded-xl bg-blue-50 items-center justify-center mr-2">
-              <Laptop size={22} color="#2563eb" />
-            </View>
-            <Text className="text-2xl font-bold text-slate-900 tracking-tight ml-1">
-              Digital Services
-            </Text>
-          </View>
-          <Text className="text-slate-500 text-sm mt-0.5 mb-4">
-            Hire verified digital experts, agencies & freelance professionals
-          </Text>
+        <ScreenHeader title="Digital Services" hint="Hire verified digital experts, agencies & freelance professionals" />
+        <View className="px-4 py-3 bg-white">
           <PausedNotice feature="digital_services" />
 
           {/* Search Box */}
-          <View className="flex-row items-center bg-[#f8fafc] rounded-2xl px-4 h-12 border border-slate-200/80 mb-3.5">
+          <View className="flex-row items-center bg-[#f8fafc] rounded-2xl px-4 h-12 border border-slate-200/80 mb-3">
             <Search size={18} color="#94a3b8" />
             <TextInput
               placeholder="Search experts, agencies, skills..."
@@ -308,14 +285,14 @@ export default function DigitalServicesScreen() {
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ paddingRight: 10 }}
+            contentContainerStyle={{ paddingRight: 12 }}
             className="-mx-1 py-1"
           >
             {/* All Services chip */}
             <TouchableOpacity
               activeOpacity={0.7}
               onPress={() => setSelectedService('All')}
-              className={`mx-1 px-3.5 py-2 rounded-full border flex-row items-center ${
+              className={`mx-1 px-4 py-2 rounded-full border flex-row items-center ${
                 selectedService === 'All'
                   ? 'bg-[#2563eb] border-[#2563eb]'
                   : 'bg-white border-slate-200'
@@ -323,7 +300,7 @@ export default function DigitalServicesScreen() {
             >
               <Sparkles size={13} color={selectedService === 'All' ? '#ffffff' : '#64748b'} />
               <Text
-                className={`text-xs font-semibold ml-1.5 ${
+                className={`text-xs font-semibold ml-2 ${
                   selectedService === 'All' ? 'text-white' : 'text-slate-700'
                 }`}
               >
@@ -340,7 +317,7 @@ export default function DigitalServicesScreen() {
                   key={service.id || idx}
                   activeOpacity={0.7}
                   onPress={() => setSelectedService(isSelected ? 'All' : service.name)}
-                  className={`mx-1 px-3.5 py-2 rounded-full border flex-row items-center ${
+                  className={`mx-1 px-4 py-2 rounded-full border flex-row items-center ${
                     isSelected
                       ? 'bg-[#2563eb] border-[#2563eb]'
                       : 'bg-white border-slate-200'
@@ -351,7 +328,7 @@ export default function DigitalServicesScreen() {
                     color={isSelected ? '#ffffff' : service.color}
                   />
                   <Text
-                    className={`text-xs font-semibold ml-1.5 ${
+                    className={`text-xs font-semibold ml-2 ${
                       isSelected ? 'text-white' : 'text-slate-700'
                     }`}
                   >
@@ -370,7 +347,7 @@ export default function DigitalServicesScreen() {
           <View className="p-4"><ListSkeleton /></View>
         ) : (
           <ScrollView
-            contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 30 }}
+            contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32 }}
             showsVerticalScrollIndicator={false}
             refreshControl={
               <AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
@@ -378,10 +355,10 @@ export default function DigitalServicesScreen() {
           >
             {!isOn ? null : providers.length === 0 ? (
               <View className="items-center justify-center py-20 px-6">
-                <View className="w-20 h-20 items-center justify-center mb-4 bg-slate-100 rounded-3xl">
+                <View className="w-20 h-20 items-center justify-center mb-4 bg-slate-100 rounded-2xl">
                   <Briefcase size={44} color="#94a3b8" strokeWidth={1.5} />
                 </View>
-                <Text className="text-xl font-bold text-slate-800 text-center mb-2">
+                <Text className="text-base font-bold text-slate-800 text-center mb-2">
                   No specialists found
                 </Text>
                 <Text className="text-sm text-slate-500 text-center max-w-[280px]">

@@ -27,15 +27,15 @@ export function CustomerOrderCard({ order, step, onReceived, onEnlarge }: {
       <View className="flex-row items-start justify-between">
         <View className="flex-1 mr-2">
           <Text className="font-extrabold text-base text-slate-900">{shop}</Text>
-          <Text className="text-[11px] text-slate-600 mt-0.5">#{order.id} • {dateOf(order)}</Text>
-          <Text className="text-[11px] text-slate-600">{paymentLabel(order)}</Text>
+          <Text className="text-xs text-slate-600 mt-1">#{order.id} • {dateOf(order)}</Text>
+          <Text className="text-xs text-slate-600">{paymentLabel(order)}</Text>
         </View>
         <StatusBadge order={order} />
       </View>
       <OrderProgress order={order} />
 
       {status === 'PLACED' && (
-        <Text className="text-xs text-slate-700 mb-2.5 leading-4">Waiting for {shop} to accept. If they do not by <Text className="font-bold">{acceptBy(order)}</Text>, the order is cancelled and you pay nothing.</Text>
+        <Text className="text-xs text-slate-700 mb-2 leading-4">Waiting for {shop} to accept. If they do not by <Text className="font-bold">{acceptBy(order)}</Text>, the order is cancelled and you pay nothing.</Text>
       )}
       <Cancelled order={order} pays />
       {!!order.missing?.length && canCancel(order) && (
@@ -49,7 +49,7 @@ export function CustomerOrderCard({ order, step, onReceived, onEnlarge }: {
       )}
 
       <OrderItems order={order} onEnlarge={onEnlarge} />
-      <Text className="text-xs text-slate-600 leading-4 mb-2.5">
+      <Text className="text-xs text-slate-600 leading-4 mb-2">
         {isPickup(order) ? 'Collect at ' : 'Deliver to '}
         <Text className="font-semibold text-slate-800">{isPickup(order) ? order.shop?.address || order.shop?.location || shop : order.userAddress}</Text>
       </Text>

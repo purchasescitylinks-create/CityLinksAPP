@@ -4,18 +4,16 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  Image,
   ActivityIndicator,
   Alert,
   ScrollView,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import {
-  ArrowLeft,
   Package,
   CheckCircle,
   RefreshCw,
@@ -31,6 +29,7 @@ import { ShopOrderCard } from '../components/orders/ShopOrderCard';
 import { OlderButton } from '../components/orders/OrderParts';
 import { useLiveOrders, useOrderStep } from '../hooks/useLiveOrders';
 import { isClosed } from '../services/orders';
+import { HeaderButton, ScreenHeader } from '../components/ui/ScreenHeader';
 
 const MARGIN = '@citylinks_margin';
 const timeWords = (hours: number) => (hours < 1 ? `${Math.round(hours * 60)} min` : hours < 48 ? `${hours.toFixed(1)} h` : `${(hours / 24).toFixed(1)} days`);
@@ -435,47 +434,10 @@ export default function ReceivedOrdersScreen() {
     <View className="flex-1 bg-white">
       <SafeAreaView edges={['top']} className="bg-white">
         {/* Top Navigation Bar with Logo + Title */}
-        <View className="flex-row items-center justify-between px-4 py-3 bg-white border-b border-slate-100">
-          <View className="flex-row items-center">
-            <TouchableOpacity activeOpacity={0.8} onPress={() => router.back()}>
-              <Image
-                source={require('../assets/images/logo.png')}
-                style={{ width: 36, height: 36 }}
-                resizeMode="contain"
-              />
-            </TouchableOpacity>
-            <View className="ml-2.5">
-              <View className="flex-row items-center">
-                <Text className="text-lg font-extrabold text-slate-900 tracking-tight">
-                  {activeTab === 'received'
-                    ? 'Received Orders'
-                    : activeTab === 'delivered'
-                    ? 'Closed Orders'
-                    : 'ITR & Financial Ledger'}
-                </Text>
-                <View className="bg-orange-100 px-2 py-0.5 rounded-full ml-2">
-                  <Text className="text-[10px] font-extrabold text-orange-700">
-                    SHOP KEEPER
-                  </Text>
-                </View>
-              </View>
-              <Text className="text-[11px] text-slate-500 font-medium">
-                {activeShopName} • Store Dispatch Center
-              </Text>
-            </View>
-          </View>
-
-          <TouchableOpacity
-            activeOpacity={0.7}
-            onPress={handleRefresh}
-            className="w-9 h-9 rounded-full bg-slate-50 items-center justify-center border border-slate-200"
-          >
-            <RefreshCw size={16} color="#64748b" />
-          </TouchableOpacity>
-        </View>
+        <ScreenHeader title={activeTab === 'received' ? 'Received Orders' : activeTab === 'delivered' ? 'Closed Orders' : 'ITR & Financial Ledger'} hint={`${activeShopName} • Store Dispatch Center`} home="/merchant-dashboard" right={<HeaderButton label="Refresh" icon={RefreshCw} onPress={handleRefresh} />} />
 
         {/* View Mode Segmented Switch Tabs */}
-        <View className="flex-row items-center bg-slate-100 p-1 mx-4 my-2.5 rounded-2xl border border-slate-200/80">
+        <View className="flex-row items-center bg-slate-100 p-1 mx-4 my-2 rounded-2xl border border-slate-200/80">
           <TouchableOpacity
             activeOpacity={0.8}
             onPress={() => setActiveTab('received')}
@@ -485,7 +447,7 @@ export default function ReceivedOrdersScreen() {
           >
             <Package size={13} color={activeTab === 'received' ? '#ea580c' : '#64748b'} />
             <Text
-              className={`text-xs ml-1.5 font-bold ${
+              className={`text-xs ml-2 font-bold ${
                 activeTab === 'received' ? 'text-orange-700' : 'text-slate-500'
               }`}
             >
@@ -502,7 +464,7 @@ export default function ReceivedOrdersScreen() {
           >
             <CheckCircle size={13} color={activeTab === 'delivered' ? '#7c3aed' : '#64748b'} />
             <Text
-              className={`text-xs ml-1.5 font-bold ${
+              className={`text-xs ml-2 font-bold ${
                 activeTab === 'delivered' ? 'text-purple-700' : 'text-slate-500'
               }`}
             >
@@ -519,7 +481,7 @@ export default function ReceivedOrdersScreen() {
           >
             <FileSpreadsheet size={13} color={activeTab === 'audit' ? '#2563eb' : '#64748b'} />
             <Text
-              className={`text-xs ml-1.5 font-bold ${
+              className={`text-xs ml-2 font-bold ${
                 activeTab === 'audit' ? 'text-blue-700' : 'text-slate-500'
               }`}
             >
@@ -539,25 +501,14 @@ export default function ReceivedOrdersScreen() {
         >
           {/* Back Navigation Bar */}
           <View className="flex-row items-center justify-between mb-3">
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={() => router.back()}
-              className="flex-row items-center self-start py-1"
-            >
-              <ArrowLeft size={17} color="#1e293b" />
-              <Text className="ml-2 text-sm font-semibold text-slate-800">
-                Back to Dashboard
-              </Text>
-            </TouchableOpacity>
-
-            <View className="flex-row items-center gap-1.5">
-              <View className="bg-orange-100 px-2.5 py-1 rounded-full">
-                <Text className="text-orange-800 font-bold text-[11px]">
+            <View className="flex-row items-center gap-2">
+              <View className="bg-orange-100 px-2 py-1 rounded-full">
+                <Text className="text-orange-800 font-bold text-xs">
                   {activeReceivedOrders.length} Open
                 </Text>
               </View>
-              <View className="bg-purple-100 px-2.5 py-1 rounded-full">
-                <Text className="text-purple-800 font-bold text-[11px]">
+              <View className="bg-purple-100 px-2 py-1 rounded-full">
+                <Text className="text-purple-800 font-bold text-xs">
                   {deliveredOrders.length}{more ? '+' : ''} Closed
                 </Text>
               </View>
@@ -584,13 +535,13 @@ export default function ReceivedOrdersScreen() {
                       <Text className="text-base font-extrabold text-slate-900 tracking-tight">
                         Received Orders
                       </Text>
-                      <View className="bg-orange-100 px-2 py-0.5 rounded-full ml-2">
-                        <Text className="text-[11px] font-bold text-orange-700">
+                      <View className="bg-orange-100 px-2 py-1 rounded-full ml-2">
+                        <Text className="text-xs font-bold text-orange-700">
                           {activeReceivedOrders.length}
                         </Text>
                       </View>
                     </View>
-                    <Text className="text-[11px] text-slate-500">
+                    <Text className="text-xs text-slate-500">
                       Awaiting fulfillment
                     </Text>
                   </View>
@@ -601,7 +552,7 @@ export default function ReceivedOrdersScreen() {
                       <Text className="text-sm font-bold text-slate-800 mt-2">
                         All Caught Up!
                       </Text>
-                      <Text className="text-xs text-slate-400 text-center mt-1">
+                      <Text className="text-xs text-slate-500 text-center mt-1">
                         No active pending orders right now. Finished orders are under Closed.
                       </Text>
                     </View>
@@ -622,13 +573,13 @@ export default function ReceivedOrdersScreen() {
                       <Text className="text-base font-extrabold text-slate-900 tracking-tight">
                         Closed Orders
                       </Text>
-                      <View className="bg-purple-100 px-2 py-0.5 rounded-full ml-2">
-                        <Text className="text-[11px] font-bold text-purple-700">
+                      <View className="bg-purple-100 px-2 py-1 rounded-full ml-2">
+                        <Text className="text-xs font-bold text-purple-700">
                           {deliveredOrders.length}{more ? '+' : ''}
                         </Text>
                       </View>
                     </View>
-                    <Text className="text-[11px] text-slate-500">
+                    <Text className="text-xs text-slate-500">
                       Delivered or cancelled
                     </Text>
                   </View>
@@ -639,7 +590,7 @@ export default function ReceivedOrdersScreen() {
                       <Text className="text-sm font-bold text-slate-700 mt-2">
                         No Closed Orders Yet
                       </Text>
-                      <Text className="text-xs text-slate-400 text-center mt-1">
+                      <Text className="text-xs text-slate-500 text-center mt-1">
                         Delivered and cancelled orders appear here.
                       </Text>
                     </View>
@@ -660,119 +611,119 @@ export default function ReceivedOrdersScreen() {
                     <View className="flex-1 mr-2">
                       <View className="flex-row items-center">
                         <FileSpreadsheet size={18} color="#2563eb" />
-                        <Text className="text-base font-black text-slate-900 ml-1.5">
+                        <Text className="text-base font-black text-slate-900 ml-2">
                           ITR & Financial Ledger Audit
                         </Text>
                       </View>
-                      <Text className="text-[11px] text-slate-500 mt-0.5">
+                      <Text className="text-xs text-slate-500 mt-1">
                         Store sales, daily/weekly/monthly/yearly sums & tax statement
                       </Text>
                     </View>
 
-                    <View className="bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full">
-                      <Text className="text-[9px] font-bold text-blue-700">
+                    <View className="bg-blue-50 border border-blue-200 px-2 py-1 rounded-full">
+                      <Text className="text-xs font-bold text-blue-700">
                         TAX READY
                       </Text>
                     </View>
                   </View>
 
                   {/* Key Metrics Grid */}
-                  <View className="flex-row flex-wrap gap-2 my-3.5">
+                  <View className="flex-row flex-wrap gap-2 my-3">
                     {/* Listed Items */}
-                    <View className="flex-1 min-w-[45%] bg-slate-50 border border-slate-200/80 rounded-xl p-2.5">
-                      <Text className="text-[10px] font-semibold text-slate-500 uppercase">
+                    <View className="flex-1 min-w-[45%] bg-slate-50 border border-slate-200/80 rounded-xl p-2">
+                      <Text className="text-xs font-semibold text-slate-500">
                         Items Listed
                       </Text>
-                      <Text className="text-base font-extrabold text-slate-900 mt-0.5">
+                      <Text className="text-base font-extrabold text-slate-900 mt-1">
                         {listedProductsCount} Products
                       </Text>
-                      <Text className="text-[9px] text-slate-400 mt-0.5">Active in Storefront</Text>
+                      <Text className="text-xs text-slate-500 mt-1">Active in Storefront</Text>
                     </View>
 
                     {/* Avg Fulfillment Days */}
-                    <View className="flex-1 min-w-[45%] bg-slate-50 border border-slate-200/80 rounded-xl p-2.5">
-                      <Text className="text-[10px] font-semibold text-slate-500 uppercase">
+                    <View className="flex-1 min-w-[45%] bg-slate-50 border border-slate-200/80 rounded-xl p-2">
+                      <Text className="text-xs font-semibold text-slate-500">
                         Time to Deliver
                       </Text>
-                      <Text className="text-base font-extrabold text-slate-900 mt-0.5">
+                      <Text className="text-base font-extrabold text-slate-900 mt-1">
                         {analytics.avgTurnaroundDays}
                       </Text>
-                      <Text className="text-[9px] text-slate-400 mt-0.5">Order to Delivery</Text>
+                      <Text className="text-xs text-slate-500 mt-1">Order to Delivery</Text>
                     </View>
 
                     {/* Orders Received Per Day */}
-                    <View className="flex-1 min-w-[45%] bg-slate-50 border border-slate-200/80 rounded-xl p-2.5">
-                      <Text className="text-[10px] font-semibold text-slate-500 uppercase">
+                    <View className="flex-1 min-w-[45%] bg-slate-50 border border-slate-200/80 rounded-xl p-2">
+                      <Text className="text-xs font-semibold text-slate-500">
                         Orders / Day
                       </Text>
-                      <Text className="text-base font-extrabold text-slate-900 mt-0.5">
+                      <Text className="text-base font-extrabold text-slate-900 mt-1">
                         {analytics.ordersPerDay}
                       </Text>
-                      <Text className="text-[9px] text-slate-400 mt-0.5">Avg Velocity Rate</Text>
+                      <Text className="text-xs text-slate-500 mt-1">Avg Velocity Rate</Text>
                     </View>
 
                     {/* Total Gross Revenue */}
-                    <View className="flex-1 min-w-[45%] bg-emerald-50/70 border border-emerald-200/80 rounded-xl p-2.5">
-                      <Text className="text-[10px] font-semibold text-emerald-700 uppercase">
+                    <View className="flex-1 min-w-[45%] bg-emerald-50/70 border border-emerald-200/80 rounded-xl p-2">
+                      <Text className="text-xs font-semibold text-emerald-700">
                         Gross Revenue
                       </Text>
-                      <Text className="text-base font-black text-emerald-800 mt-0.5">
+                      <Text className="text-base font-black text-emerald-800 mt-1">
                         ₹{analytics.totalRevenue}
                       </Text>
-                      <Text className="text-[9px] text-emerald-600 mt-0.5">Delivered, without the fee</Text>
+                      <Text className="text-xs text-emerald-600 mt-1">Delivered, without the fee</Text>
                     </View>
 
                     {/* DAILY SUM (NEW) */}
-                    <View className="flex-1 min-w-[45%] bg-amber-50/80 border border-amber-200/80 rounded-xl p-2.5">
-                      <Text className="text-[9px] font-extrabold text-amber-800 uppercase">
+                    <View className="flex-1 min-w-[45%] bg-amber-50/80 border border-amber-200/80 rounded-xl p-2">
+                      <Text className="text-xs font-extrabold text-amber-800">
                         Daily Sum (Today)
                       </Text>
-                      <Text className="text-base font-black text-amber-900 mt-0.5">
+                      <Text className="text-base font-black text-amber-900 mt-1">
                         ₹{analytics.dailySum}
                       </Text>
-                      <Text className="text-[8px] text-amber-600 mt-0.5">Today's Sales</Text>
+                      <Text className="text-xs text-amber-600 mt-1">Today's Sales</Text>
                     </View>
 
                     {/* Weekly Sum */}
-                    <View className="flex-1 min-w-[45%] bg-blue-50/60 border border-blue-200/60 rounded-xl p-2.5">
-                      <Text className="text-[9px] font-bold text-blue-700 uppercase">Weekly Sum</Text>
-                      <Text className="text-base font-black text-blue-900 mt-0.5">
+                    <View className="flex-1 min-w-[45%] bg-blue-50/60 border border-blue-200/60 rounded-xl p-2">
+                      <Text className="text-xs font-bold text-blue-700">Weekly Sum</Text>
+                      <Text className="text-base font-black text-blue-900 mt-1">
                         ₹{analytics.weeklySum}
                       </Text>
-                      <Text className="text-[8px] text-blue-500 mt-0.5">Last 7 Days</Text>
+                      <Text className="text-xs text-blue-500 mt-1">Last 7 Days</Text>
                     </View>
 
                     {/* Monthly Sum */}
-                    <View className="flex-1 min-w-[45%] bg-blue-50/60 border border-blue-200/60 rounded-xl p-2.5">
-                      <Text className="text-[9px] font-bold text-blue-700 uppercase">Monthly Sum</Text>
-                      <Text className="text-base font-black text-blue-900 mt-0.5">
+                    <View className="flex-1 min-w-[45%] bg-blue-50/60 border border-blue-200/60 rounded-xl p-2">
+                      <Text className="text-xs font-bold text-blue-700">Monthly Sum</Text>
+                      <Text className="text-base font-black text-blue-900 mt-1">
                         ₹{analytics.monthlySum}
                       </Text>
-                      <Text className="text-[8px] text-blue-500 mt-0.5">Last 30 Days</Text>
+                      <Text className="text-xs text-blue-500 mt-1">Last 30 Days</Text>
                     </View>
 
                     {/* Yearly Sum */}
-                    <View className="flex-1 min-w-[45%] bg-blue-50/60 border border-blue-200/60 rounded-xl p-2.5">
-                      <Text className="text-[9px] font-bold text-blue-700 uppercase">Yearly Sum</Text>
-                      <Text className="text-base font-black text-blue-900 mt-0.5">
+                    <View className="flex-1 min-w-[45%] bg-blue-50/60 border border-blue-200/60 rounded-xl p-2">
+                      <Text className="text-xs font-bold text-blue-700">Yearly Sum</Text>
+                      <Text className="text-base font-black text-blue-900 mt-1">
                         ₹{analytics.yearlySum}
                       </Text>
-                      <Text className="text-[8px] text-blue-500 mt-0.5">FY To Date</Text>
+                      <Text className="text-xs text-blue-500 mt-1">FY To Date</Text>
                     </View>
                   </View>
 
                   {/* Profit & Loss Audit Bar */}
-                  <View className="bg-slate-900 rounded-xl p-3 mb-3.5 flex-row items-center justify-between">
+                  <View className="bg-slate-900 rounded-xl p-3 mb-3 flex-row items-center justify-between">
                     <View className="flex-1 mr-2">
-                      <Text className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                      <Text className="text-xs font-bold text-slate-500">
                         Estimated Profit
                       </Text>
-                      <Text className="text-base font-black text-emerald-400 mt-0.5">
+                      <Text className="text-base font-black text-emerald-400 mt-1">
                         ₹{analytics.estimatedTotalProfit}
                       </Text>
                     </View>
                     <View className="items-end">
-                      <Text className="text-[10px] font-bold text-slate-300 mb-1">Your Margin (%)</Text>
+                      <Text className="text-xs font-bold text-slate-500 mb-1">Your Margin (%)</Text>
                       <TextInput
                         accessibilityLabel="Your margin in percent" keyboardType="decimal-pad" maxLength={4} defaultValue={String(margin)} key={margin}
                         onEndEditing={({ nativeEvent }) => saveMargin(nativeEvent.text)}
@@ -787,7 +738,7 @@ export default function ReceivedOrdersScreen() {
                       <Text className="text-xs font-black text-slate-800">
                         Audit Ledger Table ({analytics.ledgerItems.length} Records)
                       </Text>
-                      <Text className="text-[10px] text-slate-400">
+                      <Text className="text-xs text-slate-500">
                         Swipe horizontally to view all cols 👉
                       </Text>
                     </View>
@@ -799,54 +750,54 @@ export default function ReceivedOrdersScreen() {
                     >
                       <View>
                         {/* Table Header */}
-                        <View className="flex-row bg-slate-100 py-2.5 px-3 border-b border-slate-200">
-                          <Text className="w-20 text-[10px] font-extrabold text-slate-700">Date</Text>
-                          <Text className="w-24 text-[10px] font-extrabold text-slate-700">Order ID</Text>
-                          <Text className="w-36 text-[10px] font-extrabold text-slate-700">Product Name</Text>
-                          <Text className="w-12 text-[10px] font-extrabold text-slate-700 text-center">Qty</Text>
-                          <Text className="w-20 text-[10px] font-extrabold text-slate-700 text-right">Price (₹)</Text>
-                          <Text className="w-20 text-[10px] font-extrabold text-slate-700 text-right">Total (₹)</Text>
-                          <Text className="w-22 text-[10px] font-extrabold text-slate-700 text-right">Est Profit (₹)</Text>
-                          <Text className="w-20 text-[10px] font-extrabold text-slate-700 text-center">Status</Text>
+                        <View className="flex-row bg-slate-100 py-3 px-3 border-b border-slate-200">
+                          <Text className="w-20 text-xs font-extrabold text-slate-700">Date</Text>
+                          <Text className="w-24 text-xs font-extrabold text-slate-700">Order ID</Text>
+                          <Text className="w-36 text-xs font-extrabold text-slate-700">Product Name</Text>
+                          <Text className="w-12 text-xs font-extrabold text-slate-700 text-center">Qty</Text>
+                          <Text className="w-20 text-xs font-extrabold text-slate-700 text-right">Price (₹)</Text>
+                          <Text className="w-20 text-xs font-extrabold text-slate-700 text-right">Total (₹)</Text>
+                          <Text className="w-22 text-xs font-extrabold text-slate-700 text-right">Est Profit (₹)</Text>
+                          <Text className="w-20 text-xs font-extrabold text-slate-700 text-center">Status</Text>
                         </View>
 
                         {/* Table Body */}
                         {analytics.ledgerItems.length === 0 ? (
                           <View className="py-6 items-center justify-center">
-                            <Text className="text-xs text-slate-400">No records found for audit</Text>
+                            <Text className="text-xs text-slate-500">No records found for audit</Text>
                           </View>
                         ) : (
                           analytics.ledgerItems.map((row, idx) => (
                             <View
                               key={idx}
-                              className={`flex-row py-2.5 px-3 border-b border-slate-100 items-center ${
+                              className={`flex-row py-3 px-3 border-b border-slate-100 items-center ${
                                 idx % 2 === 1 ? 'bg-slate-50/50' : 'bg-white'
                               }`}
                             >
-                              <Text className="w-20 text-[10px] text-slate-600 font-medium">
+                              <Text className="w-20 text-xs text-slate-600 font-medium">
                                 {row.date}
                               </Text>
-                              <Text className="w-24 text-[10px] text-slate-800 font-bold" numberOfLines={1}>
+                              <Text className="w-24 text-xs text-slate-800 font-bold" numberOfLines={1}>
                                 #{row.orderId.substring(0, 10)}
                               </Text>
-                              <Text className="w-36 text-[11px] text-slate-900 font-semibold" numberOfLines={1}>
+                              <Text className="w-36 text-xs text-slate-900 font-semibold" numberOfLines={1}>
                                 {row.productName}
                               </Text>
-                              <Text className="w-12 text-[10px] text-slate-800 text-center font-bold">
+                              <Text className="w-12 text-xs text-slate-800 text-center font-bold">
                                 {row.quantity}
                               </Text>
-                              <Text className="w-20 text-[10px] text-slate-700 text-right font-medium">
+                              <Text className="w-20 text-xs text-slate-700 text-right font-medium">
                                 ₹{row.price}
                               </Text>
-                              <Text className="w-20 text-[11px] text-slate-900 text-right font-black">
+                              <Text className="w-20 text-xs text-slate-900 text-right font-black">
                                 ₹{row.itemTotal}
                               </Text>
-                              <Text className="w-22 text-[10px] text-emerald-700 text-right font-bold">
+                              <Text className="w-22 text-xs text-emerald-700 text-right font-bold">
                                 +₹{row.estimatedProfit}
                               </Text>
                               <View className="w-20 items-center">
                                 <View
-                                  className={`px-1.5 py-0.5 rounded-full ${
+                                  className={`px-2 py-1 rounded-full ${
                                     row.status === 'DELIVERED'
                                       ? 'bg-purple-100'
                                       : row.status === 'DISPATCHED'
@@ -855,7 +806,7 @@ export default function ReceivedOrdersScreen() {
                                   }`}
                                 >
                                   <Text
-                                    className={`text-[8px] font-extrabold ${
+                                    className={`text-xs font-extrabold ${
                                       row.status === 'DELIVERED'
                                         ? 'text-purple-800'
                                         : row.status === 'DISPATCHED'
@@ -875,7 +826,7 @@ export default function ReceivedOrdersScreen() {
                   </View>
 
                   {/* Export Buttons: CSV and XLS */}
-                  <View className="flex-row items-center gap-2.5 pt-2">
+                  <View className="flex-row items-center gap-2 pt-2">
                     {/* Export CSV Button */}
                     <TouchableOpacity
                       activeOpacity={0.85}
@@ -888,7 +839,7 @@ export default function ReceivedOrdersScreen() {
                       ) : (
                         <>
                           <Download size={15} color="#ffffff" />
-                          <Text className="text-white text-xs font-extrabold ml-1.5">
+                          <Text className="text-white text-xs font-extrabold ml-2">
                             Export CSV (.csv)
                           </Text>
                         </>
@@ -907,7 +858,7 @@ export default function ReceivedOrdersScreen() {
                       ) : (
                         <>
                           <FileSpreadsheet size={15} color="#ffffff" />
-                          <Text className="text-white text-xs font-extrabold ml-1.5">
+                          <Text className="text-white text-xs font-extrabold ml-2">
                             Export Excel (.xls)
                           </Text>
                         </>

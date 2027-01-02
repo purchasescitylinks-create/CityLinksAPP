@@ -6,10 +6,10 @@ export function Chip({ label, hint, chosen, onPress }: { label: string; hint?: s
   return (
     <TouchableOpacity
       accessibilityRole="button" accessibilityState={{ selected: chosen }} activeOpacity={0.8} onPress={onPress}
-      className={`min-h-[44px] px-3.5 items-center justify-center rounded-xl border ${chosen ? 'bg-blue-600 border-blue-600' : 'bg-white border-slate-300'}`}
+      className={`min-h-[44px] px-4 items-center justify-center rounded-xl border ${chosen ? 'bg-blue-600 border-blue-600' : 'bg-white border-slate-300'}`}
     >
       <Text className={`text-xs font-bold ${chosen ? 'text-white' : 'text-slate-800'}`}>{label}</Text>
-      {!!hint && <Text className={`text-[11px] ${chosen ? 'text-white' : 'text-slate-600'}`}>{hint}</Text>}
+      {!!hint && <Text className={`text-xs ${chosen ? 'text-white' : 'text-slate-600'}`}>{hint}</Text>}
     </TouchableOpacity>
   );
 }

@@ -365,15 +365,15 @@ export default function Index() {
             accessibilityLabel="CityLinks Home"
           >
             <Image
-              source={require('../assets/images/logo.png')}
+              source={require('../assets/images/logo-mark.png')}
               style={{ width: 40, height: 40 }}
               resizeMode="contain"
             />
-            <View className="ml-2.5">
-              <Text className="text-xl font-extrabold tracking-tight text-slate-900 leading-tight">
+            <View className="ml-2">
+              <Text className="text-base font-extrabold tracking-tight text-slate-900 leading-tight">
                 City<Text className="text-[#2563eb]">Links</Text>
               </Text>
-              <Text className="text-[10px] font-bold text-slate-400 tracking-wider -mt-0.5 uppercase">
+              <Text className="text-xs font-bold text-slate-500 -mt-1">
                 Hyperlocal Hub
               </Text>
             </View>
@@ -405,7 +405,7 @@ export default function Index() {
                     borderColor: '#ffffff',
                   }}
                 >
-                  <Text style={{ color: '#ffffff', fontSize: 10, fontWeight: '700' }}>
+                  <Text style={{ color: '#ffffff', fontSize: 12, fontWeight: '700' }}>
                     {unreadNotificationsCount}
                   </Text>
                 </View>
@@ -427,7 +427,7 @@ export default function Index() {
                     email={userData?.email}
                     size={40}
                   />
-                  <ChevronDown size={18} color="#64748b" className="ml-1" />
+                  <ChevronDown size={18} color="#64748b" style={{ marginLeft: 4 }} />
                 </TouchableOpacity>
               </View>
             ) : (
@@ -474,13 +474,13 @@ export default function Index() {
               }}
             >
               {/* User Info Header with Role Badge */}
-              <View className="px-4 py-2.5 border-b border-slate-100 mb-1">
+              <View className="px-4 py-3 border-b border-slate-100 mb-1">
                 <Text className="text-sm font-bold text-slate-900" numberOfLines={1}>
                   {userData?.fullName || userData?.email || "User"}
                 </Text>
                 <View className="flex-row items-center mt-1">
-                  <View className="bg-indigo-50 border border-indigo-200/80 rounded-full px-2 py-0.5">
-                    <Text className="text-[10px] font-bold text-indigo-700 tracking-wider">
+                  <View className="bg-indigo-50 border border-indigo-200/80 rounded-full px-2 py-1">
+                    <Text className="text-xs font-bold text-indigo-700 tracking-wider">
                       {getRoleLabel(userData?.role)}
                     </Text>
                   </View>
@@ -497,7 +497,7 @@ export default function Index() {
                 className="flex-row items-center px-4 py-3 hover:bg-slate-50"
               >
                 <User size={19} color="#1e293b" />
-                <Text className="ml-3 text-[15px] font-semibold text-slate-800">
+                <Text className="ml-3 text-base font-semibold text-slate-800">
                   My Profile
                 </Text>
               </TouchableOpacity>
@@ -513,13 +513,13 @@ export default function Index() {
               >
                 <View className="flex-row items-center">
                   <Bell size={19} color="#1e293b" />
-                  <Text className="ml-3 text-[15px] font-semibold text-slate-800">
+                  <Text className="ml-3 text-base font-semibold text-slate-800">
                     Notifications
                   </Text>
                 </View>
                 {unreadNotificationsCount > 0 && (
-                  <View style={{ backgroundColor: '#ef4444', borderRadius: 10, paddingHorizontal: 7, paddingVertical: 1.5 }}>
-                    <Text style={{ color: '#ffffff', fontSize: 11, fontWeight: '700' }}>
+                  <View style={{ backgroundColor: '#ef4444', borderRadius: 12, paddingHorizontal: 8, paddingVertical: 1.5 }}>
+                    <Text style={{ color: '#ffffff', fontSize: 12, fontWeight: '700' }}>
                       {unreadNotificationsCount}
                     </Text>
                   </View>
@@ -537,13 +537,13 @@ export default function Index() {
               >
                 <View className="flex-row items-center">
                   <ShoppingCart size={19} color="#1e293b" />
-                  <Text className="ml-3 text-[15px] font-semibold text-slate-800">
+                  <Text className="ml-3 text-base font-semibold text-slate-800">
                     My Cart
                   </Text>
                 </View>
                 {cartCount > 0 && (
-                  <View style={{ backgroundColor: '#2563eb', borderRadius: 10, paddingHorizontal: 7, paddingVertical: 1.5 }}>
-                    <Text style={{ color: '#ffffff', fontSize: 11, fontWeight: '700' }}>
+                  <View style={{ backgroundColor: '#2563eb', borderRadius: 12, paddingHorizontal: 8, paddingVertical: 1.5 }}>
+                    <Text style={{ color: '#ffffff', fontSize: 12, fontWeight: '700' }}>
                       {cartCount}
                     </Text>
                   </View>
@@ -560,7 +560,7 @@ export default function Index() {
                 className="flex-row items-center px-4 py-3 hover:bg-slate-50"
               >
                 <Package size={19} color="#1e293b" />
-                <Text className="ml-3 text-[15px] font-semibold text-slate-800">
+                <Text className="ml-3 text-base font-semibold text-slate-800">
                   My Orders
                 </Text>
               </TouchableOpacity>
@@ -575,7 +575,7 @@ export default function Index() {
                   className="flex-row items-center px-4 py-3 hover:bg-slate-50"
                 >
                   <LayoutDashboard size={19} color="#4f46e5" />
-                  <Text className="ml-3 text-[15px] font-semibold text-indigo-700">
+                  <Text className="ml-3 text-base font-semibold text-indigo-700">
                     Partner Dashboard
                   </Text>
                 </TouchableOpacity>
@@ -591,7 +591,7 @@ export default function Index() {
                   className="flex-row items-center px-4 py-3 hover:bg-rose-50"
                 >
                   <Trash2 size={19} color="#e11d48" />
-                  <Text className="ml-3 text-[15px] font-semibold text-rose-600">
+                  <Text className="ml-3 text-base font-semibold text-rose-600">
                     Delete Role Account
                   </Text>
                 </TouchableOpacity>
@@ -612,7 +612,7 @@ export default function Index() {
                 className="flex-row items-center px-4 py-3 hover:bg-red-50"
               >
                 <LogOut size={19} color="#ef4444" />
-                <Text className="ml-3 text-[15px] font-semibold text-red-500">
+                <Text className="ml-3 text-base font-semibold text-red-500">
                   Sign Out
                 </Text>
               </TouchableOpacity>
@@ -628,13 +628,13 @@ export default function Index() {
           onRequestClose={() => setShowLogoutConfirm(false)}
         >
           <View className="flex-1 bg-black/40 justify-center items-center px-6">
-            <View className="bg-white rounded-3xl p-6 w-full max-w-sm items-center shadow-2xl border border-slate-100">
+            <View className="bg-white rounded-2xl p-6 w-full max-w-sm items-center shadow-2xl border border-slate-100">
               {/* Icon Circle */}
               <View className="w-14 h-14 rounded-full bg-red-50 justify-center items-center mb-4">
                 <LogOut size={26} color="#ef4444" />
               </View>
 
-              <Text className="text-xl font-bold text-slate-900 mb-2 text-center">
+              <Text className="text-base font-bold text-slate-900 mb-2 text-center">
                 Sign Out
               </Text>
 
@@ -647,7 +647,7 @@ export default function Index() {
                 <TouchableOpacity
                   activeOpacity={0.7}
                   onPress={() => setShowLogoutConfirm(false)}
-                  className="flex-1 py-3.5 rounded-xl bg-slate-100 items-center justify-center"
+                  className="flex-1 py-4 rounded-xl bg-slate-100 items-center justify-center"
                 >
                   <Text className="text-slate-700 font-semibold text-base">
                     Cancel
@@ -657,7 +657,7 @@ export default function Index() {
                 <TouchableOpacity
                   activeOpacity={0.8}
                   onPress={confirmLogout}
-                  className="flex-1 py-3.5 rounded-xl bg-red-500 items-center justify-center shadow-sm shadow-red-300"
+                  className="flex-1 py-4 rounded-xl bg-red-500 items-center justify-center shadow-sm shadow-red-300"
                 >
                   <Text className="text-white font-semibold text-base">
                     OK
@@ -676,13 +676,13 @@ export default function Index() {
           onRequestClose={() => !deletingRole && setShowDeleteRoleConfirm(false)}
         >
           <View className="flex-1 bg-black/50 justify-center items-center px-6">
-            <View className="bg-white rounded-3xl p-6 w-full max-w-sm items-center shadow-2xl border border-rose-100">
+            <View className="bg-white rounded-2xl p-6 w-full max-w-sm items-center shadow-2xl border border-rose-100">
               {/* Icon Circle */}
               <View className="w-14 h-14 rounded-full bg-rose-100 justify-center items-center mb-4 border border-rose-200">
                 <AlertTriangle size={28} color="#e11d48" />
               </View>
 
-              <Text className="text-xl font-bold text-slate-900 mb-1 text-center">
+              <Text className="text-base font-bold text-slate-900 mb-1 text-center">
                 Delete Role Account
               </Text>
 
@@ -695,16 +695,16 @@ export default function Index() {
               </Text>
 
               {/* Consequence checklist */}
-              <View className="w-full bg-rose-50/70 border border-rose-200/70 rounded-2xl p-3.5 mb-5">
-                <Text className="text-[11px] font-bold text-rose-900 mb-2">
+              <View className="w-full bg-rose-50/70 border border-rose-200/70 rounded-2xl p-4 mb-4">
+                <Text className="text-xs font-bold text-rose-900 mb-2">
                   The following will be permanently erased:
                 </Text>
-                <View className="gap-1.5">
-                  <Text className="text-[11px] text-rose-700">• Storefront, business profile & settings</Text>
-                  <Text className="text-[11px] text-rose-700">• All listings, products, services & deals</Text>
-                  <Text className="text-[11px] text-rose-700">• Vehicles and driver fleet registrations</Text>
-                  <Text className="text-[11px] text-rose-700">• All uploaded photos from DB & Cloudflare</Text>
-                  <Text className="text-[11px] text-emerald-700 font-medium">✓ Your login stays active as a Customer</Text>
+                <View className="gap-2">
+                  <Text className="text-xs text-rose-700">• Storefront, business profile & settings</Text>
+                  <Text className="text-xs text-rose-700">• All listings, products, services & deals</Text>
+                  <Text className="text-xs text-rose-700">• Vehicles and driver fleet registrations</Text>
+                  <Text className="text-xs text-rose-700">• All uploaded photos from DB & Cloudflare</Text>
+                  <Text className="text-xs text-emerald-700 font-medium">✓ Your login stays active as a Customer</Text>
                 </View>
               </View>
 
@@ -714,7 +714,7 @@ export default function Index() {
                   activeOpacity={0.7}
                   disabled={deletingRole}
                   onPress={() => setShowDeleteRoleConfirm(false)}
-                  className="flex-1 py-3.5 rounded-xl bg-slate-100 items-center justify-center"
+                  className="flex-1 py-4 rounded-xl bg-slate-100 items-center justify-center"
                 >
                   <Text className="text-slate-700 font-semibold text-sm">
                     Cancel
@@ -725,7 +725,7 @@ export default function Index() {
                   activeOpacity={0.8}
                   disabled={deletingRole}
                   onPress={handleDeleteRoleAccount}
-                  className="flex-1 py-3.5 rounded-xl bg-rose-600 items-center justify-center shadow-sm shadow-rose-300"
+                  className="flex-1 py-4 rounded-xl bg-rose-600 items-center justify-center shadow-sm shadow-rose-300"
                 >
                   {deletingRole ? (
                     <ActivityIndicator size="small" color="#ffffff" />
@@ -761,8 +761,8 @@ export default function Index() {
             <View className="mb-8">
               <View className="flex-row items-center justify-between mb-3">
                 <View>
-                  <Text className="text-xl font-bold text-foreground">Search Results</Text>
-                  <Text className="text-xs text-muted-foreground mt-0.5">
+                  <Text className="text-base font-bold text-foreground">Search Results</Text>
+                  <Text className="text-xs text-muted-foreground mt-1">
                     Found {totalResultsCount} result{totalResultsCount === 1 ? '' : 's'} for "{searchQuery.trim()}"
                   </Text>
                 </View>
@@ -785,7 +785,7 @@ export default function Index() {
                     <TouchableOpacity
                       key={tab.id}
                       onPress={() => setSelectedFilter(tab.id as any)}
-                      className={`mx-1 px-3.5 py-1.5 rounded-full border ${isActive
+                      className={`mx-1 px-4 py-2 rounded-full border ${isActive
                         ? "bg-primary border-primary"
                         : "bg-white border-slate-200"
                         }`}
@@ -823,16 +823,16 @@ export default function Index() {
                       className="w-full bg-white rounded-2xl p-4 shadow-sm border border-[#e2e8f0]"
                     >
                       <View className="flex-row items-center justify-between mb-2">
-                        <View className="bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">
-                          <Text className="text-[10px] font-bold text-primary uppercase">{item.entity_type}</Text>
+                        <View className="bg-blue-50 px-2 py-1 rounded-md border border-blue-100">
+                          <Text className="text-xs font-bold text-primary">{item.entity_type}</Text>
                         </View>
                         {item.badge ? (
-                          <Text className="text-[10px] font-medium text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
+                          <Text className="text-xs font-medium text-slate-500 bg-slate-100 px-2 py-1 rounded">
                             {item.badge}
                           </Text>
                         ) : null}
                       </View>
-                      <Text className="font-bold text-base text-foreground mb-0.5">{item.title}</Text>
+                      <Text className="font-bold text-base text-foreground mb-1">{item.title}</Text>
                       <Text className="text-xs text-muted-foreground mb-2" numberOfLines={2}>{item.subtitle}</Text>
                       {item.price_label && (
                         <Text className="text-primary font-bold text-sm">{item.price_label}</Text>
@@ -853,7 +853,7 @@ export default function Index() {
                           pathname: '/digital-services',
                           params: { service: digital.name },
                         } as any))}
-                        className="w-full bg-white rounded-2xl p-3.5 shadow-sm border border-[#e2e8f0] flex-row items-center"
+                        className="w-full bg-white rounded-2xl p-4 shadow-sm border border-[#e2e8f0] flex-row items-center"
                       >
                         <View
                           className="w-11 h-11 rounded-xl items-center justify-center mr-3"
@@ -865,12 +865,12 @@ export default function Index() {
                           <View className="flex-row items-center gap-2">
                             <Text className="font-bold text-sm text-foreground">{digital.name}</Text>
                             {digital.badge && (
-                              <View className="bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200">
-                                <Text className="text-[9px] font-bold text-primary">{digital.badge}</Text>
+                              <View className="bg-blue-50 px-2 py-1 rounded border border-blue-200">
+                                <Text className="text-xs font-bold text-primary">{digital.badge}</Text>
                               </View>
                             )}
                           </View>
-                          <Text className="text-xs text-muted-foreground mt-0.5">{digital.desc}</Text>
+                          <Text className="text-xs text-muted-foreground mt-1">{digital.desc}</Text>
                         </View>
                         <ArrowRight size={16} color="#94a3b8" />
                       </TouchableOpacity>
@@ -884,7 +884,7 @@ export default function Index() {
                       <TouchableOpacity
                         key={`search-shop-${shop.id || i}`}
                         onPress={() => handleProtectedAction()}
-                        className="w-full bg-white rounded-2xl p-3.5 shadow-sm border border-[#e2e8f0] flex-row items-center"
+                        className="w-full bg-white rounded-2xl p-4 shadow-sm border border-[#e2e8f0] flex-row items-center"
                       >
                         <View
                           className="w-10 h-10 rounded-xl items-center justify-center mr-3"
@@ -908,7 +908,7 @@ export default function Index() {
             <>
               {/* Title */}
               <View className="mb-6">
-                <Text className="text-3xl font-bold text-foreground">
+                <Text className="text-2xl font-bold text-foreground">
                   What do you need <Text className="text-primary">today?</Text>
                 </Text>
                 <Text className="text-muted-foreground mt-1">
@@ -919,7 +919,7 @@ export default function Index() {
               {/* Quick Actions Grid */}
               <View className="mb-8">
                 {/* Row 1: Nearby Shops & Book Service */}
-                <View className="flex-row justify-between mb-3.5">
+                <View className="flex-row justify-between mb-3">
                   {[quickActions[0], ...(canBookService ? [quickActions[1]] : [])].map((action, i, row) => (
                     <TouchableOpacity
                       key={action.label}
@@ -931,7 +931,7 @@ export default function Index() {
                           handleProtectedAction(() => router.push(action.route as any));
                         }
                       }}
-                      className={`${row.length > 1 ? 'w-[48%]' : 'w-full'} bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80`}
+                      className={`${row.length > 1 ? 'w-[48%]' : 'w-full'} bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80`}
                     >
                       <View className="flex-row items-start">
                         <View
@@ -941,7 +941,7 @@ export default function Index() {
                           <action.icon size={22} color={action.color} />
                         </View>
                         <View className="flex-1">
-                          <Text className="font-bold text-base text-slate-900 leading-tight">
+                          <Text className="font-bold text-sm text-slate-900">
                             {action.label}
                           </Text>
                           <Text className="text-xs text-slate-500 mt-1 leading-normal">
@@ -954,16 +954,16 @@ export default function Index() {
                 </View>
 
                 {/* Center Feature: Digital Services Card matching design */}
-                {showDigital && <View className="items-center mb-3.5">
+                {showDigital && <View className="items-center mb-3">
                   <TouchableOpacity
                     activeOpacity={0.8}
                     onPress={() => handleProtectedAction(() => router.push(quickActions[2].route as any))}
-                    className="w-full bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80"
+                    className="w-full bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80"
                   >
                     <View className="flex-row items-center justify-between">
                       <View className="flex-row items-center flex-1">
                         <View
-                          className="w-11 h-11 rounded-2xl items-center justify-center mr-3.5 shrink-0"
+                          className="w-11 h-11 rounded-2xl items-center justify-center mr-3 shrink-0"
                           style={{ backgroundColor: quickActions[2].bg }}
                         >
                           {React.createElement(quickActions[2].icon, { size: 22, color: quickActions[2].color })}
@@ -975,7 +975,7 @@ export default function Index() {
                             </Text>
 
                           </View>
-                          <Text className="text-xs text-slate-500 mt-0.5">
+                          <Text className="text-xs text-slate-500 mt-1">
                             {quickActions[2].desc}
                           </Text>
                         </View>
@@ -994,7 +994,7 @@ export default function Index() {
                       key={action.label}
                       activeOpacity={0.8}
                       onPress={() => handleProtectedAction(() => router.push(action.route as any))}
-                      className={`${row.length > 1 ? 'w-[48%]' : 'w-full'} bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80`}
+                      className={`${row.length > 1 ? 'w-[48%]' : 'w-full'} bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80`}
                     >
                       <View className="flex-row items-start">
                         <View
@@ -1004,7 +1004,7 @@ export default function Index() {
                           <action.icon size={22} color={action.color} />
                         </View>
                         <View className="flex-1">
-                          <Text className="font-bold text-base text-slate-900 leading-tight">
+                          <Text className="font-bold text-sm text-slate-900">
                             {action.label}
                           </Text>
                           <Text className="text-xs text-slate-500 mt-1 leading-normal">
@@ -1019,17 +1019,17 @@ export default function Index() {
 
               {/* Quick Hub: Join us (or Dashboard), Cart, Notification */}
               <View className="mb-8">
-                <View className="flex-row items-center justify-between mb-3.5">
+                <View className="flex-row items-center justify-between mb-3">
                   <View className="flex-row items-center">
                     <Sparkles size={18} color="#2563eb" />
-                    <Text className="text-xl font-bold ml-2 text-slate-900">
+                    <Text className="text-base font-bold ml-2 text-slate-900">
                       {isCustomer ? "Join & Discover" : "Management & Hub"}
                     </Text>
                   </View>
-                  <Text className="text-xs font-semibold text-slate-400">Your Hub</Text>
+                  <Text className="text-xs font-semibold text-slate-500">Your Hub</Text>
                 </View>
 
-                <View className="flex-row justify-between gap-2.5">
+                <View className="flex-row justify-between gap-2">
                   {/* Join us Card (Customers & Guests) OR Dashboard Card (Other roles) */}
                   {isCustomer ? (
                     <TouchableOpacity
@@ -1039,8 +1039,8 @@ export default function Index() {
                         flex: 1,
                         backgroundColor: '#ffffff',
                         borderRadius: 20,
-                        paddingVertical: 14,
-                        paddingHorizontal: 10,
+                        paddingVertical: 16,
+                        paddingHorizontal: 12,
                         borderWidth: 1,
                         borderColor: '#e2e8f0',
                         shadowColor: '#000',
@@ -1053,24 +1053,24 @@ export default function Index() {
                         style={{
                           width: 40,
                           height: 40,
-                          borderRadius: 14,
+                          borderRadius: 12,
                           backgroundColor: '#eff6ff',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          marginBottom: 10,
+                          marginBottom: 12,
                         }}
                       >
                         <UserPlus size={20} color="#2563eb" />
                       </View>
                       <Text
-                        style={{ fontSize: 13, fontWeight: '700', color: '#0f172a' }}
+                        style={{ fontSize: 14, fontWeight: '700', color: '#0f172a' }}
                         numberOfLines={1}
                         adjustsFontSizeToFit={true}
                         minimumFontScale={0.85}
                       >
                         Join us
                       </Text>
-                      <Text style={{ fontSize: 11, color: '#64748b', marginTop: 2 }} numberOfLines={1}>
+                      <Text style={{ fontSize: 12, color: '#64748b', marginTop: 4 }} numberOfLines={1}>
                         Your service
                       </Text>
                     </TouchableOpacity>
@@ -1082,8 +1082,8 @@ export default function Index() {
                         flex: 1,
                         backgroundColor: '#ffffff',
                         borderRadius: 20,
-                        paddingVertical: 14,
-                        paddingHorizontal: 10,
+                        paddingVertical: 16,
+                        paddingHorizontal: 12,
                         borderWidth: 1,
                         borderColor: '#e0e7ff',
                         shadowColor: '#4f46e5',
@@ -1096,24 +1096,24 @@ export default function Index() {
                         style={{
                           width: 40,
                           height: 40,
-                          borderRadius: 14,
+                          borderRadius: 12,
                           backgroundColor: '#eef2ff',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          marginBottom: 10,
+                          marginBottom: 12,
                         }}
                       >
                         <LayoutDashboard size={20} color="#4f46e5" />
                       </View>
                       <Text
-                        style={{ fontSize: 13, fontWeight: '700', color: '#0f172a' }}
+                        style={{ fontSize: 14, fontWeight: '700', color: '#0f172a' }}
                         numberOfLines={1}
                         adjustsFontSizeToFit={true}
                         minimumFontScale={0.85}
                       >
                         Dashboard
                       </Text>
-                      <Text style={{ fontSize: 11, color: '#4f46e5', fontWeight: '600', marginTop: 2 }} numberOfLines={1}>
+                      <Text style={{ fontSize: 12, color: '#4f46e5', fontWeight: '600', marginTop: 4 }} numberOfLines={1}>
                         {getRoleLabel(userData?.role)}
                       </Text>
                     </TouchableOpacity>
@@ -1127,8 +1127,8 @@ export default function Index() {
                       flex: 1,
                       backgroundColor: '#ffffff',
                       borderRadius: 20,
-                      paddingVertical: 14,
-                      paddingHorizontal: 10,
+                      paddingVertical: 16,
+                      paddingHorizontal: 12,
                       borderWidth: 1,
                       borderColor: cartCount > 0 ? '#bfdbfe' : '#e2e8f0',
                       shadowColor: '#000',
@@ -1153,7 +1153,7 @@ export default function Index() {
                           paddingHorizontal: 4,
                         }}
                       >
-                        <Text style={{ color: '#ffffff', fontSize: 10, fontWeight: '700' }}>
+                        <Text style={{ color: '#ffffff', fontSize: 12, fontWeight: '700' }}>
                           {cartCount}
                         </Text>
                       </View>
@@ -1162,17 +1162,17 @@ export default function Index() {
                       style={{
                         width: 40,
                         height: 40,
-                        borderRadius: 14,
+                        borderRadius: 12,
                         backgroundColor: '#f0fdf4',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        marginBottom: 10,
+                        marginBottom: 12,
                       }}
                     >
                       <ShoppingCart size={20} color="#16a34a" />
                     </View>
                     <Text
-                      style={{ fontSize: 13, fontWeight: '700', color: '#0f172a' }}
+                      style={{ fontSize: 14, fontWeight: '700', color: '#0f172a' }}
                       numberOfLines={1}
                       adjustsFontSizeToFit={true}
                       minimumFontScale={0.85}
@@ -1181,9 +1181,9 @@ export default function Index() {
                     </Text>
                     <Text
                       style={{
-                        fontSize: 11,
+                        fontSize: 12,
                         color: cartCount > 0 ? '#16a34a' : '#64748b',
-                        marginTop: 2,
+                        marginTop: 4,
                         fontWeight: cartCount > 0 ? '600' : '400',
                       }}
                       numberOfLines={1}
@@ -1200,8 +1200,8 @@ export default function Index() {
                       flex: 1,
                       backgroundColor: '#ffffff',
                       borderRadius: 20,
-                      paddingVertical: 14,
-                      paddingHorizontal: 10,
+                      paddingVertical: 16,
+                      paddingHorizontal: 12,
                       borderWidth: 1,
                       borderColor: unreadNotificationsCount > 0 ? '#fecaca' : '#e2e8f0',
                       shadowColor: '#000',
@@ -1226,7 +1226,7 @@ export default function Index() {
                           paddingHorizontal: 4,
                         }}
                       >
-                        <Text style={{ color: '#ffffff', fontSize: 10, fontWeight: '700' }}>
+                        <Text style={{ color: '#ffffff', fontSize: 12, fontWeight: '700' }}>
                           {unreadNotificationsCount}
                         </Text>
                       </View>
@@ -1235,17 +1235,17 @@ export default function Index() {
                       style={{
                         width: 40,
                         height: 40,
-                        borderRadius: 14,
+                        borderRadius: 12,
                         backgroundColor: '#fef2f2',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        marginBottom: 10,
+                        marginBottom: 12,
                       }}
                     >
                       <Bell size={20} color="#dc2626" />
                     </View>
                     <Text
-                      style={{ fontSize: 13, fontWeight: '700', color: '#0f172a' }}
+                      style={{ fontSize: 14, fontWeight: '700', color: '#0f172a' }}
                       numberOfLines={1}
                       adjustsFontSizeToFit={true}
                       minimumFontScale={0.8}
@@ -1254,9 +1254,9 @@ export default function Index() {
                     </Text>
                     <Text
                       style={{
-                        fontSize: 11,
+                        fontSize: 12,
                         color: unreadNotificationsCount > 0 ? '#dc2626' : '#64748b',
-                        marginTop: 2,
+                        marginTop: 4,
                         fontWeight: unreadNotificationsCount > 0 ? '600' : '400',
                       }}
                       numberOfLines={1}
@@ -1270,10 +1270,10 @@ export default function Index() {
               {/* Digital Services Section */}
               {showDigital && <View className="mb-8">
                 <View className="flex-row items-center justify-between mb-4">
-                  <Text className="text-xl font-bold text-foreground">Digital Services</Text>
+                  <Text className="text-base font-bold text-foreground">Digital Services</Text>
                   <TouchableOpacity onPress={() => handleProtectedAction(() => router.push('/digital-services' as any))} className="flex-row items-center">
                     <Text className="text-primary text-sm font-medium">View All</Text>
-                    <ArrowRight size={14} color="#3b82f6" className="ml-1" />
+                    <ArrowRight size={14} color="#3b82f6" style={{ marginLeft: 4 }} />
                   </TouchableOpacity>
                 </View>
 
@@ -1296,7 +1296,7 @@ export default function Index() {
                         >
                           <IconComponent size={24} color={service.color} />
                         </View>
-                        <Text className="text-[10px] font-medium text-center text-foreground">{service.name}</Text>
+                        <Text className="text-xs font-medium text-center text-foreground">{service.name}</Text>
                       </TouchableOpacity>
                     );
                   })}
@@ -1306,10 +1306,10 @@ export default function Index() {
               {/* Services at your doorstep */}
               <View className="mb-8">
                 <View className="flex-row items-center justify-between mb-4">
-                  <Text className="text-xl font-bold">Services at your doorstep</Text>
+                  <Text className="text-base font-bold">Services at your doorstep</Text>
                   <TouchableOpacity onPress={() => router.push('/services' as any)} className="flex-row items-center">
                     <Text className="text-primary text-sm font-medium">View All</Text>
-                    <ArrowRight size={14} color="#3b82f6" className="ml-1" />
+                    <ArrowRight size={14} color="#3b82f6" style={{ marginLeft: 4 }} />
                   </TouchableOpacity>
                 </View>
 
@@ -1358,7 +1358,7 @@ export default function Index() {
                         >
                           <IconComponent size={24} color={tile.color} />
                         </View>
-                        <Text className="text-[10px] font-medium text-center">{tile.name}</Text>
+                        <Text className="text-xs font-medium text-center">{tile.name}</Text>
                       </TouchableOpacity>
                     );
                   })}
@@ -1369,14 +1369,14 @@ export default function Index() {
               <View className="mb-8">
                 <View className="flex-row items-center justify-between mb-4">
                   <View>
-                    <Text className="text-xl font-bold text-slate-900">Shop by category</Text>
-                    <Text className="text-xs text-slate-400 mt-0.5">
+                    <Text className="text-base font-bold text-slate-900">Shop by category</Text>
+                    <Text className="text-xs text-slate-500 mt-1">
                       Select a category to view nearby stores
                     </Text>
                   </View>
                   <TouchableOpacity
                     onPress={() => router.push('/shops' as any)}
-                    className="flex-row items-center py-1.5 px-3 rounded-full bg-blue-50 border border-blue-200"
+                    className="flex-row items-center py-2 px-3 rounded-full bg-blue-50 border border-blue-200"
                   >
                     <Text className="text-primary text-xs font-bold mr-1">View All</Text>
                     <ArrowRight size={13} color="#2563eb" />
@@ -1424,7 +1424,7 @@ export default function Index() {
                             }
                             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                           >
-                            <Text className="text-xs text-primary font-medium mt-0.5">
+                            <Text className="text-xs text-primary font-medium mt-1">
                               {isSelected ? 'Selected ✓' : 'Explore →'}
                             </Text>
                           </TouchableOpacity>
@@ -1436,7 +1436,7 @@ export default function Index() {
 
                 {/* Inline Results when a category is selected */}
                 {selectedShopCategory && (
-                  <View className="mt-1 bg-slate-50/90 rounded-3xl p-4 border border-blue-200 shadow-sm">
+                  <View className="mt-1 bg-slate-50/90 rounded-2xl p-4 border border-blue-200 shadow-sm">
                     <View className="flex-row items-center justify-between mb-3">
                       <View className="flex-row items-center flex-1 mr-2">
                         <Store size={18} color="#2563eb" />
@@ -1446,14 +1446,14 @@ export default function Index() {
                       </View>
                       <TouchableOpacity
                         onPress={() => setSelectedShopCategory(null)}
-                        className="bg-slate-200 px-2.5 py-1 rounded-full"
+                        className="bg-slate-200 px-2 py-1 rounded-full"
                       >
-                        <Text className="text-[11px] font-semibold text-slate-600">Close ✕</Text>
+                        <Text className="text-xs font-semibold text-slate-600">Close ✕</Text>
                       </TouchableOpacity>
                     </View>
 
                     {matchingCategoryShops.length === 0 ? (
-                      <View className="bg-white rounded-2xl p-5 items-center justify-center border border-slate-100">
+                      <View className="bg-white rounded-2xl p-4 items-center justify-center border border-slate-100">
                         <Store size={32} color="#94a3b8" />
                         <Text className="text-sm font-semibold text-slate-700 mt-2">
                           No stores listed in {selectedShopCategory} yet
@@ -1489,24 +1489,24 @@ export default function Index() {
                                 <Text className="font-bold text-slate-900 text-sm" numberOfLines={1}>
                                   {shop.name}
                                 </Text>
-                                <Text className="text-xs text-slate-500 mt-0.5">
+                                <Text className="text-xs text-slate-500 mt-1">
                                   {shop.location || shop.address || 'Haveri'}
                                 </Text>
                               </View>
-                              <View className="bg-blue-50 px-2.5 py-1 rounded-full border border-blue-100">
-                                <Text className="text-[10px] font-bold text-[#2563eb]">
+                              <View className="bg-blue-50 px-2 py-1 rounded-full border border-blue-100">
+                                <Text className="text-xs font-bold text-[#2563eb]">
                                   {shop.category}
                                 </Text>
                               </View>
                             </View>
 
-                            <View className="flex-row items-center justify-between mt-3 pt-2.5 border-t border-slate-50">
+                            <View className="flex-row items-center justify-between mt-3 pt-2 border-t border-slate-50">
                               {shop.phone && shop.showPhone !== false ? (
                                 <Text className="text-xs text-slate-600 font-medium">
                                   📞 {shop.phone}
                                 </Text>
                               ) : (
-                                <Text className="text-xs text-slate-400 font-medium">
+                                <Text className="text-xs text-slate-500 font-medium">
                                   Store Open
                                 </Text>
                               )}
@@ -1526,7 +1526,7 @@ export default function Index() {
                               params: { category: selectedShopCategory },
                             } as any)
                           }
-                          className="bg-primary/10 border border-primary/20 py-2.5 rounded-xl items-center justify-center flex-row mt-1"
+                          className="bg-primary/10 border border-primary/20 py-3 rounded-xl items-center justify-center flex-row mt-1"
                         >
                           <Text className="text-primary font-bold text-xs mr-1">
                             View All {selectedShopCategory} Stores in Directory ({matchingCategoryShops.length})
@@ -1547,16 +1547,16 @@ export default function Index() {
                   <View className="flex-1 mr-2">
                     <View className="flex-row items-center">
                       <Sparkles size={20} color="#d97706" />
-                      <Text className="text-lg font-bold ml-2 text-slate-900">Sponsored Shops</Text>
+                      <Text className="text-base font-bold ml-2 text-slate-900">Sponsored Shops</Text>
                     </View>
-                    <Text className="text-xs text-slate-500 mt-0.5">
+                    <Text className="text-xs text-slate-500 mt-1">
                       Verified & sponsored partner stores in your locality
                     </Text>
                   </View>
                   <TouchableOpacity
                     activeOpacity={0.7}
                     onPress={() => router.push('/shops' as any)}
-                    className="flex-row items-center py-1.5 px-3 rounded-full bg-amber-50 border border-amber-200 flex-shrink-0"
+                    className="flex-row items-center py-2 px-3 rounded-full bg-amber-50 border border-amber-200 flex-shrink-0"
                   >
                     <Text className="text-xs font-bold text-amber-800 mr-1">See all</Text>
                     <ArrowRight size={13} color="#d97706" />
@@ -1595,7 +1595,7 @@ export default function Index() {
                                 params: { id: shopId },
                               } as any)
                             }
-                            className="w-full bg-white rounded-2xl p-3.5 mb-3.5 shadow-sm border border-slate-200/90"
+                            className="w-full bg-white rounded-2xl p-4 mb-3 shadow-sm border border-slate-200/90"
                           >
                             {/* Top Row: Shop Photo Thumbnail + Info Details */}
                             <View className="flex-row items-start">
@@ -1628,25 +1628,25 @@ export default function Index() {
                               <View className="flex-1 pr-1">
                                 <View className="flex-row items-center justify-between">
                                   <Text
-                                    className="text-base font-bold text-slate-900 flex-1 mr-1.5"
+                                    className="text-base font-bold text-slate-900 flex-1 mr-2"
                                     numberOfLines={1}
                                   >
                                     {shopName}
                                   </Text>
-                                  <View className="flex-row items-center gap-1.5 flex-shrink-0">
+                                  <View className="flex-row items-center gap-2 flex-shrink-0">
                                     {isSponsored ? (
-                                      <View className="bg-amber-50 px-1.5 py-0.5 rounded-full border border-amber-300 flex-row items-center justify-center shadow-2xs">
+                                      <View className="bg-amber-50 px-2 py-1 rounded-full border border-amber-300 flex-row items-center justify-center shadow-2xs">
                                         <Star size={10} color="#d97706" fill="#f59e0b" />
                                       </View>
                                     ) : null}
-                                    <View className="bg-blue-50 px-2 py-0.5 rounded-full border border-blue-100">
-                                      <Text className="text-[10px] font-semibold text-blue-700">{shopCategory}</Text>
+                                    <View className="bg-blue-50 px-2 py-1 rounded-full border border-blue-100">
+                                      <Text className="text-xs font-semibold text-blue-700">{shopCategory}</Text>
                                     </View>
                                   </View>
                                 </View>
 
                                 {/* Category & Location line */}
-                                <View className="flex-row items-center mt-0.5">
+                                <View className="flex-row items-center mt-1">
                                   <MapPin size={11} color="#94a3b8" />
                                   <Text className="text-xs text-slate-500 ml-1 flex-1" numberOfLines={1}>
                                     {shopAddress}
@@ -1654,9 +1654,9 @@ export default function Index() {
                                 </View>
 
                                 {/* Clean, Single-Line Distance Chip */}
-                                <View className="flex-row items-center mt-1.5 bg-blue-50/80 self-start px-2 py-0.5 rounded-md border border-blue-200/70">
+                                <View className="flex-row items-center mt-2 bg-blue-50/80 self-start px-2 py-1 rounded-md border border-blue-200/70">
                                   <Navigation size={10} color="#2563eb" />
-                                  <Text className="text-[11px] font-bold text-blue-800 ml-1">
+                                  <Text className="text-xs font-bold text-blue-800 ml-1">
                                     {shopDistance.awayText}
                                   </Text>
                                 </View>
@@ -1664,7 +1664,7 @@ export default function Index() {
                             </View>
 
                             {/* Bottom Strip */}
-                            <View className="flex-row items-center justify-between pt-2.5 border-t border-slate-100 mt-2.5">
+                            <View className="flex-row items-center justify-between pt-2 border-t border-slate-100 mt-2">
                               <View className="flex-row items-center">
                                 <Text className="text-xs text-slate-500 font-medium">
                                   {productCount > 0 ? `${productCount} products` : 'In stock'}
@@ -1681,7 +1681,7 @@ export default function Index() {
                     </View>
 
                     {totalPopularPages > 1 && (
-                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12, paddingHorizontal: 6, paddingVertical: 8, backgroundColor: '#f8fafc', borderRadius: 16, borderWidth: 1, borderColor: '#e2e8f0' }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12, paddingHorizontal: 8, paddingVertical: 8, backgroundColor: '#f8fafc', borderRadius: 16, borderWidth: 1, borderColor: '#e2e8f0' }}>
                         <TouchableOpacity
                           disabled={popularPage <= 1}
                           onPress={() => setPopularPage((p) => Math.max(1, p - 1))}
@@ -1690,7 +1690,7 @@ export default function Index() {
                             flexDirection: 'row',
                             alignItems: 'center',
                             paddingHorizontal: 12,
-                            paddingVertical: 6,
+                            paddingVertical: 8,
                             borderRadius: 12,
                             borderWidth: 1,
                             borderColor: '#e2e8f0',
@@ -1704,7 +1704,7 @@ export default function Index() {
                           </Text>
                         </TouchableOpacity>
 
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                           {Array.from({ length: totalPopularPages }).map((_, idx) => {
                             const pageNum = idx + 1;
                             const isActive = popularPage === pageNum;
@@ -1738,7 +1738,7 @@ export default function Index() {
                             flexDirection: 'row',
                             alignItems: 'center',
                             paddingHorizontal: 12,
-                            paddingVertical: 6,
+                            paddingVertical: 8,
                             borderRadius: 12,
                             borderWidth: 1,
                             borderColor: '#e2e8f0',

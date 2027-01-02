@@ -56,7 +56,7 @@ import { ActionButton, AskSheet, ProgressLine, Question, RateOrder, Sheet } from
 import { currentPosition } from '../services/location';
 import { useFeature } from '../services/features';
 import { call, errorOf } from '../services/orders';
-import { SavedPlace } from '../services/places';
+import { SavedAddress } from '../services/addresses';
 import { RIDE_STEPS, useMayCancel } from '../services/rides';
 import {
   RideOptionsSheet,
@@ -503,7 +503,7 @@ export default function BookTransportScreen() {
     if (destinationCoords && !typed.current.drop) calculateRouteAndFares(coords, destinationCoords, destinationAddress);
   };
 
-  const handleSelectSavedPlace = (place: SavedPlace) => {
+  const handleSelectSavedPlace = (place: SavedAddress) => {
     const to = { latitude: place.latitude, longitude: place.longitude };
     typed.current.drop = false;
     setDestinationAddress(place.address);
@@ -915,11 +915,11 @@ export default function BookTransportScreen() {
             style={styles.centerCityPill}
           >
             <View style={styles.cityTitleRow}>
-              <MapPin size={16} color="#2563eb" style={{ marginRight: 5 }} />
+              <MapPin size={16} color="#2563eb" style={{ marginRight: 4 }} />
               <Text style={styles.cityNameText} numberOfLines={1}>
                 {cityName}
               </Text>
-              <ChevronDown size={14} color="#1e293b" style={{ marginLeft: 3 }} />
+              <ChevronDown size={14} color="#1e293b" style={{ marginLeft: 4 }} />
             </View>
             <Text style={styles.citySubText}>Live • Tap to change</Text>
           </TouchableOpacity>
@@ -967,7 +967,7 @@ export default function BookTransportScreen() {
         {/* Quick Places Chips when destination is not set */}
         {!destinationAddress && currentStep === 'HOME' && !isRideSheetOpen && (
           <View style={styles.quickPlacesOverlay}>
-            <SavedPlaces userId={userData?.id} onPick={handleSelectSavedPlace} />
+            <SavedPlaces onPick={handleSelectSavedPlace} />
           </View>
         )}
 
@@ -1234,7 +1234,7 @@ export default function BookTransportScreen() {
           {/* Content Scroll View */}
           <ScrollView keyboardShouldPersistTaps="handled"
             style={{ flex: 1 }}
-            contentContainerStyle={{ padding: 16, paddingBottom: 36 }}
+            contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
             showsVerticalScrollIndicator={false}
           >
             {ridesSheetSubTab === 'ongoing' ? (
@@ -1274,7 +1274,7 @@ export default function BookTransportScreen() {
                     <View style={styles.activeRideCard}>
                       {/* Status Banner */}
                       <View style={[styles.activeRideStatusBanner, { backgroundColor: statusBg }]}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                           <View style={[styles.pulsingStatusDot, { backgroundColor: statusTextColor }]} />
                           <Text style={[styles.activeRideStatusText, { color: statusTextColor }]}>
                             {statusBadgeText}
@@ -1343,7 +1343,7 @@ export default function BookTransportScreen() {
                           <Text style={styles.ongoingFareValue}>
                             ₹{currentActive.ratePerKm || 20}/km
                           </Text>
-                          <Text style={{ fontSize: 11, color: '#64748b', fontWeight: '600', marginTop: 1 }}>
+                          <Text style={{ fontSize: 12, color: '#64748b', fontWeight: '600', marginTop: 1 }}>
                             Base: ₹{currentActive.baseFare || 30}
                           </Text>
                         </View>
@@ -1353,7 +1353,7 @@ export default function BookTransportScreen() {
                       <View style={styles.ongoingRouteBox}>
                         <View style={styles.routeItemRow}>
                           <View style={styles.routeDotGreen} />
-                          <View style={{ flex: 1, marginLeft: 10 }}>
+                          <View style={{ flex: 1, marginLeft: 8 }}>
                             <Text style={styles.routePointLabel}>PICKUP LOCATION</Text>
                             <Text style={styles.routePointAddress} numberOfLines={2}>
                               {currentActive.pickupAddress || pickupAddress}
@@ -1367,7 +1367,7 @@ export default function BookTransportScreen() {
                           <View style={styles.routePinRed}>
                             <MapPin size={12} color="#ffffff" />
                           </View>
-                          <View style={{ flex: 1, marginLeft: 10 }}>
+                          <View style={{ flex: 1, marginLeft: 8 }}>
                             <Text style={styles.routePointLabel}>DESTINATION</Text>
                             <Text style={styles.routePointAddress} numberOfLines={2}>
                               {currentActive.destinationAddress || destinationAddress}
@@ -1683,7 +1683,7 @@ export default function BookTransportScreen() {
               <View style={styles.gpsIconCircle}>
                 <Crosshair size={18} color="#2563eb" />
               </View>
-              <View style={{ flex: 1, marginLeft: 10 }}>
+              <View style={{ flex: 1, marginLeft: 8 }}>
                 <Text style={styles.gpsDetectTitle}>Use My Current GPS Location</Text>
                 <Text style={styles.gpsDetectSub}>Accurate automatic city & street detection</Text>
               </View>
@@ -1700,7 +1700,7 @@ export default function BookTransportScreen() {
             />
 
             {/* Cities List */}
-            <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 240, marginTop: 10 }}>
+            <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 240, marginTop: 12 }}>
               {filteredCities.map((item) => {
                 const isCurrent = cityName.toLowerCase() === item.name.toLowerCase();
                 return (
@@ -1769,7 +1769,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingTop: 6,
+    paddingTop: 8,
     paddingBottom: 4,
   },
   circularIconBtn: {
@@ -1791,7 +1791,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#eff6ff',
     paddingHorizontal: 16,
-    paddingVertical: 5,
+    paddingVertical: 4,
     borderRadius: 20,
     borderWidth: 1,
     borderColor: '#bfdbfe',
@@ -1802,13 +1802,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   cityNameText: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '800',
     color: '#0f172a',
     letterSpacing: -0.3,
   },
   citySubText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
     color: '#2563eb',
     marginTop: 1,
@@ -1827,7 +1827,6 @@ const styles = StyleSheet.create({
     bottom: 80 + BOTTOM,
     left: 0,
     right: 0,
-    paddingHorizontal: 16,
     zIndex: 10,
   },
   // CHOOSE A RIDE FLOATING BUTTON (CityLinks Signature Blue)
@@ -1845,7 +1844,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#2563eb', // Brand Royal Blue
     borderRadius: 22,
     paddingHorizontal: 16,
-    paddingVertical: 14,
+    paddingVertical: 16,
     shadowColor: '#2563eb',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.35,
@@ -1875,7 +1874,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
     color: '#dbeafe',
-    marginTop: 2,
+    marginTop: 4,
   },
   chooseRideBtnRight: {
     flexDirection: 'row',
@@ -1883,11 +1882,11 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
     paddingHorizontal: 12,
     paddingVertical: 8,
-    borderRadius: 14,
+    borderRadius: 12,
     gap: 4,
   },
   chooseRideBtnActionText: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '800',
     color: '#ffffff',
   },
@@ -1928,10 +1927,10 @@ const styles = StyleSheet.create({
   dragHintRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
+    gap: 4,
   },
   dragHintText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
     color: '#64748b',
   },
@@ -1939,13 +1938,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     paddingVertical: 8,
     borderBottomWidth: 1,
     borderBottomColor: '#f1f5f9',
   },
   rideSheetTitle: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '900',
     color: '#0f172a',
     letterSpacing: -0.3,
@@ -1961,8 +1960,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#eff6ff',
     paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 14,
+    paddingVertical: 8,
+    borderRadius: 12,
     gap: 4,
     borderWidth: 1,
     borderColor: '#bfdbfe',
@@ -1985,11 +1984,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     backgroundColor: '#2563eb',
-    marginHorizontal: 20,
+    marginHorizontal: 16,
     marginTop: 12,
     marginBottom: 8,
-    paddingHorizontal: 18,
-    paddingVertical: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 16,
     borderRadius: 20,
     shadowColor: '#2563eb',
     shadowOffset: { width: 0, height: 3 },
@@ -2003,10 +2002,10 @@ const styles = StyleSheet.create({
     color: '#ffffff',
   },
   bookConfirmSub: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     color: '#bfdbfe',
-    marginTop: 2,
+    marginTop: 4,
   },
 
   // 7. CLEAN WHITE & BLUE BOTTOM NAVIGATION BAR
@@ -2037,10 +2036,10 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   lightBottomNavLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     color: '#64748b',
-    marginTop: 3,
+    marginTop: 4,
   },
   lightBottomNavLabelActive: {
     color: '#2563eb',
@@ -2061,13 +2060,13 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(15, 23, 42, 0.45)',
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 20,
+    padding: 16,
   },
   modalCard: {
     width: '100%',
     backgroundColor: '#ffffff',
     borderRadius: 24,
-    padding: 20,
+    padding: 16,
     shadowColor: '#2563eb',
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.15,
@@ -2083,14 +2082,14 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   modalTitle: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '800',
     color: '#0f172a',
   },
   modalSub: {
     fontSize: 12,
     color: '#64748b',
-    marginTop: 2,
+    marginTop: 4,
   },
   modalCloseCircle: {
     width: 32,
@@ -2106,7 +2105,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#eff6ff',
     padding: 12,
     borderRadius: 16,
-    marginTop: 10,
+    marginTop: 12,
     marginBottom: 4,
     borderWidth: 1,
     borderColor: '#bfdbfe',
@@ -2122,26 +2121,26 @@ const styles = StyleSheet.create({
     borderColor: '#dbeafe',
   },
   gpsDetectTitle: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '800',
     color: '#1d4ed8',
   },
   gpsDetectSub: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '500',
     color: '#2563eb',
     marginTop: 1,
   },
   modalInputField: {
     backgroundColor: '#f8fafc',
-    borderRadius: 14,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: '#e2e8f0',
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     paddingVertical: 12,
     fontSize: 14,
     color: '#0f172a',
-    marginTop: 10,
+    marginTop: 12,
   },
   cityItemRow: {
     flexDirection: 'row',
@@ -2160,7 +2159,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
     color: '#334155',
-    marginLeft: 10,
+    marginLeft: 8,
   },
   cityItemNameActive: {
     color: '#1d4ed8',
@@ -2168,25 +2167,25 @@ const styles = StyleSheet.create({
   },
   hubBadge: {
     backgroundColor: '#2563eb',
-    paddingHorizontal: 6,
+    paddingHorizontal: 8,
     paddingVertical: 1,
     borderRadius: 6,
     marginLeft: 8,
   },
   hubBadgeText: {
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: '800',
     color: '#ffffff',
   },
   modalActionsRow: {
     flexDirection: 'row',
-    gap: 10,
+    gap: 8,
     marginTop: 16,
   },
   modalCancelBtn: {
     flex: 1,
     backgroundColor: '#f1f5f9',
-    borderRadius: 14,
+    borderRadius: 12,
     paddingVertical: 12,
     alignItems: 'center',
   },
@@ -2233,8 +2232,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingTop: 14,
+    paddingHorizontal: 16,
+    paddingTop: 16,
     paddingBottom: 12,
   },
   waHeaderLeft: {
@@ -2249,7 +2248,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.15)',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 6,
+    marginRight: 8,
   },
   waAvatarContainer: {
     position: 'relative',
@@ -2276,12 +2275,12 @@ const styles = StyleSheet.create({
     borderColor: '#075e54',
   },
   waHeaderTitle: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '800',
     color: '#ffffff',
   },
   waHeaderSubtitle: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     color: '#a7f3d0',
     marginTop: 1,
@@ -2306,12 +2305,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff3cd',
     borderBottomWidth: 1,
     borderBottomColor: '#ffeeba',
-    paddingVertical: 6,
+    paddingVertical: 8,
     paddingHorizontal: 12,
-    gap: 6,
+    gap: 8,
   },
   waNoticeText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
     color: '#856404',
     textAlign: 'center',
@@ -2333,7 +2332,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 10,
+    marginBottom: 12,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.1,
@@ -2341,7 +2340,7 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   waEmptyTitle: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '800',
     color: '#1e293b',
   },
@@ -2384,31 +2383,31 @@ const styles = StyleSheet.create({
     borderColor: '#e2e8f0',
   },
   waSenderLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
     color: '#075e54',
-    marginBottom: 2,
+    marginBottom: 4,
   },
   waMessageText: {
     fontSize: 14,
     color: '#0f172a',
     fontWeight: '500',
-    lineHeight: 19,
+    lineHeight: 20,
   },
   waMetaRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'flex-end',
-    marginTop: 3,
+    marginTop: 4,
     gap: 4,
   },
   waTimeText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '600',
     color: '#64748b',
   },
   waCheckmark: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
     color: '#34b7f1',
   },
@@ -2421,7 +2420,7 @@ const styles = StyleSheet.create({
   waChip: {
     backgroundColor: '#f1f5f9',
     paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingVertical: 8,
     borderRadius: 16,
     borderWidth: 1,
     borderColor: '#e2e8f0',
@@ -2434,7 +2433,7 @@ const styles = StyleSheet.create({
   waInputBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     paddingTop: 8,
     paddingBottom: Platform.OS === 'ios' ? 24 : 12,
     backgroundColor: '#ffffff',
@@ -2448,8 +2447,8 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     borderWidth: 1,
     borderColor: '#e2e8f0',
-    paddingHorizontal: 14,
-    paddingVertical: 2,
+    paddingHorizontal: 16,
+    paddingVertical: 4,
   },
   waTextInput: {
     fontSize: 14,
@@ -2491,18 +2490,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 10,
+    paddingTop: 12,
+    paddingBottom: 12,
     borderBottomWidth: 1,
     borderBottomColor: '#f1f5f9',
   },
   passengerRidesTitle: {
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: '900',
     color: '#0f172a',
   },
   passengerRidesSub: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '500',
     color: '#64748b',
     marginTop: 1,
@@ -2530,8 +2529,8 @@ const styles = StyleSheet.create({
   ridesSubTabRow: {
     flexDirection: 'row',
     paddingHorizontal: 16,
-    paddingVertical: 10,
-    gap: 10,
+    paddingVertical: 12,
+    gap: 8,
     borderBottomWidth: 1,
     borderBottomColor: '#e2e8f0',
     backgroundColor: '#ffffff',
@@ -2541,20 +2540,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 9,
+    paddingVertical: 8,
     paddingHorizontal: 12,
     borderRadius: 12,
     backgroundColor: '#f1f5f9',
     borderWidth: 1,
     borderColor: '#e2e8f0',
-    gap: 6,
+    gap: 8,
   },
   ridesSubTabBtnActive: {
     backgroundColor: '#eff6ff',
     borderColor: '#2563eb',
   },
   ridesSubTabText: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '700',
     color: '#64748b',
   },
@@ -2564,12 +2563,12 @@ const styles = StyleSheet.create({
   },
   ridesCountPill: {
     backgroundColor: '#16a34a',
-    borderRadius: 10,
-    paddingHorizontal: 6,
+    borderRadius: 12,
+    paddingHorizontal: 8,
     paddingVertical: 1,
   },
   ridesCountPillText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '900',
     color: '#ffffff',
   },
@@ -2591,7 +2590,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     paddingVertical: 8,
   },
   pulsingStatusDot: {
@@ -2604,7 +2603,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   activeRideBookingId: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
     color: '#64748b',
   },
@@ -2613,37 +2612,36 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     backgroundColor: '#f0fdf4',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     borderBottomWidth: 1,
     borderBottomColor: '#dcfce7',
   },
   otpBannerLabel: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '800',
     color: '#15803d',
-    letterSpacing: 0.5,
   },
   otpBannerCode: {
-    fontSize: 22,
+    fontSize: 24,
     fontWeight: '900',
     color: '#166534',
     letterSpacing: 2,
-    marginTop: 2,
+    marginTop: 4,
   },
   otpSafetyBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
     backgroundColor: '#ffffff',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
     borderRadius: 16,
     borderWidth: 1,
     borderColor: '#bbf7d0',
   },
   otpSafetyText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
     color: '#15803d',
   },
@@ -2651,50 +2649,48 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#fffbeb',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     borderBottomWidth: 1,
     borderBottomColor: '#fef3c7',
   },
   otpPendingLabel: {
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '800',
     color: '#b45309',
-    letterSpacing: 0.5,
   },
   otpPendingSub: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '500',
     color: '#92400e',
-    marginTop: 2,
-    lineHeight: 15,
+    marginTop: 4,
+    lineHeight: 16,
   },
   otpCancelledBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#fff1f2',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     borderBottomWidth: 1,
     borderBottomColor: '#ffe4e6',
   },
   otpCancelledLabel: {
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '800',
     color: '#e11d48',
-    letterSpacing: 0.5,
   },
   otpCancelledSub: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '500',
     color: '#be123c',
-    marginTop: 2,
-    lineHeight: 15,
+    marginTop: 4,
+    lineHeight: 16,
   },
   ongoingDriverBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 14,
+    padding: 16,
     borderBottomWidth: 1,
     borderBottomColor: '#f1f5f9',
   },
@@ -2707,7 +2703,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   ongoingDriverName: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '800',
     color: '#0f172a',
   },
@@ -2718,24 +2714,24 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   ongoingDriverRating: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: '#f59e0b',
-    marginTop: 2,
+    marginTop: 4,
   },
   ongoingFareLabel: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
     color: '#64748b',
   },
   ongoingFareValue: {
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: '900',
     color: '#0f172a',
     marginTop: 1,
   },
   ongoingRouteBox: {
-    padding: 14,
+    padding: 16,
     backgroundColor: '#fafafa',
   },
   routeItemRow: {
@@ -2747,7 +2743,7 @@ const styles = StyleSheet.create({
     height: 12,
     borderRadius: 6,
     backgroundColor: '#16a34a',
-    marginTop: 3,
+    marginTop: 4,
   },
   routePinRed: {
     width: 14,
@@ -2756,16 +2752,15 @@ const styles = StyleSheet.create({
     backgroundColor: '#ef4444',
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 2,
+    marginTop: 4,
   },
   routePointLabel: {
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: '800',
     color: '#94a3b8',
-    letterSpacing: 0.5,
   },
   routePointAddress: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '600',
     color: '#1e293b',
     marginTop: 1,
@@ -2774,8 +2769,8 @@ const styles = StyleSheet.create({
     width: 2,
     height: 16,
     backgroundColor: '#cbd5e1',
-    marginLeft: 5,
-    marginVertical: 2,
+    marginLeft: 4,
+    marginVertical: 4,
   },
   ongoingActionsRow: {
     flexDirection: 'row',
@@ -2792,12 +2787,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#16a34a',
-    paddingVertical: 10,
+    paddingVertical: 12,
     borderRadius: 12,
-    gap: 5,
+    gap: 4,
   },
   ongoingActionBtnCallText: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '800',
     color: '#ffffff',
   },
@@ -2809,12 +2804,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#dcf8c6',
     borderWidth: 1,
     borderColor: '#86efac',
-    paddingVertical: 10,
+    paddingVertical: 12,
     borderRadius: 12,
-    gap: 5,
+    gap: 4,
   },
   ongoingActionBtnChatText: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '800',
     color: '#075e54',
   },
@@ -2826,18 +2821,18 @@ const styles = StyleSheet.create({
     backgroundColor: '#eff6ff',
     borderWidth: 1,
     borderColor: '#bfdbfe',
-    paddingVertical: 10,
+    paddingVertical: 12,
     borderRadius: 12,
-    gap: 5,
+    gap: 4,
   },
   ongoingActionBtnTrackText: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '800',
     color: '#2563eb',
   },
   ongoingCancelLink: {
     alignItems: 'center',
-    paddingVertical: 10,
+    paddingVertical: 12,
     borderTopWidth: 1,
     borderTopColor: '#f1f5f9',
     backgroundColor: '#ffffff',
@@ -2854,11 +2849,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: '#2563eb',
     paddingVertical: 12,
-    borderRadius: 14,
-    gap: 6,
+    borderRadius: 12,
+    gap: 8,
   },
   findAnotherRideBtnText: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '800',
     color: '#ffffff',
   },
@@ -2870,7 +2865,7 @@ const styles = StyleSheet.create({
     paddingVertical: 60,
     paddingHorizontal: 24,
     backgroundColor: '#ffffff',
-    borderRadius: 20,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: '#e2e8f0',
   },
@@ -2881,27 +2876,27 @@ const styles = StyleSheet.create({
     backgroundColor: '#f1f5f9',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 14,
+    marginBottom: 12,
   },
   emptyOngoingTitle: {
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: '800',
     color: '#1e293b',
   },
   emptyOngoingSubtitle: {
-    fontSize: 13,
+    fontSize: 14,
     color: '#64748b',
     textAlign: 'center',
-    marginTop: 6,
-    lineHeight: 19,
+    marginTop: 8,
+    lineHeight: 20,
     maxWidth: 290,
   },
   emptyBookNowBtn: {
-    marginTop: 18,
+    marginTop: 16,
     backgroundColor: '#2563eb',
-    paddingHorizontal: 22,
-    paddingVertical: 11,
-    borderRadius: 14,
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 12,
   },
   emptyBookNowBtnText: {
     fontSize: 14,
@@ -2915,7 +2910,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 1,
     borderColor: '#e2e8f0',
-    padding: 14,
+    padding: 16,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.04,
@@ -2926,11 +2921,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 10,
+    marginBottom: 12,
   },
   historyStatusPill: {
     paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingVertical: 4,
     borderRadius: 8,
   },
   statusCompleted: {
@@ -2946,24 +2941,24 @@ const styles = StyleSheet.create({
     color: '#e11d48',
   },
   historyStatusPillText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '800',
   },
   historyDateText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     color: '#64748b',
   },
   historyFareText: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '900',
     color: '#0f172a',
   },
   historyRouteBox: {
     backgroundColor: '#f8fafc',
-    padding: 10,
-    borderRadius: 10,
-    marginBottom: 10,
+    padding: 12,
+    borderRadius: 12,
+    marginBottom: 12,
   },
   historyRoutePointRow: {
     flexDirection: 'row',
@@ -2988,7 +2983,7 @@ const styles = StyleSheet.create({
     width: 2,
     height: 10,
     backgroundColor: '#cbd5e1',
-    marginLeft: 3,
+    marginLeft: 4,
     marginVertical: 1,
   },
   historyRouteText: {
@@ -3008,7 +3003,7 @@ const styles = StyleSheet.create({
     color: '#0f172a',
   },
   historyDistanceText: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#64748b',
     marginTop: 1,
   },
@@ -3017,8 +3012,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#eff6ff',
     paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 10,
+    paddingVertical: 8,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: '#bfdbfe',
     gap: 4,

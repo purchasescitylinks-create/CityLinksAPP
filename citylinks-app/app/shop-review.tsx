@@ -26,7 +26,7 @@ const REASON = 'Reason (the shop sees this)';
 const Section = ({ title, hint, children }: { title: string; hint: string; children: React.ReactNode[] }) => (
   <View className="mb-6">
     <Text className="text-base font-extrabold text-slate-900">{title} ({children.length})</Text>
-    <Text className="text-xs text-slate-600 mb-2.5">{hint}</Text>
+    <Text className="text-xs text-slate-600 mb-2">{hint}</Text>
     {children.length ? children : <Text className="text-xs text-slate-600 bg-white rounded-2xl border border-slate-200 p-4">Nothing is open</Text>}
   </View>
 );
@@ -101,9 +101,9 @@ export default function ShopReviewScreen() {
                 return (
                   <Card key={product.id}>
                     <Text className="text-sm font-extrabold text-slate-900">{product.name}, ₹{product.price}</Text>
-                    <Text className="text-xs text-slate-600 mt-0.5">{product.shop.name}</Text>
-                    {!!product.description && <Text className="text-xs text-slate-700 mt-1.5 leading-4">{product.description}</Text>}
-                    <Text className="text-xs font-bold text-amber-800 mt-1.5">Word to check: {product.reviewReason}</Text>
+                    <Text className="text-xs text-slate-600 mt-1">{product.shop.name}</Text>
+                    {!!product.description && <Text className="text-xs text-slate-700 mt-2 leading-4">{product.description}</Text>}
+                    <Text className="text-xs font-bold text-amber-800 mt-2">Word to check: {product.reviewReason}</Text>
                     {!!product.imageUrl && <Image source={{ uri: product.imageUrl }} style={{ width: '100%', height: 160, borderRadius: 12, marginTop: 8 }} resizeMode="contain" />}
                     {buttons(product.id, () => { void decide(product.id, path, { approve: true }, 'Customers can order it now'); }, {
                       title: `Reject ${product.name}?`, message: 'The product is removed from the shop.', yes: 'Reject', no: 'Go Back', reasonHint: REASON,
@@ -117,8 +117,8 @@ export default function ShopReviewScreen() {
               {data.withoutLicence.map((shop) => (
                 <Card key={shop.id}>
                   <Text className="text-sm font-extrabold text-slate-900">{shop.name}</Text>
-                  <Text className="text-xs text-slate-600 mt-0.5">{shop.category}{shop.phone ? `, ${shop.phone}` : ''}</Text>
-                  <Text className="text-xs font-bold text-amber-800 mt-1.5">
+                  <Text className="text-xs text-slate-600 mt-1">{shop.category}{shop.phone ? `, ${shop.phone}` : ''}</Text>
+                  <Text className="text-xs font-bold text-amber-800 mt-2">
                     {shop.foodLicenceExpiry && daysLeft(shop.foodLicenceExpiry) < 0 ? `Expired on ${dayOf(shop.foodLicenceExpiry)}` : 'No licence sent yet'}
                   </Text>
                 </Card>
@@ -128,7 +128,7 @@ export default function ShopReviewScreen() {
               {data.waiting.map((shop) => (
                 <Card key={shop.id}>
                   <Text className="text-sm font-extrabold text-slate-900">{shop.name}</Text>
-                  <Text className="text-xs text-slate-600 mt-0.5">{shop.ownerEmail}{shop.phone ? `, ${shop.phone}` : ''}</Text>
+                  <Text className="text-xs text-slate-600 mt-1">{shop.ownerEmail}{shop.phone ? `, ${shop.phone}` : ''}</Text>
                 </Card>
               ))}
             </Section>
@@ -136,7 +136,7 @@ export default function ShopReviewScreen() {
               {data.suspended.map((shop) => (
                 <Card key={shop.id}>
                   <Text className="text-sm font-extrabold text-slate-900">{shop.name}</Text>
-                  <Text className="text-xs text-slate-600 mt-0.5 mb-2.5">Reason: {shop.suspendReason || 'not given'}</Text>
+                  <Text className="text-xs text-slate-600 mt-1 mb-2">Reason: {shop.suspendReason || 'not given'}</Text>
                   <View className="self-end"><ActionButton label="Bring Back" busy={busy === shop.id} onPress={() => { void decide(shop.id, `/shops/${shop.id}/suspend`, { suspended: false }, `${shop.name} is open again`); }} /></View>
                 </Card>
               ))}

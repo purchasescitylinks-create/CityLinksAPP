@@ -56,9 +56,9 @@ export function RideChat({ rideId, me, other, onClose }: { rideId: string; me: M
             {messages?.map((message) => {
               const mine = message.senderRole === me;
               return (
-                <View key={message.id} className={`max-w-[80%] rounded-2xl px-3.5 py-2 mb-2.5 ${mine ? 'self-end bg-blue-600' : 'self-start bg-slate-100'}`}>
+                <View key={message.id} className={`max-w-[80%] rounded-2xl px-4 py-2 mb-2 ${mine ? 'self-end bg-blue-600' : 'self-start bg-slate-100'}`}>
                   <Text className={`text-sm ${mine ? 'text-white' : 'text-slate-900'}`}>{message.text}</Text>
-                  <Text className={`text-[11px] mt-0.5 ${mine ? 'text-blue-100' : 'text-slate-600'}`}>
+                  <Text className={`text-xs mt-1 ${mine ? 'text-blue-100' : 'text-slate-600'}`}>
                     {new Date(message.createdAt).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}
                   </Text>
                 </View>

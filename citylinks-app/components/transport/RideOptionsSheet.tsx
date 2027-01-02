@@ -127,7 +127,7 @@ export const RideOptionsSheet: React.FC<RideOptionsSheetProps> = ({
       {/* 2. SECTION HEADER: NEARBY DRIVERS & COUNT */}
       <View style={styles.headerRow}>
         <View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Text style={styles.title}>Nearby Drivers</Text>
             <View style={styles.driverCountBadge}>
               <Text style={styles.driverCountBadgeText}>{drivers.length} Online</Text>
@@ -189,7 +189,7 @@ export const RideOptionsSheet: React.FC<RideOptionsSheetProps> = ({
                   <Text style={styles.driverName} numberOfLines={1}>
                     {driver.name}
                   </Text>
-                  <CheckCircle size={14} color="#2563eb" style={{ marginLeft: 3 }} />
+                  <CheckCircle size={14} color="#2563eb" style={{ marginLeft: 4 }} />
                 </View>
 
                 {/* Vehicle Model */}
@@ -251,7 +251,7 @@ export const RideOptionsSheet: React.FC<RideOptionsSheetProps> = ({
                     ₹{driver.ratePerKm}/km
                   </Text>
                 </View>
-                <Text style={{ fontSize: 10, fontWeight: '700', color: '#64748b', marginTop: 2, marginBottom: 4 }}>
+                <Text style={{ fontSize: 12, fontWeight: '700', color: '#64748b', marginTop: 4, marginBottom: 4 }}>
                   Base: ₹{driver.baseFare || 30}
                 </Text>
 
@@ -276,10 +276,10 @@ const styles = StyleSheet.create({
   // Route Header Card (White & Blue)
   routeHeaderCard: {
     marginHorizontal: 16,
-    marginBottom: 10,
+    marginBottom: 12,
     backgroundColor: '#ffffff',
     borderRadius: 16,
-    padding: 10,
+    padding: 12,
     borderWidth: 1,
     borderColor: '#e2e8f0',
     shadowColor: '#2563eb',
@@ -297,21 +297,21 @@ const styles = StyleSheet.create({
   distanceBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 4,
     backgroundColor: '#eff6ff',
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     paddingVertical: 4,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: '#bfdbfe',
   },
   distanceText: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '800',
     color: '#1d4ed8',
   },
   routeHintText: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#64748b',
     fontWeight: '600',
   },
@@ -321,7 +321,7 @@ const styles = StyleSheet.create({
   },
   routeChoicePill: {
     flex: 1,
-    paddingVertical: 7,
+    paddingVertical: 8,
     paddingHorizontal: 8,
     borderRadius: 12,
     borderWidth: 1.5,
@@ -342,7 +342,7 @@ const styles = StyleSheet.create({
   routeDotRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 4,
   },
   routeDot: {
     width: 7,
@@ -350,7 +350,7 @@ const styles = StyleSheet.create({
     borderRadius: 3.5,
   },
   routeName: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: '#475569',
   },
@@ -359,9 +359,9 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   routeViaText: {
-    fontSize: 10,
+    fontSize: 12,
     color: '#64748b',
-    marginTop: 2,
+    marginTop: 4,
   },
 
   // Header Row
@@ -369,18 +369,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     marginTop: 4,
-    marginBottom: 10,
+    marginBottom: 12,
   },
   title: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '900',
     color: '#0f172a',
     letterSpacing: -0.3,
   },
   subtitle: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '500',
     color: '#64748b',
     marginTop: 1,
@@ -388,13 +388,13 @@ const styles = StyleSheet.create({
   driverCountBadge: {
     backgroundColor: '#eff6ff',
     paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: '#bfdbfe',
   },
   driverCountBadgeText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
     color: '#2563eb',
   },
@@ -403,14 +403,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
     backgroundColor: '#eff6ff',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: '#dbeafe',
   },
   formulaPillText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: '#2563eb',
   },
@@ -418,7 +418,7 @@ const styles = StyleSheet.create({
   // Drivers List (Vertical Cards)
   driversListContainer: {
     paddingHorizontal: 16,
-    gap: 10,
+    gap: 8,
   },
   driverCard: {
     flexDirection: 'row',
@@ -474,14 +474,14 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     minWidth: 0,
-    marginRight: 6,
+    marginRight: 8,
   },
   nameHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
   },
   driverName: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '800',
     color: '#0f172a',
   },
@@ -489,13 +489,13 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
     color: '#475569',
-    marginTop: 2,
+    marginTop: 4,
   },
   tagsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
-    gap: 5,
+    gap: 4,
     marginTop: 4,
   },
   plateBadge: {
@@ -509,35 +509,33 @@ const styles = StyleSheet.create({
   },
   plateIndBadge: {
     backgroundColor: '#1d4ed8',
-    paddingHorizontal: 3,
-    paddingVertical: 2,
+    paddingHorizontal: 4,
+    paddingVertical: 4,
     justifyContent: 'center',
     alignItems: 'center',
   },
   plateIndText: {
-    fontSize: 7,
+    fontSize: 12,
     fontWeight: '900',
     color: '#ffffff',
   },
   plateBadgeText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '900',
     color: '#0f172a',
-    letterSpacing: 0.4,
-    paddingHorizontal: 5,
+    paddingHorizontal: 4,
     paddingVertical: 1.5,
-    textTransform: 'uppercase',
   },
   vehTypeBadge: {
     backgroundColor: '#eff6ff',
     borderWidth: 1,
     borderColor: '#bfdbfe',
-    paddingHorizontal: 6,
+    paddingHorizontal: 8,
     paddingVertical: 1.5,
     borderRadius: 6,
   },
   vehTypeBadgeText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '800',
     color: '#1d4ed8',
     textTransform: 'capitalize',
@@ -546,10 +544,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    marginTop: 3,
+    marginTop: 4,
   },
   etaText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
     color: '#2563eb',
   },
@@ -560,7 +558,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   driverLocationText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     color: '#334155',
   },
@@ -570,15 +568,15 @@ const styles = StyleSheet.create({
     gap: 4,
     alignSelf: 'flex-start',
     backgroundColor: '#eff6ff',
-    paddingHorizontal: 7,
-    paddingVertical: 3.5,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
     borderRadius: 8,
     borderWidth: 1,
     borderColor: '#bfdbfe',
-    marginTop: 5,
+    marginTop: 4,
   },
   googleMapsTrackBtnText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '800',
     color: '#1d4ed8',
   },
@@ -592,7 +590,7 @@ const styles = StyleSheet.create({
   ratePerKmBadge: {
     backgroundColor: '#eff6ff',
     paddingHorizontal: 8,
-    paddingVertical: 4.5,
+    paddingVertical: 4,
     borderRadius: 12,
     borderWidth: 1.5,
     borderColor: '#93c5fd',
@@ -601,7 +599,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   ratePerKmText: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '900',
     color: '#1d4ed8',
     textAlign: 'center',
@@ -611,10 +609,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#2563eb',
-    paddingHorizontal: 10,
-    paddingVertical: 5.5,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
     borderRadius: 10,
-    gap: 3,
+    gap: 4,
     alignSelf: 'stretch',
     shadowColor: '#2563eb',
     shadowOffset: { width: 0, height: 2 },
@@ -623,7 +621,7 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   selectBtnPillText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
     color: '#ffffff',
   },

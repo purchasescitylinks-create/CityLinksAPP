@@ -26,7 +26,7 @@ export function PhotoPicker({ label, photo, onChange }: { label: string; photo: 
 
   return (
     <View>
-      <Text className="text-xs font-bold text-slate-700 mb-1.5">{label}</Text>
+      <Text className="text-xs font-bold text-slate-700 mb-2">{label}</Text>
       {photo && <Image source={{ uri: photo }} style={{ width: '100%', height: 150, borderRadius: 12, marginBottom: 8 }} resizeMode="cover" />}
       <View className="flex-row flex-wrap gap-2 mb-3">
         <ActionButton kind="plain" label="Camera" icon={Camera} disabled={picking} onPress={() => { void pick('camera'); }} />

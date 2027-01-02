@@ -135,12 +135,12 @@ const ResetPasswordPage = () => {
             {/* Logo at Top Center */}
             <View className={`items-center ${isKeyboardVisible ? 'mb-4' : 'mb-8'}`}>
               <Image 
-                source={require('../assets/images/logo.png')} 
+                source={require('../assets/images/logo-mark.png')} 
                 style={{ width: isKeyboardVisible ? 52 : 84, height: isKeyboardVisible ? 52 : 84 }} 
                 resizeMode="contain" 
                 className={isKeyboardVisible ? "mb-2" : "mb-4"}
               />
-              <Text className={`${isKeyboardVisible ? 'text-xl' : 'text-2xl'} font-bold text-foreground mb-1 text-center`}>
+              <Text className={`${isKeyboardVisible ? 'text-base' : 'text-2xl'} font-bold text-foreground mb-1 text-center`}>
                 Create New Password
               </Text>
               {!isKeyboardVisible && (
@@ -219,7 +219,7 @@ const ResetPasswordPage = () => {
                     </Text>
                   </View>
                 ) : (
-                  <Text className="text-primary-foreground font-semibold text-lg">
+                  <Text className="text-primary-foreground font-semibold text-base">
                     Reset & Sign In
                   </Text>
                 )}

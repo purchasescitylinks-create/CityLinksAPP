@@ -1792,3 +1792,43 @@ test('staff add a shop, and its owner gets it', async () => {
   assert.deepEqual([row.ownerId, row.ownerEmail, row.isPaused], [later.id, null, false]);
   assert.equal((await want(200, later.token, 'GET', '/auth/profile')).role, 'MERCHANT');
 });
+
+test('a customer saves at most 10 addresses, and nobody else sees or changes them', async () => {
+  const [home, other] = [await person('Resident'), await person('Neighbour')];
+  const at = (name: string, more: object = {}) => ({ name, address: `${name}, Station Road, Haveri`, latitude: 14.79, longitude: 75.4, ...more });
+  await want(401, null, 'GET', '/addresses');
+  await want(401, null, 'POST', '/addresses', at('Home'));
+  for (const bad of [{ name: ' ' }, { address: '' }, { address: 7 }, { latitude: null }, { latitude: 95 }, { longitude: 'x' }]) await want(400, home.token, 'POST', '/addresses', at('Home', bad));
+
+  // The first one is the default, and a double tap saves it once.
+  const twice = await Promise.all([1, 2].map(() => want(201, home.token, 'POST', '/addresses', at('Home', { userId: other.id, id: 'x' }))));
+  assert.equal(twice[0].address.id, twice[1].address.id);
+  const [first] = (await want(200, home.token, 'GET', '/addresses')).addresses;
+  assert.deepEqual(first, { ...at('Home'), id: first.id, isDefault: true });
+
+  // Twelve more at once: nine fit.
+  const many = await Promise.all(Array.from({ length: 12 }, (_, i) => call(home.token, 'POST', '/addresses', at(`Place ${i}`, { isDefault: true }))));
+  assert.deepEqual([201, 409].map((status) => many.filter((r) => r.status === status).length), [9, 3]);
+  assert.match(many.find((r) => r.status === 409)!.data.error, /10 saved addresses/);
+  let list = (await want(200, home.token, 'GET', '/addresses')).addresses;
+  const defaults = () => list.filter((a: any) => a.isDefault).map((a: any) => a.id);
+  assert.deepEqual([list.length, defaults().length], [10, 1]);
+
+  // Only the owner
+  await want(404, other.token, 'PATCH', `/addresses/${first.id}`, { name: 'Mine' });
+  await want(404, other.token, 'DELETE', `/addresses/${first.id}`);
+  assert.deepEqual((await want(200, other.token, 'GET', '/addresses')).addresses, []);
+
+  // What is not sent stays; the default moves, and never goes away.
+  await want(400, home.token, 'PATCH', `/addresses/${first.id}`, { address: ' ' });
+  const changed = (await want(200, home.token, 'PATCH', `/addresses/${first.id}`, { name: 'Parents', isDefault: true })).address;
+  assert.deepEqual(changed, { ...at('Home'), name: 'Parents', id: first.id, isDefault: true });
+  list = (await want(200, home.token, 'PATCH', `/addresses/${first.id}`, { isDefault: false })).addresses;
+  assert.deepEqual(defaults(), [first.id]);
+  list = (await want(200, home.token, 'DELETE', `/addresses/${first.id}`)).addresses;
+  assert.deepEqual([list.length, defaults()], [9, [list[0].id]]);
+  await want(404, home.token, 'DELETE', `/addresses/${first.id}`);
+
+  await want(200, home.token, 'DELETE', '/auth/account');
+  assert.equal(await prisma.savedAddress.count({ where: { userId: home.id } }), 0);
+});

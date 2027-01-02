@@ -4,7 +4,7 @@ import { Licence } from '../../services/licence';
 import { PhotoPicker } from '../ui/PhotoPicker';
 
 const INPUT = 'bg-white border border-slate-300 rounded-xl px-3 min-h-[44px] text-sm text-slate-900 mb-3';
-const LABEL = 'text-xs font-bold text-slate-700 mb-1.5';
+const LABEL = 'text-xs font-bold text-slate-700 mb-2';
 
 /** The FSSAI licence of a shop that sells food */
 export function LicenceFields({ licence, onChange }: { licence: Licence; onChange: (licence: Licence) => void }) {

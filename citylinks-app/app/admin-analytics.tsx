@@ -3,13 +3,11 @@ import {
   View,
   Text,
   ScrollView,
-  TouchableOpacity,
   ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
+
 import {
-  ChevronLeft,
   RefreshCw,
   Users,
   ShieldCheck,
@@ -20,7 +18,6 @@ import {
   User,
   CheckCircle2,
   TrendingUp,
-  Activity,
   Layers,
   Sparkles,
   BarChart2,
@@ -30,6 +27,7 @@ import {
 import { apiClient } from '../api/apiClient';
 import { useToast } from '../context/ToastContext';
 import { AppRefreshControl } from '../components/ui/RefreshableScrollView';
+import { HeaderButton, ScreenHeader } from '../components/ui/ScreenHeader';
 
 interface RoleStat {
   role: string;
@@ -116,26 +114,7 @@ export default function AdminAnalyticsScreen() {
     <View className="flex-1 bg-slate-50">
       <SafeAreaView edges={['top']} className="bg-white">
         {/* Navbar */}
-        <View className="flex-row items-center justify-between px-4 py-3.5 border-b border-slate-100">
-          <TouchableOpacity
-            onPress={() => router.back()}
-            activeOpacity={0.7}
-            className="w-10 h-10 rounded-full bg-slate-100 items-center justify-center"
-          >
-            <ChevronLeft size={22} color="#1e293b" />
-          </TouchableOpacity>
-          <View className="items-center">
-            <Text className="text-lg font-bold text-slate-900">GUI Analyser</Text>
-            <Text className="text-xs text-slate-400">Live User & Role Demographics</Text>
-          </View>
-          <TouchableOpacity
-            onPress={fetchAnalytics}
-            activeOpacity={0.7}
-            className="w-10 h-10 rounded-full bg-slate-100 items-center justify-center"
-          >
-            <RefreshCw size={18} color="#64748b" />
-          </TouchableOpacity>
-        </View>
+        <ScreenHeader title="GUI Analyser" hint="Live User & Role Demographics" right={<HeaderButton label="Refresh" icon={RefreshCw} onPress={fetchAnalytics} />} />
       </SafeAreaView>
 
       {loading ? (
@@ -154,34 +133,34 @@ export default function AdminAnalyticsScreen() {
           }
         >
           {/* Top Live Telemetry Header */}
-          <View className="bg-slate-900 rounded-3xl p-5 mb-5 shadow-sm">
+          <View className="bg-slate-900 rounded-2xl p-4 mb-4 shadow-sm">
             <View className="flex-row items-center justify-between mb-3">
               <View className="flex-row items-center">
-                <View className="w-8 h-8 rounded-xl bg-purple-500/20 items-center justify-center mr-2.5">
+                <View className="w-8 h-8 rounded-xl bg-purple-500/20 items-center justify-center mr-2">
                   <BarChart2 size={18} color="#a855f7" />
                 </View>
                 <Text className="text-white font-bold text-base">Platform Telemetry</Text>
               </View>
-              <View className="flex-row items-center bg-emerald-500/20 px-2.5 py-1 rounded-full">
-                <View className="w-2 h-2 rounded-full bg-emerald-400 mr-1.5" />
-                <Text className="text-[11px] font-bold text-emerald-300">Live</Text>
+              <View className="flex-row items-center bg-emerald-500/20 px-2 py-1 rounded-full">
+                <View className="w-2 h-2 rounded-full bg-emerald-400 mr-2" />
+                <Text className="text-xs font-bold text-emerald-300">Live</Text>
               </View>
             </View>
 
             <View className="flex-row justify-between gap-3">
               <View className="flex-1 bg-white/10 rounded-2xl p-3">
-                <Text className="text-[11px] font-medium text-slate-300">Total Registered</Text>
-                <Text className="text-2xl font-black text-white mt-0.5">
+                <Text className="text-xs font-medium text-slate-300">Total Registered</Text>
+                <Text className="text-2xl font-black text-white mt-1">
                   {data?.summary.totalUsers}
                 </Text>
-                <Text className="text-[10px] text-slate-400 mt-1">Platform Members</Text>
+                <Text className="text-xs text-slate-400 mt-1">Platform Members</Text>
               </View>
               <View className="flex-1 bg-white/10 rounded-2xl p-3">
-                <Text className="text-[11px] font-medium text-slate-300">Verified Users</Text>
-                <Text className="text-2xl font-black text-emerald-400 mt-0.5">
+                <Text className="text-xs font-medium text-slate-300">Verified Users</Text>
+                <Text className="text-2xl font-black text-emerald-400 mt-1">
                   {data?.summary.verifiedUsers}
                 </Text>
-                <Text className="text-[10px] text-slate-400 mt-1">Confirmed Identity</Text>
+                <Text className="text-xs text-slate-400 mt-1">Confirmed Identity</Text>
               </View>
             </View>
           </View>
@@ -191,10 +170,10 @@ export default function AdminAnalyticsScreen() {
             style={{
               backgroundColor: '#ffffff',
               borderRadius: 24,
-              padding: 18,
+              padding: 16,
               borderWidth: 1,
               borderColor: '#e2e8f0',
-              marginBottom: 20,
+              marginBottom: 16,
               shadowColor: '#0f172a',
               shadowOffset: { width: 0, height: 2 },
               shadowOpacity: 0.04,
@@ -207,20 +186,20 @@ export default function AdminAnalyticsScreen() {
                 style={{
                   width: 32,
                   height: 32,
-                  borderRadius: 10,
+                  borderRadius: 12,
                   backgroundColor: '#f5f3ff',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  marginRight: 10,
+                  marginRight: 8,
                 }}
               >
                 <PieChart size={18} color="#7c3aed" />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 15, fontWeight: '800', color: '#0f172a' }}>
+                <Text style={{ fontSize: 16, fontWeight: '800', color: '#0f172a' }}>
                   Role Distribution Spectrum
                 </Text>
-                <Text style={{ fontSize: 11, fontWeight: '600', color: '#64748b', marginTop: 1 }}>
+                <Text style={{ fontSize: 12, fontWeight: '600', color: '#64748b', marginTop: 1 }}>
                   Live visual composition of platform members
                 </Text>
               </View>
@@ -234,7 +213,7 @@ export default function AdminAnalyticsScreen() {
                 borderRadius: 10,
                 overflow: 'hidden',
                 backgroundColor: '#f1f5f9',
-                marginVertical: 10,
+                marginVertical: 12,
                 borderWidth: 1,
                 borderColor: '#e2e8f0',
               }}
@@ -262,7 +241,7 @@ export default function AdminAnalyticsScreen() {
             </View>
 
             {/* Color Legend Tags with crisp readable fonts */}
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
               {data?.roleStats
                 .filter((s) => s.role !== 'DEVELOPER')
                 .map((stat) => (
@@ -272,9 +251,9 @@ export default function AdminAnalyticsScreen() {
                     flexDirection: 'row',
                     alignItems: 'center',
                     backgroundColor: '#f8fafc',
-                    paddingHorizontal: 9,
-                    paddingVertical: 4.5,
-                    borderRadius: 10,
+                    paddingHorizontal: 8,
+                    paddingVertical: 4,
+                    borderRadius: 12,
                     borderWidth: 1,
                     borderColor: '#f1f5f9',
                   }}
@@ -285,10 +264,10 @@ export default function AdminAnalyticsScreen() {
                       height: 8,
                       borderRadius: 4,
                       backgroundColor: stat.color,
-                      marginRight: 6,
+                      marginRight: 8,
                     }}
                   />
-                  <Text style={{ fontSize: 11, fontWeight: '700', color: '#334155' }}>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: '#334155' }}>
                     {stat.label}:{' '}
                     <Text style={{ fontWeight: '900', color: '#0f172a' }}>{stat.count}</Text>
                   </Text>
@@ -298,11 +277,11 @@ export default function AdminAnalyticsScreen() {
           </View>
 
           {/* DETAILED ROLE BREAKDOWN (Crystal Clear, High-Contrast & Beautiful Cards) */}
-          <View style={{ marginBottom: 20 }}>
-            <Text style={{ fontSize: 17, fontWeight: '900', color: '#0f172a', letterSpacing: -0.3, marginBottom: 2 }}>
+          <View style={{ marginBottom: 16 }}>
+            <Text style={{ fontSize: 16, fontWeight: '900', color: '#0f172a', letterSpacing: -0.3, marginBottom: 4 }}>
               Role Demographics & Breakdown
             </Text>
-            <Text style={{ fontSize: 12, fontWeight: '500', color: '#64748b', marginBottom: 14 }}>
+            <Text style={{ fontSize: 12, fontWeight: '500', color: '#64748b', marginBottom: 12 }}>
               Comprehensive census showing headcount, share, and capabilities
             </Text>
 
@@ -333,12 +312,12 @@ export default function AdminAnalyticsScreen() {
                     {/* Header Row: Role Icon, Name, Capability tag & Right-hand Count Badge */}
                     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                       {/* Left: Icon & Titles */}
-                      <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 10 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 8 }}>
                         <View
                           style={{
                             width: 44,
                             height: 44,
-                            borderRadius: 14,
+                            borderRadius: 12,
                             backgroundColor: stat.bg,
                             alignItems: 'center',
                             justifyContent: 'center',
@@ -352,7 +331,7 @@ export default function AdminAnalyticsScreen() {
                         <View style={{ flex: 1 }}>
                           <Text
                             style={{
-                              fontSize: 15,
+                              fontSize: 16,
                               fontWeight: '800',
                               color: '#0f172a',
                               letterSpacing: -0.2,
@@ -366,7 +345,7 @@ export default function AdminAnalyticsScreen() {
                               fontSize: 12,
                               fontWeight: '500',
                               color: '#475569',
-                              marginTop: 2,
+                              marginTop: 4,
                             }}
                             numberOfLines={1}
                           >
@@ -380,7 +359,7 @@ export default function AdminAnalyticsScreen() {
                         <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
                           <Text
                             style={{
-                              fontSize: 20,
+                              fontSize: 24,
                               fontWeight: '900',
                               color: hasMembers ? stat.color : '#0f172a',
                               letterSpacing: -0.5,
@@ -393,7 +372,7 @@ export default function AdminAnalyticsScreen() {
                               fontSize: 12,
                               fontWeight: '700',
                               color: '#64748b',
-                              marginLeft: 3,
+                              marginLeft: 4,
                             }}
                           >
                             {stat.count === 1 ? 'person' : 'people'}
@@ -403,8 +382,8 @@ export default function AdminAnalyticsScreen() {
                         <View
                           style={{
                             backgroundColor: hasMembers ? stat.color : '#f1f5f9',
-                            paddingHorizontal: 7,
-                            paddingVertical: 2.5,
+                            paddingHorizontal: 8,
+                            paddingVertical: 4,
                             borderRadius: 8,
                             marginTop: 4,
                           }}
@@ -412,7 +391,7 @@ export default function AdminAnalyticsScreen() {
                           <Text
                             style={{
                               color: hasMembers ? '#ffffff' : '#64748b',
-                              fontSize: 11,
+                              fontSize: 12,
                               fontWeight: '800',
                             }}
                           >
@@ -423,19 +402,19 @@ export default function AdminAnalyticsScreen() {
                     </View>
 
                     {/* Progress Gauge Meter */}
-                    <View style={{ marginTop: 14 }}>
+                    <View style={{ marginTop: 12 }}>
                       <View
                         style={{
                           flexDirection: 'row',
                           justifyContent: 'space-between',
                           alignItems: 'center',
-                          marginBottom: 5,
+                          marginBottom: 4,
                         }}
                       >
-                        <Text style={{ fontSize: 10, fontWeight: '700', color: '#94a3b8', textTransform: 'uppercase' }}>
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: '#64748b', }}>
                           Role Density Gauge
                         </Text>
-                        <Text style={{ fontSize: 10, fontWeight: '800', color: hasMembers ? stat.color : '#94a3b8' }}>
+                        <Text style={{ fontSize: 12, fontWeight: '800', color: hasMembers ? stat.color : '#94a3b8' }}>
                           {percent}% of platform
                         </Text>
                       </View>
@@ -467,19 +446,19 @@ export default function AdminAnalyticsScreen() {
           </View>
 
           {/* PLATFORM INFRASTRUCTURE METRICS */}
-          <View className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm mb-5">
+          <View className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm mb-4">
             <Text className="text-base font-bold text-slate-900 mb-1">
               Active Platform Assets
             </Text>
-            <Text className="text-xs text-slate-400 mb-4">
+            <Text className="text-xs text-slate-500 mb-4">
               Real-time catalog entities registered across Haveri
             </Text>
 
-            <View className="flex-row flex-wrap gap-2.5">
+            <View className="flex-row flex-wrap gap-2">
               <View className="w-[48%] bg-slate-50 rounded-2xl p-3 border border-slate-100">
                 <View className="flex-row items-center justify-between mb-1">
                   <Store size={16} color="#ea580c" />
-                  <Text className="text-lg font-extrabold text-slate-900">
+                  <Text className="text-base font-extrabold text-slate-900">
                     {data?.summary.totalShops}
                   </Text>
                 </View>
@@ -489,7 +468,7 @@ export default function AdminAnalyticsScreen() {
               <View className="w-[48%] bg-slate-50 rounded-2xl p-3 border border-slate-100">
                 <View className="flex-row items-center justify-between mb-1">
                   <Wrench size={16} color="#16a34a" />
-                  <Text className="text-lg font-extrabold text-slate-900">
+                  <Text className="text-base font-extrabold text-slate-900">
                     {data?.summary.totalServices}
                   </Text>
                 </View>
@@ -499,7 +478,7 @@ export default function AdminAnalyticsScreen() {
               <View className="w-[48%] bg-slate-50 rounded-2xl p-3 border border-slate-100">
                 <View className="flex-row items-center justify-between mb-1">
                   <Truck size={16} color="#0891b2" />
-                  <Text className="text-lg font-extrabold text-slate-900">
+                  <Text className="text-base font-extrabold text-slate-900">
                     {data?.summary.totalVehicles}
                   </Text>
                 </View>
@@ -509,7 +488,7 @@ export default function AdminAnalyticsScreen() {
               <View className="w-[48%] bg-slate-50 rounded-2xl p-3 border border-slate-100">
                 <View className="flex-row items-center justify-between mb-1">
                   <ShieldCheck size={16} color="#7c3aed" />
-                  <Text className="text-lg font-extrabold text-slate-900">
+                  <Text className="text-base font-extrabold text-slate-900">
                     {data?.summary.pendingJoinRequests}
                   </Text>
                 </View>
@@ -519,18 +498,18 @@ export default function AdminAnalyticsScreen() {
           </View>
 
           {/* RECENT USERS TELEMETRY */}
-          <View className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm">
-            <View className="flex-row items-center justify-between mb-3.5">
+          <View className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+            <View className="flex-row items-center justify-between mb-3">
               <View className="flex-row items-center">
                 <Users size={18} color="#2563eb" />
                 <Text className="text-base font-bold text-slate-900 ml-2">
                   Recent User Activity
                 </Text>
               </View>
-              <Text className="text-xs text-slate-400">Latest Signups</Text>
+              <Text className="text-xs text-slate-500">Latest Signups</Text>
             </View>
 
-            <View className="space-y-2.5">
+            <View className="space-y-2">
               {data?.recentUsers.map((u) => {
                 const UserIcon = getRoleIcon(u.role);
                 return (
@@ -539,26 +518,26 @@ export default function AdminAnalyticsScreen() {
                     className="flex-row items-center justify-between p-3 rounded-2xl bg-slate-50 border border-slate-100"
                   >
                     <View className="flex-row items-center flex-1 mr-2">
-                      <View className="w-8 h-8 rounded-xl bg-slate-200/80 items-center justify-center mr-2.5">
+                      <View className="w-8 h-8 rounded-xl bg-slate-200/80 items-center justify-center mr-2">
                         <UserIcon size={16} color="#475569" />
                       </View>
                       <View className="flex-1">
                         <Text className="text-xs font-bold text-slate-800" numberOfLines={1}>
                           {u.fullName || u.email}
                         </Text>
-                        <Text className="text-[10px] text-slate-400" numberOfLines={1}>
+                        <Text className="text-xs text-slate-500" numberOfLines={1}>
                           {u.email}
                         </Text>
                       </View>
                     </View>
 
                     <View className="items-end">
-                      <View className="bg-white px-2 py-0.5 rounded-md border border-slate-200">
-                        <Text className="text-[10px] font-bold text-slate-700">
+                      <View className="bg-white px-2 py-1 rounded-md border border-slate-200">
+                        <Text className="text-xs font-bold text-slate-700">
                           {u.role}
                         </Text>
                       </View>
-                      <Text className="text-[9px] text-slate-400 mt-1">
+                      <Text className="text-xs text-slate-500 mt-1">
                         {new Date(u.createdAt).toLocaleDateString()}
                       </Text>
                     </View>

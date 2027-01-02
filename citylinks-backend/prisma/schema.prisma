@@ -30,6 +30,7 @@ model User {
   deviceTokens       UserDeviceToken[]
   joinRequests       JoinRequest[]
   workerProfile      WorkerProfile?
+  savedAddresses     SavedAddress[]
   createdAt          DateTime                @default(now())
   updatedAt          DateTime                @updatedAt
 }
@@ -297,6 +298,22 @@ model WorkerProfile {
   latitude  Float?
   longitude Float?
   updatedAt DateTime @default(now()) @updatedAt
+}
+
+/// Where a customer wants orders and workers to come. At most 10 each, see services/addresses.ts
+model SavedAddress {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String // Home, Work, …
+  address   String
+  latitude  Float
+  longitude Float
+  isDefault Boolean  @default(false) // Chosen until the customer takes another one
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@index([userId])
 }
 
 /// What customers book, with one price for everybody. Staff look after it, see services/homeServices.ts

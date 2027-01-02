@@ -31,7 +31,7 @@ export function CustomerBookings({ bookings, reload }: { bookings: ServiceBookin
     );
   }
   return (
-    <View className="gap-y-3.5">
+    <View className="gap-y-3">
       {bookings.map((booking) => {
         const busy = step.busy === booking.id;
         return (

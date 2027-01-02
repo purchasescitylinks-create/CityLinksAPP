@@ -65,7 +65,7 @@ export default function AddShopScreen() {
         <ScrollView className="flex-1 bg-slate-50" keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 32 }}>
           {FIELDS.map(({ key, label, hint, max, keyboard }) => (
             <View key={key} className="mb-3">
-              <Text className="text-xs font-bold text-slate-700 mb-1.5">{label}</Text>
+              <Text className="text-xs font-bold text-slate-700 mb-2">{label}</Text>
               <TextInput
                 accessibilityLabel={label} value={form[key]} onChangeText={(text) => setForm({ ...form, [key]: text })} maxLength={max} placeholder={hint} placeholderTextColor="#64748b"
                 keyboardType={keyboard} autoCapitalize={key === 'ownerEmail' ? 'none' : 'sentences'} className="bg-white border border-slate-300 rounded-xl px-3 min-h-[44px] text-sm text-slate-900"
@@ -76,7 +76,7 @@ export default function AddShopScreen() {
             </View>
           ))}
           <PlaceMap place={place} onPick={setPlace} />
-          <Text className="text-xs text-slate-600 mt-1.5 mb-4">{place ? 'On the map. Press another point to move it.' : 'Press the shop on the map.'}</Text>
+          <Text className="text-xs text-slate-600 mt-2 mb-4">{place ? 'On the map. Press another point to move it.' : 'Press the shop on the map.'}</Text>
           <PhotoPicker label="Photo of the shop (optional)" photo={photo} onChange={setPhoto} />
           <View className="flex-row items-center min-h-[44px] mb-2">
             <Text className="flex-1 text-sm font-bold text-slate-900">Sells food</Text>

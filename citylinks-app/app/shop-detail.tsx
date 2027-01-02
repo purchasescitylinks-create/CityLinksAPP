@@ -14,7 +14,6 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import {
-  ArrowLeft,
   Store,
   MapPin,
   Phone,
@@ -33,12 +32,13 @@ import { loadCart, setInCart } from '../services/cart';
 import { errorOf } from '../services/orders';
 import { useToast } from '../context/ToastContext';
 import { useApp } from '../context/AppContext';
-import { apiClient } from '../api/apiClient';
+
 import { AppRefreshControl } from '../components/ui/RefreshableScrollView';
 import { useShopDetail, ProductItem } from '../queries/marketplaceQueries';
 import { useUserLocation } from '../hooks/useUserLocation';
 import { computeShopDistance, resolveShopCoordinates } from '../utils/distance';
 import { LazyImage } from '../components/ui/LazyImage';
+import { HeaderButton, ScreenHeader } from '../components/ui/ScreenHeader';
 
 export const getShopCoverImage = (shopItem?: { imageUrl?: string | null; category?: string | null; name?: string } | null) => {
   if (shopItem?.imageUrl && shopItem.imageUrl.trim().length > 0) {
@@ -231,41 +231,7 @@ export default function ShopDetailScreen() {
     <View className="flex-1 bg-[#f8fafc]">
       {/* Sleek Top Header Bar */}
       <SafeAreaView edges={['top']} className="bg-white border-b border-slate-100 shadow-2xs">
-        <View className="px-4 py-2.5 flex-row items-center justify-between">
-          <TouchableOpacity
-            activeOpacity={0.7}
-            onPress={() => router.back()}
-            className="flex-row items-center bg-slate-50 border border-slate-200/70 px-3 py-1.5 rounded-full"
-          >
-            <ArrowLeft size={16} color="#334155" />
-            <Text className="ml-1.5 text-xs font-bold text-slate-700">
-              Back to Shops
-            </Text>
-          </TouchableOpacity>
-
-          <View className="flex-row items-center gap-2">
-            {shop && (
-              <View className="bg-blue-50 border border-blue-200/60 px-2.5 py-1 rounded-full">
-                <Text className="text-[11px] font-bold text-blue-700">
-                  {shop.category || 'Store'}
-                </Text>
-              </View>
-            )}
-
-            {totalCartCount > 0 && (
-              <TouchableOpacity
-                activeOpacity={0.8}
-                onPress={() => router.push('/cart' as any)}
-                className="w-8 h-8 rounded-full bg-blue-600 items-center justify-center relative shadow-xs"
-              >
-                <ShoppingCart size={15} color="#ffffff" />
-                <View className="absolute -top-1 -right-1 bg-amber-500 rounded-full w-4 h-4 items-center justify-center border border-white">
-                  <Text className="text-[9px] font-black text-white">{totalCartCount}</Text>
-                </View>
-              </TouchableOpacity>
-            )}
-          </View>
-        </View>
+        <ScreenHeader title="Shop Details" hint={shop ? shop.category || 'Store' : undefined} home="/shops" right={<HeaderButton label="My Cart" icon={ShoppingCart} count={totalCartCount} onPress={() => router.push('/cart' as any)} />} />
       </SafeAreaView>
 
       <SafeAreaView edges={['bottom']} className="flex-1">
@@ -283,7 +249,7 @@ export default function ShopDetailScreen() {
             </Text>
             <TouchableOpacity
               onPress={() => router.back()}
-              className="bg-primary px-5 py-2.5 rounded-xl"
+              className="bg-primary px-4 py-3 rounded-xl"
             >
               <Text className="text-white text-xs font-semibold">Back to Shops</Text>
             </TouchableOpacity>
@@ -349,24 +315,24 @@ export default function ShopDetailScreen() {
                   />
 
                   {/* Storefront Badge */}
-                  <View className="absolute top-3 left-3 bg-white/95 backdrop-blur-md px-2.5 py-1 rounded-full flex-row items-center shadow-xs border border-white/80">
+                  <View className="absolute top-3 left-3 bg-white/95 backdrop-blur-md px-2 py-1 rounded-full flex-row items-center shadow-xs border border-white/80">
                     <Store size={12} color="#ea580c" />
-                    <Text className="text-[11px] font-bold text-slate-800 ml-1.5">
+                    <Text className="text-xs font-bold text-slate-800 ml-2">
                       Storefront Photo
                     </Text>
                   </View>
 
                   {/* Tap to Enlarge Pill */}
-                  <View className="absolute bottom-3 right-3 bg-black/60 backdrop-blur-sm px-2.5 py-1 rounded-full flex-row items-center border border-white/20">
+                  <View className="absolute bottom-3 right-3 bg-black/60 backdrop-blur-sm px-2 py-1 rounded-full flex-row items-center border border-white/20">
                     <Maximize2 size={11} color="#ffffff" />
-                    <Text className="text-[10px] font-bold text-white ml-1.5">Tap to enlarge</Text>
+                    <Text className="text-xs font-bold text-white ml-2">Tap to enlarge</Text>
                   </View>
                 </TouchableOpacity>
               );
             })()}
 
             {/* SHOP PROFILE & DETAILS CARD */}
-            <View className="bg-white rounded-2xl p-4 shadow-xs border border-slate-200/80 mb-3.5">
+            <View className="bg-white rounded-2xl p-4 shadow-xs border border-slate-200/80 mb-3">
               {/* Top Row: Shop Icon, Name & Category */}
               <View className="flex-row items-start">
                 <View className="w-13 h-13 rounded-xl bg-blue-50 border border-blue-100 items-center justify-center mr-3 flex-shrink-0">
@@ -374,33 +340,33 @@ export default function ShopDetailScreen() {
                 </View>
 
                 <View className="flex-1">
-                  <Text className="text-xl font-extrabold text-slate-900 tracking-tight leading-6">
+                  <Text className="text-base font-extrabold text-slate-900 tracking-tight leading-6">
                     {shop.name}
                   </Text>
 
-                  <View className="flex-row items-center gap-1.5 mt-1">
-                    <View className="bg-slate-100 px-2 py-0.5 rounded-md">
-                      <Text className="text-[11px] font-semibold text-slate-700">
+                  <View className="flex-row items-center gap-2 mt-1">
+                    <View className="bg-slate-100 px-2 py-1 rounded-md">
+                      <Text className="text-xs font-semibold text-slate-700">
                         {shop.category || 'Retail Store'}
                       </Text>
                     </View>
-                    <View className={`px-2 py-0.5 rounded-md border ${shop.isOpen === false ? 'bg-amber-50 border-amber-200' : 'bg-emerald-50 border-emerald-200/80'}`}>
-                      <Text className={`text-[11px] font-bold ${shop.isOpen === false ? 'text-amber-800' : 'text-emerald-700'}`}>
+                    <View className={`px-2 py-1 rounded-md border ${shop.isOpen === false ? 'bg-amber-50 border-amber-200' : 'bg-emerald-50 border-emerald-200/80'}`}>
+                      <Text className={`text-xs font-bold ${shop.isOpen === false ? 'text-amber-800' : 'text-emerald-700'}`}>
                         {shop.isOpen === false ? 'Closed' : 'Open Now'}
                       </Text>
                     </View>
                   </View>
-                  {!!shop.foodLicence && <Text className="text-xs text-slate-700 mt-1.5">FSSAI licence {shop.foodLicence}</Text>}
+                  {!!shop.foodLicence && <Text className="text-xs text-slate-700 mt-2">FSSAI licence {shop.foodLicence}</Text>}
                   {!!shop.closedNote && (
-                    <Text className="text-xs text-slate-700 mt-1.5 leading-4">{shop.closedNote}. You can fill your cart now and order when the shop is open.</Text>
+                    <Text className="text-xs text-slate-700 mt-2 leading-4">{shop.closedNote}. You can fill your cart now and order when the shop is open.</Text>
                   )}
                 </View>
               </View>
 
               {/* Clean Location Row */}
               {(shop.address || shop.location) && (
-                <View className="flex-row items-center mt-3 pt-2.5 border-t border-slate-100">
-                  <MapPin size={13} color="#64748b" style={{ marginRight: 6, flexShrink: 0 }} />
+                <View className="flex-row items-center mt-3 pt-2 border-t border-slate-100">
+                  <MapPin size={13} color="#64748b" style={{ marginRight: 8, flexShrink: 0 }} />
                   <Text className="text-xs text-slate-600 font-medium flex-1" numberOfLines={1}>
                     {shop.address || shop.location}
                   </Text>
@@ -408,11 +374,11 @@ export default function ShopDetailScreen() {
               )}
 
               {/* Distance & Action Bar */}
-              <View className="flex-row items-center justify-between mt-2.5 pt-2.5 border-t border-slate-100">
+              <View className="flex-row items-center justify-between mt-2 pt-2 border-t border-slate-100">
                 {/* Distance Chip */}
-                <View className="flex-row items-center bg-blue-50 border border-blue-200/70 px-2.5 py-1 rounded-lg">
+                <View className="flex-row items-center bg-blue-50 border border-blue-200/70 px-2 py-1 rounded-lg">
                   <Navigation size={11} color="#2563eb" />
-                  <Text className="text-xs font-bold text-blue-800 ml-1.5">
+                  <Text className="text-xs font-bold text-blue-800 ml-2">
                     {distance.awayText}
                   </Text>
                 </View>
@@ -431,10 +397,10 @@ export default function ShopDetailScreen() {
                         }
                         Linking.openURL(`tel:${shop.phone}`);
                       }}
-                      className="flex-row items-center bg-emerald-50 border border-emerald-200 px-2.5 py-1.5 rounded-lg shadow-2xs"
+                      className="flex-row items-center bg-emerald-50 border border-emerald-200 px-2 py-2 rounded-lg shadow-2xs"
                     >
                       <Phone size={12} color="#059669" />
-                      <Text className="text-xs font-bold text-emerald-700 ml-1.5">
+                      <Text className="text-xs font-bold text-emerald-700 ml-2">
                         Call
                       </Text>
                     </TouchableOpacity>
@@ -454,14 +420,14 @@ export default function ShopDetailScreen() {
                       const destLng = resolved.longitude;
                       Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${destLat},${destLng}`);
                     }}
-                    className="flex-row items-center bg-white border border-slate-200 px-2.5 py-1.5 rounded-lg shadow-2xs"
+                    className="flex-row items-center bg-white border border-slate-200 px-2 py-2 rounded-lg shadow-2xs"
                   >
                     <Image
                       source={require('../assets/images/google-maps.png')}
                       style={{ width: 13, height: 16 }}
                       resizeMode="contain"
                     />
-                    <Text className="text-xs font-bold text-slate-800 ml-1.5">Directions</Text>
+                    <Text className="text-xs font-bold text-slate-800 ml-2">Directions</Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -480,8 +446,8 @@ export default function ShopDetailScreen() {
                   }}
                   className="flex-row items-center mt-2"
                 >
-                  <Mail size={12} color="#94a3b8" style={{ marginRight: 6 }} />
-                  <Text className="text-[11px] text-slate-500 font-medium">
+                  <Mail size={12} color="#94a3b8" style={{ marginRight: 8 }} />
+                  <Text className="text-xs text-slate-500 font-medium">
                     {shop.email}
                   </Text>
                 </TouchableOpacity>
@@ -490,13 +456,13 @@ export default function ShopDetailScreen() {
 
             {/* SECTION HEADER & SEARCH INPUT */}
             <View className="flex-row items-center justify-between mb-2 px-1">
-              <View className="flex-row items-center gap-1.5">
+              <View className="flex-row items-center gap-2">
                 <Package size={16} color="#0f172a" />
                 <Text className="text-base font-extrabold text-slate-900">
                   Store Catalog
                 </Text>
-                <View className="bg-slate-200/80 px-2 py-0.5 rounded-full ml-1">
-                  <Text className="text-[10px] font-bold text-slate-700">
+                <View className="bg-slate-200/80 px-2 py-1 rounded-full ml-1">
+                  <Text className="text-xs font-bold text-slate-700">
                     {filteredProducts.length} items
                   </Text>
                 </View>
@@ -504,7 +470,7 @@ export default function ShopDetailScreen() {
             </View>
 
             {/* Compact Search Bar */}
-            <View className="bg-white rounded-xl px-3.5 h-10 shadow-2xs border border-slate-200 mb-3.5 flex-row items-center">
+            <View className="bg-white rounded-xl px-4 h-10 shadow-2xs border border-slate-200 mb-3 flex-row items-center">
               <Search size={15} color="#94a3b8" />
               <TextInput
                 placeholder="Search products in this store..."
@@ -524,7 +490,7 @@ export default function ShopDetailScreen() {
 
             {/* Products Grid / Cards matching screenshot */}
             {filteredProducts.length === 0 ? (
-              <View className="bg-white rounded-3xl p-8 items-center justify-center shadow-sm border border-slate-100 my-4">
+              <View className="bg-white rounded-2xl p-8 items-center justify-center shadow-sm border border-slate-100 my-4">
                 <Package size={40} color="#94a3b8" />
                 <Text className="text-base font-bold text-slate-800 mt-3">No products available</Text>
                 <Text className="text-xs text-slate-500 text-center mt-1">
@@ -541,7 +507,7 @@ export default function ShopDetailScreen() {
                   return (
                     <View
                       key={product.id}
-                      className="w-[48%] bg-white rounded-2xl p-3 mb-3.5 shadow-2xs border border-slate-200/80 flex-col justify-between"
+                      className="w-[48%] bg-white rounded-2xl p-3 mb-3 shadow-2xs border border-slate-200/80 flex-col justify-between"
                     >
                       <TouchableOpacity
                         activeOpacity={0.85}
@@ -559,7 +525,7 @@ export default function ShopDetailScreen() {
                         {(() => {
                           const prodCoverUri = getProductCoverImage(product, shop?.category);
                           return (
-                            <View className="w-full h-28 rounded-xl bg-slate-100 mb-2.5 overflow-hidden border border-slate-150 relative">
+                            <View className="w-full h-28 rounded-xl bg-slate-100 mb-2 overflow-hidden border border-slate-150 relative">
                               <LazyImage
                                 source={{ uri: prodCoverUri }}
                                 style={{ width: '100%', height: '100%' }}
@@ -583,15 +549,15 @@ export default function ShopDetailScreen() {
                                   bottom: 5,
                                   right: 5,
                                   backgroundColor: 'rgba(15, 23, 42, 0.68)',
-                                  paddingHorizontal: 6,
-                                  paddingVertical: 2.5,
-                                  borderRadius: 10,
+                                  paddingHorizontal: 8,
+                                  paddingVertical: 4,
+                                  borderRadius: 12,
                                   flexDirection: 'row',
                                   alignItems: 'center',
                                 }}
                               >
                                 <Maximize2 size={9} color="#ffffff" />
-                                <Text style={{ fontSize: 9, fontWeight: '700', color: '#ffffff', marginLeft: 2.5 }}>
+                                <Text style={{ fontSize: 12, fontWeight: '700', color: '#ffffff', marginLeft: 4 }}>
                                   Enlarge
                                 </Text>
                               </TouchableOpacity>
@@ -600,28 +566,28 @@ export default function ShopDetailScreen() {
                         })()}
 
                         {/* Product Name */}
-                        <Text className="font-bold text-sm text-slate-900 leading-4 mb-0.5" numberOfLines={1}>
+                        <Text className="font-bold text-sm text-slate-900 leading-4 mb-1" numberOfLines={1}>
                           {product.name}
                         </Text>
 
                         {/* Product Subtitle / Description */}
-                        <Text className="text-[11px] text-slate-500 mb-2" numberOfLines={1}>
+                        <Text className="text-xs text-slate-500 mb-2" numberOfLines={1}>
                           {product.description || product.name}
                         </Text>
 
                         {/* Price & Unit & Stock Row */}
-                        <View className="flex-row items-center justify-between mb-2.5">
+                        <View className="flex-row items-center justify-between mb-2">
                           <View className="flex-row items-baseline">
                             <Text className="text-sm font-extrabold text-[#2563eb]">
                               ₹{product.price}
                             </Text>
-                            <Text className="text-[10px] text-slate-500 ml-0.5">
+                            <Text className="text-xs text-slate-500 ml-1">
                               /{product.unit || 'pc'}
                             </Text>
                           </View>
 
-                          <View className={`px-1.5 py-0.5 rounded ${product.stock > 0 ? 'bg-emerald-50' : 'bg-rose-50'}`}>
-                            <Text className={`text-[9px] font-bold ${product.stock > 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
+                          <View className={`px-2 py-1 rounded ${product.stock > 0 ? 'bg-emerald-50' : 'bg-rose-50'}`}>
+                            <Text className={`text-xs font-bold ${product.stock > 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
                               {product.stock > 0 ? `${product.stock} in stock` : 'Out of stock'}
                             </Text>
                           </View>
@@ -640,13 +606,13 @@ export default function ShopDetailScreen() {
                               : 'bg-slate-100 border-slate-200 opacity-50'
                           }`}
                         >
-                          <Plus size={13} color="#2563eb" style={{ marginRight: 3 }} />
+                          <Plus size={13} color="#2563eb" style={{ marginRight: 4 }} />
                           <Text className="text-xs font-bold text-blue-700">
                             Add
                           </Text>
                         </TouchableOpacity>
                       ) : (
-                        <View className="flex-row items-center justify-between bg-blue-50 border border-blue-200 rounded-xl px-1.5 py-1">
+                        <View className="flex-row items-center justify-between bg-blue-50 border border-blue-200 rounded-xl px-2 py-1">
                           <TouchableOpacity
                             onPress={() => handleUpdateQty(product.id, -1)}
                             className="w-6 h-6 rounded-lg bg-white items-center justify-center shadow-2xs"
@@ -686,7 +652,7 @@ export default function ShopDetailScreen() {
               <Text className="text-white font-bold text-sm">
                 {totalCartCount} item{totalCartCount > 1 ? 's' : ''} in cart
               </Text>
-              <Text className="text-slate-400 text-xs">
+              <Text className="text-slate-500 text-xs">
                 Total: ₹{totalCartPrice}
               </Text>
             </View>
@@ -697,7 +663,7 @@ export default function ShopDetailScreen() {
             onPress={() => {
               router.push('/cart' as any);
             }}
-            className="bg-[#2563eb] px-4 py-2.5 rounded-xl flex-row items-center"
+            className="bg-[#2563eb] px-4 py-3 rounded-xl flex-row items-center"
           >
             <Text className="text-white text-xs font-bold mr-1">View Cart</Text>
           </TouchableOpacity>
@@ -748,22 +714,22 @@ export default function ShopDetailScreen() {
                 flexDirection: 'row',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                paddingHorizontal: 20,
+                paddingHorizontal: 16,
                 paddingVertical: 16,
                 borderBottomWidth: 1,
                 borderBottomColor: '#f1f5f9',
               }}
             >
-              <View style={{ flex: 1, marginRight: 10 }}>
+              <View style={{ flex: 1, marginRight: 8 }}>
                 <Text
-                  style={{ fontSize: 17, fontWeight: '800', color: '#0f172a' }}
+                  style={{ fontSize: 16, fontWeight: '800', color: '#0f172a' }}
                   numberOfLines={1}
                 >
                   {previewTitle || 'Photo Preview'}
                 </Text>
                 {previewSubtitle ? (
                   <Text
-                    style={{ fontSize: 12, fontWeight: '600', color: '#64748b', marginTop: 2 }}
+                    style={{ fontSize: 12, fontWeight: '600', color: '#64748b', marginTop: 4 }}
                     numberOfLines={1}
                   >
                     {previewSubtitle}
@@ -828,8 +794,8 @@ export default function ShopDetailScreen() {
                 onPress={() => setPreviewModalVisible(false)}
                 style={{
                   backgroundColor: '#0f172a',
-                  paddingHorizontal: 18,
-                  paddingVertical: 9,
+                  paddingHorizontal: 16,
+                  paddingVertical: 8,
                   borderRadius: 12,
                 }}
               >

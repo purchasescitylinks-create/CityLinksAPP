@@ -29,11 +29,11 @@ export default function EarningsScreen() {
         {loading && !data && <ListSkeleton />}
         {data && (
           <>
-            <View className="flex-row gap-2 mb-5">
+            <View className="flex-row gap-2 mb-4">
               {([['Today', 1], ['Last 7 Days', 7], ['All Time', Infinity]] as const).map(([label, days]) => (
                 <View key={label} className="flex-1 bg-white rounded-2xl border border-slate-200 p-3">
                   <Text className="text-xs text-slate-600">{label}</Text>
-                  <Text className="text-lg font-black text-slate-900 mt-0.5" adjustsFontSizeToFit numberOfLines={1}>₹{sumOf(days)}</Text>
+                  <Text className="text-base font-black text-slate-900 mt-1" adjustsFontSizeToFit numberOfLines={1}>₹{sumOf(days)}</Text>
                 </View>
               ))}
             </View>

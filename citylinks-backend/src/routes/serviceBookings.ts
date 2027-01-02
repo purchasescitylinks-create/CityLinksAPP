@@ -1,6 +1,7 @@
-import express, { NextFunction, Response } from 'express';
+import express from 'express';
 import { prisma } from '../lib/prisma';
 import { authenticateToken, AuthenticatedRequest, requireAdmin } from '../middleware/auth';
+import { answer } from '../middleware/answer';
 import { invalidateCache } from '../middleware/cache';
 import { allowAttempt, clearAttempts, limitTo, TOO_MANY } from '../middleware/limit';
 import { requireFeature } from '../services/features';
@@ -12,16 +13,6 @@ import { reviewOf } from '../services/ratings';
 
 // Bookings of home services. The rules are in services/bookings.ts.
 const router = express.Router();
-
-/** Answers what the function returns, or why it is not possible. Anything else goes to the error handler of the server. */
-const answer = (run: (req: AuthenticatedRequest) => Promise<object>, status = 200) => async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
-  try {
-    res.status(status).json(await run(req));
-  } catch (err) {
-    if (!(err instanceof NotPossible)) return next(err);
-    res.status(err.status).json({ error: err.message });
-  }
-};
 
 // GET /api/service-bookings/workers?category=Plumber&date=2027-01-02&latitude=…&longitude=… - Who can come on that day
 router.get('/workers', limitTo('workers', 300, 10), answer(async (req) => ({ workers: await findWorkers(req.query) })));

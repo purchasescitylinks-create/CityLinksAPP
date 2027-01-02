@@ -234,7 +234,7 @@ export const DriverStatusSheet: React.FC<DriverStatusSheetProps> = ({
 
         {isAccepted && (
           <View style={styles.approvedNoticeCard}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 2 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 }}>
               <CheckCircle size={16} color="#15803d" />
               <Text style={styles.approvedNoticeTitle}>Ride Approved by {driverName}!</Text>
             </View>
@@ -371,7 +371,7 @@ export const DriverStatusSheet: React.FC<DriverStatusSheetProps> = ({
             <View style={styles.otpBox}>
               <View style={styles.otpLeft}>
                 <KeyRound size={20} color="#2563eb" />
-                <View style={{ marginLeft: 10 }}>
+                <View style={{ marginLeft: 8 }}>
                   <Text style={styles.otpLabel}>START RIDE OTP</Text>
                   <Text style={styles.otpSub}>Share this 4-digit PIN with driver</Text>
                 </View>
@@ -383,7 +383,7 @@ export const DriverStatusSheet: React.FC<DriverStatusSheetProps> = ({
           ) : (
             <View style={styles.otpLockedBox}>
               <Lock size={18} color="#64748b" />
-              <View style={{ flex: 1, marginLeft: 10 }}>
+              <View style={{ flex: 1, marginLeft: 8 }}>
                 <Text style={styles.otpLockedLabel}>OTP PROTECTED</Text>
                 <Text style={styles.otpLockedSub}>
                   {isIdle
@@ -422,7 +422,7 @@ export const DriverStatusSheet: React.FC<DriverStatusSheetProps> = ({
 
           {destinationAddress && (
             <View style={styles.routePreviewRow}>
-              <Navigation size={13} color="#2563eb" style={{ marginTop: 2, marginRight: 6 }} />
+              <Navigation size={13} color="#2563eb" style={{ marginTop: 4, marginRight: 8 }} />
               <Text style={styles.routePreviewText} numberOfLines={1}>
                 To: {destinationAddress}
               </Text>
@@ -444,7 +444,7 @@ export const DriverStatusSheet: React.FC<DriverStatusSheetProps> = ({
                 <ActivityIndicator size="small" color="#ffffff" />
               ) : (
                 <>
-                  <Send size={18} color="#ffffff" style={{ marginRight: 6 }} />
+                  <Send size={18} color="#ffffff" style={{ marginRight: 8 }} />
                   <Text style={styles.requestRideBtnText}>
                     Request Ride to {driverName}
                   </Text>
@@ -535,22 +535,22 @@ const styles = StyleSheet.create({
   dragHintRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
+    gap: 4,
   },
   dragHintText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
     color: '#64748b',
   },
   scrollContent: {
-    paddingHorizontal: 18,
+    paddingHorizontal: 16,
     paddingTop: 4,
-    paddingBottom: 30,
+    paddingBottom: 32,
   },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 10,
+    marginBottom: 12,
     gap: 8,
   },
   backBtn: {
@@ -562,13 +562,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   sheetTitle: {
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: '900',
     color: '#0f172a',
     letterSpacing: -0.3,
   },
   sheetSubtitle: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '500',
     color: '#64748b',
     marginTop: 1,
@@ -578,14 +578,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#eff6ff',
     paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingVertical: 4,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: '#bfdbfe',
     gap: 4,
   },
   verifiedBadgeText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
     color: '#1d4ed8',
   },
@@ -595,7 +595,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#fef3c7',
     borderRadius: 16,
     padding: 12,
-    marginBottom: 10,
+    marginBottom: 12,
     borderWidth: 1.5,
     borderColor: '#fde68a',
   },
@@ -606,22 +606,22 @@ const styles = StyleSheet.create({
     backgroundColor: '#d97706',
   },
   requestedNoticeTitle: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '900',
     color: '#92400e',
   },
   requestedNoticeText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     color: '#78350f',
-    marginTop: 2,
+    marginTop: 4,
     lineHeight: 16,
   },
   timerBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    marginTop: 6,
+    gap: 4,
+    marginTop: 8,
     backgroundColor: '#fef9c3',
     paddingHorizontal: 8,
     paddingVertical: 4,
@@ -631,15 +631,15 @@ const styles = StyleSheet.create({
     borderColor: '#fef08a',
   },
   timerBadgeText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
     color: '#92400e',
   },
   timerExpiredBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    marginTop: 6,
+    gap: 4,
+    marginTop: 8,
     backgroundColor: '#f1f5f9',
     paddingHorizontal: 8,
     paddingVertical: 4,
@@ -647,7 +647,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   timerExpiredText: {
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '700',
     color: '#64748b',
   },
@@ -655,17 +655,17 @@ const styles = StyleSheet.create({
     backgroundColor: '#dcfce7',
     borderRadius: 16,
     padding: 12,
-    marginBottom: 10,
+    marginBottom: 12,
     borderWidth: 1.5,
     borderColor: '#bbf7d0',
   },
   approvedNoticeTitle: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '900',
     color: '#166534',
   },
   approvedNoticeText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     color: '#15803d',
     lineHeight: 16,
@@ -676,7 +676,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
     borderRadius: 18,
     padding: 12,
-    marginBottom: 10,
+    marginBottom: 12,
     borderWidth: 1,
     borderColor: '#e2e8f0',
     shadowColor: '#2563eb',
@@ -686,16 +686,15 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   sectionHeaderLabel: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '800',
     color: '#64748b',
-    letterSpacing: 0.8,
     marginBottom: 8,
   },
   driverMainRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 10,
+    marginBottom: 12,
   },
   avatarWrapper: {
     position: 'relative',
@@ -740,13 +739,13 @@ const styles = StyleSheet.create({
     color: '#0f172a',
   },
   driverRoleText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '500',
     color: '#64748b',
     marginTop: 1,
   },
   driverPhoneText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     color: '#475569',
     marginTop: 1,
@@ -755,10 +754,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    marginTop: 3,
+    marginTop: 4,
   },
   driverLocationText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     color: '#334155',
   },
@@ -766,14 +765,14 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     backgroundColor: '#eff6ff',
     paddingHorizontal: 8,
-    paddingVertical: 2,
+    paddingVertical: 4,
     borderRadius: 8,
     borderWidth: 1,
     borderColor: '#dbeafe',
-    marginTop: 3,
+    marginTop: 4,
   },
   ratePillText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     color: '#1e293b',
   },
@@ -788,12 +787,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 9,
+    paddingVertical: 8,
     borderRadius: 12,
     borderWidth: 1.5,
     borderColor: '#bfdbfe',
     backgroundColor: '#eff6ff',
-    gap: 5,
+    gap: 4,
   },
   contactBtnText: {
     fontSize: 12,
@@ -804,13 +803,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 9,
+    paddingVertical: 8,
     borderRadius: 12,
     borderWidth: 1.5,
     borderColor: '#bfdbfe',
     backgroundColor: '#eff6ff',
     marginTop: 8,
-    gap: 6,
+    gap: 8,
   },
   trackGoogleMapsBtnText: {
     fontSize: 12,
@@ -840,7 +839,7 @@ const styles = StyleSheet.create({
     color: '#0f172a',
   },
   vehicleTypeText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '500',
     color: '#64748b',
     marginTop: 1,
@@ -856,28 +855,27 @@ const styles = StyleSheet.create({
   },
   plateIndStripe: {
     backgroundColor: '#1d4ed8',
-    paddingHorizontal: 3,
-    paddingVertical: 3,
+    paddingHorizontal: 4,
+    paddingVertical: 4,
     justifyContent: 'center',
     alignItems: 'center',
   },
   plateIndText: {
-    fontSize: 7,
+    fontSize: 12,
     fontWeight: '900',
     color: '#ffffff',
   },
   plateNumberText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '900',
     color: '#0f172a',
-    paddingHorizontal: 5,
-    paddingVertical: 3,
-    letterSpacing: 0.5,
+    paddingHorizontal: 4,
+    paddingVertical: 4,
   },
   vehicleFeaturesRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 6,
+    gap: 8,
     paddingTop: 4,
     borderTopWidth: 1,
     borderTopColor: '#f1f5f9',
@@ -885,13 +883,13 @@ const styles = StyleSheet.create({
   featureChip: {
     backgroundColor: '#f8fafc',
     paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingVertical: 4,
     borderRadius: 8,
     borderWidth: 1,
     borderColor: '#e2e8f0',
   },
   featureChipText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '600',
     color: '#475569',
   },
@@ -899,9 +897,9 @@ const styles = StyleSheet.create({
   // Fare & OTP Card
   fareSummaryCard: {
     backgroundColor: '#eff6ff',
-    borderRadius: 18,
+    borderRadius: 16,
     padding: 12,
-    marginBottom: 10,
+    marginBottom: 12,
     borderWidth: 1.5,
     borderColor: '#bfdbfe',
   },
@@ -912,24 +910,24 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   fareTitleText: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '800',
     color: '#1e293b',
   },
   fareFormulaSub: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     color: '#2563eb',
     marginTop: 1,
   },
   totalFareBadge: {
     backgroundColor: '#2563eb',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
     borderRadius: 12,
   },
   totalFareText: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '900',
     color: '#ffffff',
   },
@@ -942,7 +940,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
     borderRadius: 12,
     paddingHorizontal: 12,
-    paddingVertical: 9,
+    paddingVertical: 8,
     borderWidth: 1.5,
     borderColor: '#2563eb',
   },
@@ -951,26 +949,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   otpLabel: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '800',
     color: '#0f172a',
-    letterSpacing: 0.5,
   },
   otpSub: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '500',
     color: '#64748b',
   },
   otpCodeBadge: {
     backgroundColor: '#eff6ff',
     paddingHorizontal: 12,
-    paddingVertical: 5,
+    paddingVertical: 4,
     borderRadius: 8,
     borderWidth: 2,
     borderColor: '#2563eb',
   },
   otpCodeText: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '900',
     color: '#1d4ed8',
     letterSpacing: 3,
@@ -988,13 +985,12 @@ const styles = StyleSheet.create({
     borderColor: '#cbd5e1',
   },
   otpLockedLabel: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '800',
     color: '#475569',
-    letterSpacing: 0.5,
   },
   otpLockedSub: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '500',
     color: '#64748b',
     marginTop: 1,
@@ -1003,10 +999,10 @@ const styles = StyleSheet.create({
   otpStatusBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 10,
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
     marginTop: 8,
   },
   otpStatusBannerWaiting: {
@@ -1020,13 +1016,13 @@ const styles = StyleSheet.create({
     borderColor: '#bbf7d0',
   },
   otpStatusTextWaiting: {
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '700',
     color: '#92400e',
     flex: 1,
   },
   otpStatusTextVerified: {
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '800',
     color: '#15803d',
     flex: 1,
@@ -1035,12 +1031,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     marginTop: 8,
-    paddingTop: 6,
+    paddingTop: 8,
     borderTopWidth: 1,
     borderTopColor: '#dbeafe',
   },
   routePreviewText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     color: '#1e293b',
     flex: 1,
@@ -1053,7 +1049,7 @@ const styles = StyleSheet.create({
   requestRideBtn: {
     backgroundColor: '#2563eb',
     borderRadius: 16,
-    paddingVertical: 14,
+    paddingVertical: 16,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1071,7 +1067,7 @@ const styles = StyleSheet.create({
   waitingBtnDisabled: {
     backgroundColor: '#fef3c7',
     borderRadius: 16,
-    paddingVertical: 14,
+    paddingVertical: 16,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1079,14 +1075,14 @@ const styles = StyleSheet.create({
     borderColor: '#fde68a',
   },
   waitingBtnText: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '800',
     color: '#b45309',
   },
   driverEnRouteBtn: {
     backgroundColor: '#eff6ff',
     borderRadius: 16,
-    paddingVertical: 13,
+    paddingVertical: 12,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1094,7 +1090,7 @@ const styles = StyleSheet.create({
     borderColor: '#bfdbfe',
   },
   driverEnRouteBtnText: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '800',
     color: '#1d4ed8',
   },
@@ -1105,8 +1101,8 @@ const styles = StyleSheet.create({
   changeDriverBtn: {
     flex: 1,
     backgroundColor: '#eff6ff',
-    borderRadius: 14,
-    paddingVertical: 11,
+    borderRadius: 12,
+    paddingVertical: 12,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
@@ -1120,8 +1116,8 @@ const styles = StyleSheet.create({
   cancelBtn: {
     flex: 1,
     backgroundColor: '#f1f5f9',
-    borderRadius: 14,
-    paddingVertical: 11,
+    borderRadius: 12,
+    paddingVertical: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1135,7 +1131,7 @@ const styles = StyleSheet.create({
     color: '#475569',
   },
   cancelBtnTextDisabled: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     color: '#94a3b8',
   },

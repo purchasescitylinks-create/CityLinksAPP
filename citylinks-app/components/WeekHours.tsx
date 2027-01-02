@@ -49,7 +49,7 @@ export function WeekHours({ hours, usual, onChange, words = { from: 'opens', to:
               </View>
             )}
             {time && day === 1 && (
-              <TouchableOpacity onPress={() => onChange(sameEveryDay(time))} className="py-2.5"><Text className="text-xs font-bold text-emerald-700">Same for all days</Text></TouchableOpacity>
+              <TouchableOpacity onPress={() => onChange(sameEveryDay(time))} className="py-3"><Text className="text-xs font-bold text-emerald-700">Same for all days</Text></TouchableOpacity>
             )}
           </View>
         );

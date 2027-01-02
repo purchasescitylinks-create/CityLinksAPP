@@ -21,7 +21,7 @@ export function MissingItemsSheet({ order, busy, onClose, onSave }: {
         {order.userName || 'The customer'} gets this many and is told what is missing. They can still cancel. What is missing goes out of sale until you correct its stock.
       </Text>
       {items.map((item) => (
-        <View key={item.productId} className="flex-row items-center justify-between py-2.5 border-b border-slate-100">
+        <View key={item.productId} className="flex-row items-center justify-between py-3 border-b border-slate-100">
           <View className="flex-1 mr-3">
             <Text className="text-sm font-bold text-slate-900">{item.productName}</Text>
             <Text className="text-xs text-slate-600">{item.quantity} ordered</Text>

@@ -121,7 +121,7 @@ export const RealLocationMap: React.FC<RealLocationMapProps> = ({
             align-items: center;
             justify-content: center;
             color: #ffffff;
-            font-size: 11px;
+            font-size:12px;
             font-weight: 900;
             z-index: 10;
           }
@@ -142,7 +142,7 @@ export const RealLocationMap: React.FC<RealLocationMapProps> = ({
             border-radius: 14px;
             background: #ef4444;
             color: #ffffff;
-            font-size: 13px;
+            font-size:14px;
             font-weight: 900;
             display: flex;
             align-items: center;
@@ -260,13 +260,13 @@ export const RealLocationMap: React.FC<RealLocationMapProps> = ({
 
             // Rich interactive tooltip with driver details from DB
             var popupContent = '<div style="font-family:sans-serif; min-width:145px; padding:2px;">' +
-              '<div style="font-weight:800; color:#0f172a; font-size:13px;">' + esc(v.name || 'Driver') + '</div>' +
-              '<div style="color:#2563eb; font-weight:700; font-size:11px; margin-top:2px;">' + esc(v.driverCar || 'Vehicle') + '</div>' +
-              '<div style="color:#64748b; font-size:10px;">' + esc(v.driverPlate) + '</div>' +
-              (v.location ? '<div style="color:#334155; font-size:10px; margin-top:2px; font-weight:600;">📍 ' + esc(v.location) + '</div>' : '') +
+              '<div style="font-weight:800; color:#0f172a; font-size:14px;">' + esc(v.name || 'Driver') + '</div>' +
+              '<div style="color:#2563eb; font-weight:700; font-size:12px; margin-top:2px;">' + esc(v.driverCar || 'Vehicle') + '</div>' +
+              '<div style="color:#64748b; font-size:12px;">' + esc(v.driverPlate) + '</div>' +
+              (v.location ? '<div style="color:#334155; font-size:12px; margin-top:2px; font-weight:600;">📍 ' + esc(v.location) + '</div>' : '') +
               '<div style="margin-top:6px; display:flex; justify-content:space-between; align-items:center; gap:6px;">' +
-                '<span style="color:#1d4ed8; background:#eff6ff; padding:2px 6px; border-radius:6px; border:1px solid #bfdbfe; font-size:11px; font-weight:800;">₹' + (v.ratePerKm || 20) + '/km</span>' +
-                '<a href="https://www.google.com/maps/dir/?api=1&destination=' + v.latitude + ',' + v.longitude + '" target="_blank" style="color:#2563eb; font-size:10px; font-weight:800; text-decoration:none; background:#f1f5f9; padding:2px 6px; border-radius:6px;">Track ↗</a>' +
+                '<span style="color:#1d4ed8; background:#eff6ff; padding:2px 6px; border-radius:6px; border:1px solid #bfdbfe; font-size:12px; font-weight:800;">₹' + (v.ratePerKm || 20) + '/km</span>' +
+                '<a href="https://www.google.com/maps/dir/?api=1&destination=' + v.latitude + ',' + v.longitude + '" target="_blank" style="color:#2563eb; font-size:12px; font-weight:800; text-decoration:none; background:#f1f5f9; padding:2px 6px; border-radius:6px;">Track ↗</a>' +
               '</div>' +
             '</div>';
 
@@ -443,7 +443,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#64748b',
     fontWeight: '700',
-    marginTop: 6,
+    marginTop: 8,
   },
   // Floating Map Stabilizer Button (White Card + Blue Brand Accent)
   floatingStabilizerBtn: {
@@ -466,7 +466,7 @@ const styles = StyleSheet.create({
   stabilizerInnerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
   },
   stabilizerIconCircle: {
     width: 26,

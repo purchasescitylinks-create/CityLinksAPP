@@ -138,7 +138,7 @@ export const GoogleAccountModal: React.FC<GoogleAccountModalProps> = ({
                     autoFocus
                   />
 
-                  <Text style={[styles.inputLabel, { marginTop: 10 }]}>Full Name (Optional)</Text>
+                  <Text style={[styles.inputLabel, { marginTop: 12 }]}>Full Name (Optional)</Text>
                   <TextInput
                     value={customName}
                     onChangeText={setCustomName}
@@ -148,7 +148,7 @@ export const GoogleAccountModal: React.FC<GoogleAccountModalProps> = ({
                     placeholderTextColor="#94a3b8"
                   />
 
-                  <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
+                  <View style={{ flexDirection: 'row', gap: 8, marginTop: 16 }}>
                     <TouchableOpacity
                       activeOpacity={0.7}
                       onPress={() => setIsCustomMode(false)}
@@ -195,14 +195,14 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(15, 23, 42, 0.65)',
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
   },
   modalCard: {
     width: '100%',
     maxWidth: 380,
     backgroundColor: '#ffffff',
     borderRadius: 24,
-    padding: 22,
+    padding: 24,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 0.2,
@@ -213,30 +213,30 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 6,
+    marginBottom: 8,
   },
   headerTitle: {
     fontSize: 16,
     fontWeight: '700',
     color: '#1e293b',
-    marginLeft: 10,
+    marginLeft: 8,
   },
   headerSubtitle: {
-    fontSize: 13,
+    fontSize: 14,
     color: '#64748b',
-    lineHeight: 18,
+    lineHeight: 20,
     marginTop: 4,
   },
   closeBtn: {
     padding: 4,
   },
   loadingContainer: {
-    paddingVertical: 36,
+    paddingVertical: 32,
     alignItems: 'center',
   },
   loadingText: {
     marginTop: 12,
-    fontSize: 13,
+    fontSize: 14,
     color: '#475569',
     fontWeight: '500',
   },
@@ -245,7 +245,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 12,
     paddingHorizontal: 12,
-    borderRadius: 14,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: '#e2e8f0',
     backgroundColor: '#f8fafc',
@@ -276,9 +276,9 @@ const styles = StyleSheet.create({
   addAccountBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 11,
+    paddingVertical: 12,
     paddingHorizontal: 12,
-    borderRadius: 14,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: '#cbd5e1',
     borderStyle: 'dashed',
@@ -293,10 +293,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   addAccountText: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '600',
     color: '#2563eb',
-    marginLeft: 10,
+    marginLeft: 8,
   },
   inputLabel: {
     fontSize: 12,
@@ -324,7 +324,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   backBtnText: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '600',
     color: '#475569',
   },
@@ -337,20 +337,20 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   continueBtnText: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '700',
     color: '#ffffff',
   },
   footerNote: {
-    marginTop: 18,
+    marginTop: 16,
     paddingTop: 12,
     borderTopWidth: 1,
     borderTopColor: '#f1f5f9',
   },
   footerText: {
-    fontSize: 10.5,
+    fontSize: 12,
     color: '#94a3b8',
-    lineHeight: 14,
+    lineHeight: 16,
     textAlign: 'center',
   },
 });

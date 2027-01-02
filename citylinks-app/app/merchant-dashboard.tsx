@@ -14,13 +14,10 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
 import {
-  ChevronLeft,
-  Store,
   MapPin,
   Phone,
   Mail,
   Edit3,
-  Check,
   X,
   Package,
   Plus,
@@ -58,6 +55,7 @@ import { ShopNotices } from '../components/shop/ShopNotices';
 import { ShopOpening } from '../components/orders/ShopOpening';
 import { uploadImageToCloudflare } from '../services/imageUpload';
 import { BOTTOM } from '../utils/insets';
+import { ScreenHeader } from '../components/ui/ScreenHeader';
 
 /** 0 is a real stock: sold out */
 const stockOf = (text: string) => Math.max(0, parseInt(text, 10) || 0);
@@ -912,49 +910,13 @@ export default function MerchantDashboardScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: '#f8fafc' }}>
       <SafeAreaView edges={['top']} style={{ backgroundColor: '#ffffff' }}>
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            paddingHorizontal: 16,
-            paddingVertical: 14,
-            borderBottomWidth: 1,
-            borderBottomColor: '#f1f5f9',
-          }}
-        >
-          <TouchableOpacity
-            onPress={() => router.back()}
-            activeOpacity={0.7}
-            style={{
-              width: 40,
-              height: 40,
-              borderRadius: 20,
-              backgroundColor: '#f1f5f9',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <ChevronLeft size={22} color="#1e293b" />
-          </TouchableOpacity>
-
-          <View style={{ alignItems: 'center' }}>
-            <Text style={{ fontSize: 17, fontWeight: '800', color: '#0f172a' }}>
-              Shop Keeper Hub
-            </Text>
-            <Text style={{ fontSize: 11, fontWeight: '600', color: '#64748b' }}>
-              Storefront, Products & Directory Sync
-            </Text>
-          </View>
-
-          <View style={{ width: 40 }} />
-        </View>
+        <ScreenHeader title="Shop Keeper Hub" hint="Storefront, Products & Directory Sync" />
       </SafeAreaView>
 
       {loading ? (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator size="large" color="#ea580c" />
-          <Text style={{ fontSize: 13, fontWeight: '600', color: '#64748b', marginTop: 12 }}>
+          <Text style={{ fontSize: 14, fontWeight: '600', color: '#64748b', marginTop: 12 }}>
             Loading Storefront Console...
           </Text>
         </View>
@@ -986,7 +948,7 @@ export default function MerchantDashboardScreen() {
             style={{
               backgroundColor: '#ffffff',
               borderRadius: 24,
-              padding: 20,
+              padding: 16,
               borderWidth: 1.5,
               borderColor: '#fed7aa',
               shadowColor: '#ea580c',
@@ -994,14 +956,14 @@ export default function MerchantDashboardScreen() {
               shadowOpacity: 0.08,
               shadowRadius: 12,
               elevation: 3,
-              marginBottom: 20,
+              marginBottom: 16,
             }}
           >
             {/* Top Row: Shop Name, Category Badge, Status Pill */}
             <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 12 }}>
-              <View style={{ flex: 1, marginRight: 10 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-                  <Text style={{ fontSize: 19, fontWeight: '900', color: '#0f172a' }}>
+              <View style={{ flex: 1, marginRight: 8 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                  <Text style={{ fontSize: 16, fontWeight: '900', color: '#0f172a' }}>
                     {shop?.name || 'My Storefront'}
                   </Text>
                 </View>
@@ -1012,12 +974,12 @@ export default function MerchantDashboardScreen() {
                     borderWidth: 1,
                     borderColor: '#fed7aa',
                     paddingHorizontal: 8,
-                    paddingVertical: 3,
+                    paddingVertical: 4,
                     borderRadius: 8,
                     alignSelf: 'flex-start',
                   }}
                 >
-                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#ea580c' }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#ea580c' }}>
                     {shop?.category || 'Retail'}
                   </Text>
                 </View>
@@ -1029,12 +991,12 @@ export default function MerchantDashboardScreen() {
                   backgroundColor: '#eff6ff',
                   borderWidth: 1,
                   borderColor: '#bfdbfe',
-                  paddingHorizontal: 10,
+                  paddingHorizontal: 12,
                   paddingVertical: 4,
-                  borderRadius: 14,
+                  borderRadius: 12,
                 }}
               >
-                <Text style={{ fontSize: 11, fontWeight: '800', color: '#2563eb' }}>
+                <Text style={{ fontSize: 12, fontWeight: '800', color: '#2563eb' }}>
                   {shop?.status || 'Approved'}
                 </Text>
               </View>
@@ -1047,7 +1009,7 @@ export default function MerchantDashboardScreen() {
                 borderRadius: 16,
                 overflow: 'hidden',
                 backgroundColor: '#f1f5f9',
-                marginBottom: 14,
+                marginBottom: 12,
                 borderWidth: 1,
                 borderColor: '#e2e8f0',
                 position: 'relative',
@@ -1069,9 +1031,9 @@ export default function MerchantDashboardScreen() {
                   backgroundColor: 'rgba(15, 23, 42, 0.85)',
                   flexDirection: 'row',
                   alignItems: 'center',
-                  gap: 6,
+                  gap: 8,
                   paddingHorizontal: 12,
-                  paddingVertical: 7,
+                  paddingVertical: 8,
                   borderRadius: 20,
                   borderWidth: 1,
                   borderColor: 'rgba(255, 255, 255, 0.3)',
@@ -1098,23 +1060,23 @@ export default function MerchantDashboardScreen() {
             {/* Location & Address */}
             <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
               <MapPin size={15} color="#ea580c" />
-              <Text style={{ fontSize: 13, fontWeight: '600', color: '#334155', marginLeft: 6 }} numberOfLines={1}>
+              <Text style={{ fontSize: 14, fontWeight: '600', color: '#334155', marginLeft: 8 }} numberOfLines={1}>
                 {shop?.location || 'Haveri, Karnataka'}
               </Text>
             </View>
 
             {shop?.address && (
-              <View style={{ backgroundColor: '#f8fafc', padding: 10, borderRadius: 12, marginBottom: 10, borderWidth: 1, borderColor: '#f1f5f9' }}>
-                <Text style={{ fontSize: 11, fontWeight: '500', color: '#64748b' }}>
+              <View style={{ backgroundColor: '#f8fafc', padding: 12, borderRadius: 12, marginBottom: 12, borderWidth: 1, borderColor: '#f1f5f9' }}>
+                <Text style={{ fontSize: 12, fontWeight: '500', color: '#64748b' }}>
                   {shop.address}
                 </Text>
               </View>
             )}
 
             {/* Phone */}
-            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
               <Phone size={14} color="#64748b" />
-              <Text style={{ fontSize: 12, fontWeight: '600', color: '#475569', marginLeft: 6 }}>
+              <Text style={{ fontSize: 12, fontWeight: '600', color: '#475569', marginLeft: 8 }}>
                 Phone: <Text style={{ fontWeight: '800', color: '#0f172a' }}>{shop?.phone || 'Not Provided'}</Text>
               </Text>
             </View>
@@ -1123,7 +1085,7 @@ export default function MerchantDashboardScreen() {
             {shop?.email && (
               <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}>
                 <Mail size={14} color="#64748b" />
-                <Text style={{ fontSize: 12, fontWeight: '600', color: '#475569', marginLeft: 6 }}>
+                <Text style={{ fontSize: 12, fontWeight: '600', color: '#475569', marginLeft: 8 }}>
                   Email: <Text style={{ fontWeight: '700', color: '#0f172a' }}>{shop.email}</Text>
                 </Text>
               </View>
@@ -1145,17 +1107,17 @@ export default function MerchantDashboardScreen() {
               }}
               style={{
                 backgroundColor: '#ea580c',
-                paddingVertical: 13,
-                borderRadius: 14,
+                paddingVertical: 12,
+                borderRadius: 12,
                 alignItems: 'center',
                 justifyContent: 'center',
                 flexDirection: 'row',
                 width: '100%',
-                marginBottom: 10,
+                marginBottom: 12,
               }}
             >
               <Edit3 size={15} color="#ffffff" strokeWidth={2.5} />
-              <Text style={{ fontSize: 13, fontWeight: '800', color: '#ffffff', marginLeft: 6 }}>
+              <Text style={{ fontSize: 14, fontWeight: '800', color: '#ffffff', marginLeft: 8 }}>
                 Edit Storefront Details
               </Text>
             </TouchableOpacity>
@@ -1177,7 +1139,7 @@ export default function MerchantDashboardScreen() {
                 borderWidth: 1.5,
                 borderColor: '#bfdbfe',
                 paddingVertical: 12,
-                borderRadius: 14,
+                borderRadius: 12,
                 alignItems: 'center',
                 justifyContent: 'center',
                 flexDirection: 'row',
@@ -1185,7 +1147,7 @@ export default function MerchantDashboardScreen() {
               }}
             >
               <Package size={15} color="#2563eb" strokeWidth={2.5} />
-              <Text style={{ fontSize: 13, fontWeight: '800', color: '#1d4ed8', marginLeft: 6 }}>
+              <Text style={{ fontSize: 14, fontWeight: '800', color: '#1d4ed8', marginLeft: 8 }}>
                 View Customer Orders & Deliveries
               </Text>
             </TouchableOpacity>
@@ -1196,10 +1158,10 @@ export default function MerchantDashboardScreen() {
             style={{
               backgroundColor: '#ffffff',
               borderRadius: 22,
-              padding: 18,
+              padding: 16,
               borderWidth: 1,
               borderColor: '#e2e8f0',
-              marginBottom: 18,
+              marginBottom: 16,
               shadowColor: '#000',
               shadowOffset: { width: 0, height: 2 },
               shadowOpacity: 0.04,
@@ -1213,11 +1175,11 @@ export default function MerchantDashboardScreen() {
                 flexDirection: 'row',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                marginBottom: 14,
-                gap: 10,
+                marginBottom: 12,
+                gap: 8,
               }}
             >
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
                 <View
                   style={{
                     width: 40,
@@ -1238,17 +1200,17 @@ export default function MerchantDashboardScreen() {
                   >
                     Catalog Products
                   </Text>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }}>
                     <View
                       style={{
                         backgroundColor: '#ffedd5',
-                        paddingHorizontal: 6,
+                        paddingHorizontal: 8,
                         paddingVertical: 1.5,
                         borderRadius: 6,
                         flexShrink: 0,
                       }}
                     >
-                      <Text style={{ fontSize: 10, fontWeight: '800', color: '#ea580c' }}>
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: '#ea580c' }}>
                         {products.length} ITEMS
                       </Text>
                     </View>
@@ -1261,7 +1223,7 @@ export default function MerchantDashboardScreen() {
                 onPress={() => setAddProductModalOpen(true)}
                 style={{
                   backgroundColor: '#ea580c',
-                  paddingHorizontal: 13,
+                  paddingHorizontal: 12,
                   paddingVertical: 8,
                   borderRadius: 12,
                   flexDirection: 'row',
@@ -1289,7 +1251,7 @@ export default function MerchantDashboardScreen() {
                   alignItems: 'center',
                   justifyContent: 'center',
                   backgroundColor: '#fff7ed',
-                  borderRadius: 18,
+                  borderRadius: 16,
                   borderWidth: 1.5,
                   borderColor: '#fed7aa',
                   borderStyle: 'dashed',
@@ -1303,12 +1265,12 @@ export default function MerchantDashboardScreen() {
                     backgroundColor: '#ffedd5',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    marginBottom: 10,
+                    marginBottom: 12,
                   }}
                 >
                   <Package size={24} color="#ea580c" />
                 </View>
-                <Text style={{ fontSize: 15, fontWeight: '800', color: '#0f172a' }}>
+                <Text style={{ fontSize: 16, fontWeight: '800', color: '#0f172a' }}>
                   No Products Listed Yet
                 </Text>
                 <Text
@@ -1319,7 +1281,7 @@ export default function MerchantDashboardScreen() {
                     marginTop: 4,
                     marginBottom: 16,
                     lineHeight: 18,
-                    paddingHorizontal: 10,
+                    paddingHorizontal: 12,
                   }}
                 >
                   Add your first retail item with price and stock so nearby Haveri customers can order from you.
@@ -1329,8 +1291,8 @@ export default function MerchantDashboardScreen() {
                   onPress={() => setAddProductModalOpen(true)}
                   style={{
                     backgroundColor: '#ea580c',
-                    paddingHorizontal: 20,
-                    paddingVertical: 10,
+                    paddingHorizontal: 16,
+                    paddingVertical: 12,
                     borderRadius: 12,
                     flexDirection: 'row',
                     alignItems: 'center',
@@ -1339,17 +1301,17 @@ export default function MerchantDashboardScreen() {
                     shadowOpacity: 0.25,
                     shadowRadius: 4,
                     elevation: 2,
-                    gap: 6,
+                    gap: 8,
                   }}
                 >
                   <Plus size={16} color="#ffffff" strokeWidth={3} />
-                  <Text style={{ fontSize: 13, fontWeight: '800', color: '#ffffff' }}>
+                  <Text style={{ fontSize: 14, fontWeight: '800', color: '#ffffff' }}>
                     Add Your First Item
                   </Text>
                 </TouchableOpacity>
               </View>
             ) : (
-              <View style={{ gap: 10 }}>
+              <View style={{ gap: 8 }}>
                 {products.map((item) => {
                   const itemImageUri = getProductCoverImage(item, shop?.category);
                   return (
@@ -1360,7 +1322,7 @@ export default function MerchantDashboardScreen() {
                         alignItems: 'center',
                         justifyContent: 'space-between',
                         padding: 12,
-                        borderRadius: 14,
+                        borderRadius: 12,
                         backgroundColor: '#f8fafc',
                         borderWidth: 1,
                         borderColor: '#e2e8f0',
@@ -1376,7 +1338,7 @@ export default function MerchantDashboardScreen() {
                           style={{
                             width: 46,
                             height: 46,
-                            borderRadius: 10,
+                            borderRadius: 12,
                             backgroundColor: '#e2e8f0',
                           }}
                           contentFit="cover"
@@ -1388,8 +1350,8 @@ export default function MerchantDashboardScreen() {
                             bottom: -2,
                             right: -2,
                             backgroundColor: '#0f172a',
-                            borderRadius: 10,
-                            padding: 3,
+                            borderRadius: 12,
+                            padding: 4,
                             borderWidth: 1.5,
                             borderColor: '#ffffff',
                           }}
@@ -1400,18 +1362,18 @@ export default function MerchantDashboardScreen() {
                       <TouchableOpacity
                         activeOpacity={0.7}
                         onPress={() => handleOpenEditProduct(item)}
-                        style={{ flex: 1, marginRight: 10 }}
+                        style={{ flex: 1, marginRight: 8 }}
                       >
                         <Text style={{ fontSize: 14, fontWeight: '800', color: '#0f172a' }}>
                           {item.name}
                         </Text>
-                        <Text style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>
+                        <Text style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>
                           Stock: {item.stock} {item.unit}s
                         </Text>
-                        {!!item.reviewReason && <Text className="text-xs font-bold text-amber-800 mt-0.5">Being checked: customers see it after our team approved it</Text>}
+                        {!!item.reviewReason && <Text className="text-xs font-bold text-amber-800 mt-1">Being checked: customers see it after our team approved it</Text>}
                       </TouchableOpacity>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                        <Text style={{ fontSize: 15, fontWeight: '900', color: '#ea580c' }}>
+                        <Text style={{ fontSize: 16, fontWeight: '900', color: '#ea580c' }}>
                           ₹{item.price}
                         </Text>
                         <TouchableOpacity
@@ -1457,7 +1419,7 @@ export default function MerchantDashboardScreen() {
             style={{
               backgroundColor: '#ffffff',
               borderRadius: 22,
-              padding: 18,
+              padding: 16,
               borderWidth: 1,
               borderColor: '#e2e8f0',
               marginBottom: 24,
@@ -1474,11 +1436,11 @@ export default function MerchantDashboardScreen() {
                 flexDirection: 'row',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                marginBottom: 14,
-                gap: 10,
+                marginBottom: 12,
+                gap: 8,
               }}
             >
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
                 <View
                   style={{
                     width: 40,
@@ -1499,17 +1461,17 @@ export default function MerchantDashboardScreen() {
                   >
                     Deals & Offers
                   </Text>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }}>
                     <View
                       style={{
                         backgroundColor: '#fef3c7',
-                        paddingHorizontal: 6,
+                        paddingHorizontal: 8,
                         paddingVertical: 1.5,
                         borderRadius: 6,
                         flexShrink: 0,
                       }}
                     >
-                      <Text style={{ fontSize: 10, fontWeight: '800', color: '#b45309' }}>
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: '#b45309' }}>
                         {merchantDeals.length} ACTIVE
                       </Text>
                     </View>
@@ -1522,7 +1484,7 @@ export default function MerchantDashboardScreen() {
                 onPress={() => setAddDealModalOpen(true)}
                 style={{
                   backgroundColor: '#d97706',
-                  paddingHorizontal: 13,
+                  paddingHorizontal: 12,
                   paddingVertical: 8,
                   borderRadius: 12,
                   flexDirection: 'row',
@@ -1545,7 +1507,7 @@ export default function MerchantDashboardScreen() {
             {loadingDeals ? (
               <View style={{ padding: 24, alignItems: 'center' }}>
                 <ActivityIndicator size="small" color="#d97706" />
-                <Text style={{ fontSize: 11, color: '#64748b', marginTop: 8 }}>
+                <Text style={{ fontSize: 12, color: '#64748b', marginTop: 8 }}>
                   Loading deals & offers...
                 </Text>
               </View>
@@ -1557,7 +1519,7 @@ export default function MerchantDashboardScreen() {
                   alignItems: 'center',
                   justifyContent: 'center',
                   backgroundColor: '#fffbeb',
-                  borderRadius: 18,
+                  borderRadius: 16,
                   borderWidth: 1.5,
                   borderColor: '#fde68a',
                   borderStyle: 'dashed',
@@ -1571,12 +1533,12 @@ export default function MerchantDashboardScreen() {
                     backgroundColor: '#fef3c7',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    marginBottom: 10,
+                    marginBottom: 12,
                   }}
                 >
                   <Sparkles size={24} color="#d97706" />
                 </View>
-                <Text style={{ fontSize: 15, fontWeight: '800', color: '#0f172a', textAlign: 'center' }}>
+                <Text style={{ fontSize: 16, fontWeight: '800', color: '#0f172a', textAlign: 'center' }}>
                   No Active Deals or Offers Yet
                 </Text>
                 <Text
@@ -1587,7 +1549,7 @@ export default function MerchantDashboardScreen() {
                     marginTop: 4,
                     marginBottom: 16,
                     lineHeight: 18,
-                    paddingHorizontal: 10,
+                    paddingHorizontal: 12,
                   }}
                 >
                   Publish discount deals (e.g. 20% OFF, Buy 1 Get 1) to attract shoppers and broadcast instant push notifications across Haveri.
@@ -1597,8 +1559,8 @@ export default function MerchantDashboardScreen() {
                   onPress={() => setAddDealModalOpen(true)}
                   style={{
                     backgroundColor: '#d97706',
-                    paddingHorizontal: 20,
-                    paddingVertical: 10,
+                    paddingHorizontal: 16,
+                    paddingVertical: 12,
                     borderRadius: 12,
                     flexDirection: 'row',
                     alignItems: 'center',
@@ -1607,11 +1569,11 @@ export default function MerchantDashboardScreen() {
                     shadowOpacity: 0.25,
                     shadowRadius: 4,
                     elevation: 2,
-                    gap: 6,
+                    gap: 8,
                   }}
                 >
                   <Plus size={16} color="#ffffff" strokeWidth={3} />
-                  <Text style={{ fontSize: 13, fontWeight: '800', color: '#ffffff' }}>
+                  <Text style={{ fontSize: 14, fontWeight: '800', color: '#ffffff' }}>
                     Publish First Deal
                   </Text>
                 </TouchableOpacity>
@@ -1625,22 +1587,22 @@ export default function MerchantDashboardScreen() {
                     alignItems: 'center',
                     backgroundColor: '#fffbeb',
                     borderRadius: 12,
-                    paddingHorizontal: 10,
-                    paddingVertical: 7,
+                    paddingHorizontal: 12,
+                    paddingVertical: 8,
                     marginBottom: 12,
                     borderWidth: 1,
                     borderColor: '#fde68a',
-                    gap: 6,
+                    gap: 8,
                   }}
                 >
                   <Bell size={13} color="#d97706" />
-                  <Text style={{ flex: 1, fontSize: 11, color: '#92400e', fontWeight: '600' }} numberOfLines={1}>
+                  <Text style={{ flex: 1, fontSize: 12, color: '#92400e', fontWeight: '600' }} numberOfLines={1}>
                     Active deals appear in Deals & Offers and alert Haveri shoppers
                   </Text>
                 </View>
 
                 {/* Deal Items */}
-                <View style={{ gap: 10 }}>
+                <View style={{ gap: 8 }}>
                   {merchantDeals.map((deal) => (
                     <View
                       key={deal.id}
@@ -1649,7 +1611,7 @@ export default function MerchantDashboardScreen() {
                         backgroundColor: '#f8fafc',
                         borderWidth: 1,
                         borderColor: '#e2e8f0',
-                        padding: 14,
+                        padding: 16,
                       }}
                     >
                       {/* Optional Deal Image */}
@@ -1660,7 +1622,7 @@ export default function MerchantDashboardScreen() {
                             height: 120,
                             borderRadius: 12,
                             overflow: 'hidden',
-                            marginBottom: 10,
+                            marginBottom: 12,
                             backgroundColor: '#e2e8f0',
                             position: 'relative',
                           }}
@@ -1690,7 +1652,7 @@ export default function MerchantDashboardScreen() {
                             }}
                           >
                             <Camera size={11} color="#ffffff" />
-                            <Text style={{ color: '#ffffff', fontSize: 10, fontWeight: '700' }}>Edit Photo</Text>
+                            <Text style={{ color: '#ffffff', fontSize: 12, fontWeight: '700' }}>Edit Photo</Text>
                           </TouchableOpacity>
                         </View>
                       ) : (
@@ -1700,19 +1662,19 @@ export default function MerchantDashboardScreen() {
                           style={{
                             flexDirection: 'row',
                             alignItems: 'center',
-                            gap: 6,
+                            gap: 8,
                             backgroundColor: '#f8fafc',
-                            paddingVertical: 6,
-                            paddingHorizontal: 10,
-                            borderRadius: 10,
+                            paddingVertical: 8,
+                            paddingHorizontal: 12,
+                            borderRadius: 12,
                             borderWidth: 1,
                             borderColor: '#e2e8f0',
                             borderStyle: 'dashed',
-                            marginBottom: 10,
+                            marginBottom: 12,
                           }}
                         >
                           <Camera size={12} color="#64748b" />
-                          <Text style={{ fontSize: 11, fontWeight: '700', color: '#64748b' }}>
+                          <Text style={{ fontSize: 12, fontWeight: '700', color: '#64748b' }}>
                             + Add Image to this Offer
                           </Text>
                         </TouchableOpacity>
@@ -1723,17 +1685,17 @@ export default function MerchantDashboardScreen() {
                           flexDirection: 'row',
                           alignItems: 'center',
                           justifyContent: 'space-between',
-                          marginBottom: 6,
+                          marginBottom: 8,
                         }}
                       >
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                           <View
                             style={{
                               backgroundColor: '#fef3c7',
                               borderColor: '#fde68a',
                               borderWidth: 1,
                               paddingHorizontal: 8,
-                              paddingVertical: 3,
+                              paddingVertical: 4,
                               borderRadius: 8,
                               flexDirection: 'row',
                               alignItems: 'center',
@@ -1741,25 +1703,25 @@ export default function MerchantDashboardScreen() {
                             }}
                           >
                             <Tag size={11} color="#d97706" />
-                            <Text style={{ fontSize: 11, fontWeight: '800', color: '#d97706' }}>
+                            <Text style={{ fontSize: 12, fontWeight: '800', color: '#d97706' }}>
                               {deal.discount}
                             </Text>
                           </View>
                           <View
                             style={{
                               backgroundColor: '#e2e8f0',
-                              paddingHorizontal: 7,
-                              paddingVertical: 2,
+                              paddingHorizontal: 8,
+                              paddingVertical: 4,
                               borderRadius: 6,
                             }}
                           >
-                            <Text style={{ fontSize: 10, fontWeight: '700', color: '#475569' }}>
+                            <Text style={{ fontSize: 12, fontWeight: '700', color: '#475569' }}>
                               {deal.category}
                             </Text>
                           </View>
                         </View>
 
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                           <TouchableOpacity
                             activeOpacity={0.7}
                             onPress={() => handleOpenEditDeal(deal)}
@@ -1805,7 +1767,7 @@ export default function MerchantDashboardScreen() {
                           fontWeight: '800',
                           color: '#0f172a',
                           marginBottom: 4,
-                          lineHeight: 19,
+                          lineHeight: 20,
                         }}
                       >
                         {deal.title}
@@ -1816,7 +1778,7 @@ export default function MerchantDashboardScreen() {
                           flexDirection: 'row',
                           alignItems: 'center',
                           justifyContent: 'space-between',
-                          paddingTop: 6,
+                          paddingTop: 8,
                           borderTopWidth: 1,
                           borderTopColor: '#f1f5f9',
                           marginTop: 4,
@@ -1824,7 +1786,7 @@ export default function MerchantDashboardScreen() {
                       >
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                           <Clock size={11} color="#64748b" />
-                          <Text style={{ fontSize: 11, color: '#64748b', fontWeight: '500' }}>
+                          <Text style={{ fontSize: 12, color: '#64748b', fontWeight: '500' }}>
                             {deal.validUntil || 'Active Offer'}
                           </Text>
                         </View>
@@ -1834,13 +1796,13 @@ export default function MerchantDashboardScreen() {
                             alignItems: 'center',
                             gap: 4,
                             backgroundColor: '#ecfdf5',
-                            paddingHorizontal: 6,
-                            paddingVertical: 2,
+                            paddingHorizontal: 8,
+                            paddingVertical: 4,
                             borderRadius: 6,
                           }}
                         >
                           <Bell size={10} color="#059669" />
-                          <Text style={{ fontSize: 9, fontWeight: '700', color: '#059669' }}>
+                          <Text style={{ fontSize: 12, fontWeight: '700', color: '#059669' }}>
                             Broadcast Active
                           </Text>
                         </View>
@@ -1866,17 +1828,17 @@ export default function MerchantDashboardScreen() {
                 backgroundColor: '#ffffff',
                 borderTopLeftRadius: 30,
                 borderTopRightRadius: 30,
-                padding: 20, paddingBottom: 20 + BOTTOM,
+                padding: 16, paddingBottom: 20 + BOTTOM,
                 maxHeight: '90%',
               }}
             >
               {/* Header */}
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
                 <View>
-                  <Text style={{ fontSize: 18, fontWeight: '900', color: '#0f172a' }}>
+                  <Text style={{ fontSize: 16, fontWeight: '900', color: '#0f172a' }}>
                     Edit Storefront Details
                   </Text>
-                  <Text style={{ fontSize: 11, fontWeight: '500', color: '#64748b' }}>
+                  <Text style={{ fontSize: 12, fontWeight: '500', color: '#64748b' }}>
                     Updates will sync across the Haveri Near By Shops directory
                   </Text>
                 </View>
@@ -1888,16 +1850,16 @@ export default function MerchantDashboardScreen() {
                 </TouchableOpacity>
               </View>
 
-              <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 20 }}>
+              <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 16 }}>
                 {/* Storefront Cover Photo */}
                 <View style={{ marginBottom: 16 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Storefront Cover Photo
                   </Text>
                   <View
                     style={{
                       height: 125,
-                      borderRadius: 14,
+                      borderRadius: 12,
                       overflow: 'hidden',
                       backgroundColor: '#f1f5f9',
                       borderWidth: 1,
@@ -1918,7 +1880,7 @@ export default function MerchantDashboardScreen() {
                         flexDirection: 'row',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        gap: 10,
+                        gap: 8,
                       }}
                     >
                       <TouchableOpacity
@@ -1927,15 +1889,15 @@ export default function MerchantDashboardScreen() {
                         style={{
                           backgroundColor: '#ffffff',
                           paddingHorizontal: 12,
-                          paddingVertical: 7,
+                          paddingVertical: 8,
                           borderRadius: 20,
                           flexDirection: 'row',
                           alignItems: 'center',
-                          gap: 5,
+                          gap: 4,
                         }}
                       >
                         <Camera size={13} color="#0f172a" />
-                        <Text style={{ fontSize: 11, fontWeight: '800', color: '#0f172a' }}>Camera</Text>
+                        <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a' }}>Camera</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
                         activeOpacity={0.85}
@@ -1943,15 +1905,15 @@ export default function MerchantDashboardScreen() {
                         style={{
                           backgroundColor: '#ffffff',
                           paddingHorizontal: 12,
-                          paddingVertical: 7,
+                          paddingVertical: 8,
                           borderRadius: 20,
                           flexDirection: 'row',
                           alignItems: 'center',
-                          gap: 5,
+                          gap: 4,
                         }}
                       >
                         <ImageIcon size={13} color="#0f172a" />
-                        <Text style={{ fontSize: 11, fontWeight: '800', color: '#0f172a' }}>Gallery</Text>
+                        <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a' }}>Gallery</Text>
                       </TouchableOpacity>
                       {editShopImage && (
                         <TouchableOpacity
@@ -1959,8 +1921,8 @@ export default function MerchantDashboardScreen() {
                           onPress={handleRemoveShopPhoto}
                           style={{
                             backgroundColor: '#fee2e2',
-                            paddingHorizontal: 10,
-                            paddingVertical: 7,
+                            paddingHorizontal: 12,
+                            paddingVertical: 8,
                             borderRadius: 20,
                             flexDirection: 'row',
                             alignItems: 'center',
@@ -1968,7 +1930,7 @@ export default function MerchantDashboardScreen() {
                           }}
                         >
                           <Trash2 size={12} color="#dc2626" />
-                          <Text style={{ fontSize: 11, fontWeight: '800', color: '#dc2626' }}>Reset</Text>
+                          <Text style={{ fontSize: 12, fontWeight: '800', color: '#dc2626' }}>Reset</Text>
                         </TouchableOpacity>
                       )}
                     </View>
@@ -1976,8 +1938,8 @@ export default function MerchantDashboardScreen() {
                 </View>
 
                 {/* 1. Shop Name */}
-                <View style={{ marginBottom: 14 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                <View style={{ marginBottom: 12 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Shop / Business Name *
                   </Text>
                   <TextInput
@@ -1990,7 +1952,7 @@ export default function MerchantDashboardScreen() {
                       backgroundColor: '#f8fafc',
                       borderWidth: 1,
                       borderColor: '#cbd5e1',
-                      borderRadius: 14,
+                      borderRadius: 12,
                       padding: 12,
                       fontSize: 14,
                       fontWeight: '600',
@@ -2000,11 +1962,11 @@ export default function MerchantDashboardScreen() {
                 </View>
 
                 {/* 2. Category Selector (Existing List + Other Option) */}
-                <View style={{ marginBottom: 14 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                <View style={{ marginBottom: 12 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Shop Category *
                   </Text>
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
                     {categories.map((cat) => {
                       const isSel = !isOtherCategory && editCategory.toLowerCase() === cat.toLowerCase();
                       return (
@@ -2017,8 +1979,8 @@ export default function MerchantDashboardScreen() {
                           }}
                           style={{
                             paddingHorizontal: 12,
-                            paddingVertical: 7,
-                            borderRadius: 10,
+                            paddingVertical: 8,
+                            borderRadius: 12,
                             backgroundColor: isSel ? '#ea580c' : '#f8fafc',
                             borderWidth: 1,
                             borderColor: isSel ? '#ea580c' : '#e2e8f0',
@@ -2037,8 +1999,8 @@ export default function MerchantDashboardScreen() {
                       onPress={() => setIsOtherCategory(true)}
                       style={{
                         paddingHorizontal: 12,
-                        paddingVertical: 7,
-                        borderRadius: 10,
+                        paddingVertical: 8,
+                        borderRadius: 12,
                         backgroundColor: isOtherCategory ? '#ea580c' : '#fff7ed',
                         borderWidth: 1,
                         borderColor: isOtherCategory ? '#ea580c' : '#fed7aa',
@@ -2052,8 +2014,8 @@ export default function MerchantDashboardScreen() {
 
                   {/* Manual Category Entry (shown when Other is tapped) */}
                   {isOtherCategory && (
-                    <View style={{ backgroundColor: '#fff7ed', padding: 12, borderRadius: 14, borderWidth: 1, borderColor: '#fed7aa' }}>
-                      <Text style={{ fontSize: 11, fontWeight: '800', color: '#c2410c', marginBottom: 6 }}>
+                    <View style={{ backgroundColor: '#fff7ed', padding: 12, borderRadius: 12, borderWidth: 1, borderColor: '#fed7aa' }}>
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: '#c2410c', marginBottom: 8 }}>
                         Enter New Shop Category:
                       </Text>
                       <TextInput
@@ -2066,14 +2028,14 @@ export default function MerchantDashboardScreen() {
                           backgroundColor: '#ffffff',
                           borderWidth: 1,
                           borderColor: '#fdba74',
-                          borderRadius: 10,
-                          padding: 10,
-                          fontSize: 13,
+                          borderRadius: 12,
+                          padding: 12,
+                          fontSize: 14,
                           fontWeight: '700',
                           color: '#0f172a',
                         }}
                       />
-                      <Text style={{ fontSize: 10, color: '#9a3412', marginTop: 4 }}>
+                      <Text style={{ fontSize: 12, color: '#9a3412', marginTop: 4 }}>
                         * This category will be saved to the database and will appear everywhere in filters and UI.
                       </Text>
                     </View>
@@ -2081,8 +2043,8 @@ export default function MerchantDashboardScreen() {
                 </View>
 
                 {/* 3. Location & Address with Auto GPS Button */}
-                <View style={{ marginBottom: 14 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                <View style={{ marginBottom: 12 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
                     <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a' }}>
                       Location & Full Address *
                     </Text>
@@ -2096,9 +2058,9 @@ export default function MerchantDashboardScreen() {
                         flexDirection: 'row',
                         alignItems: 'center',
                         backgroundColor: '#eff6ff',
-                        paddingHorizontal: 10,
-                        paddingVertical: 5,
-                        borderRadius: 10,
+                        paddingHorizontal: 12,
+                        paddingVertical: 4,
+                        borderRadius: 12,
                         borderWidth: 1,
                         borderColor: '#bfdbfe',
                       }}
@@ -2108,7 +2070,7 @@ export default function MerchantDashboardScreen() {
                       ) : (
                         <>
                           <Crosshair size={13} color="#2563eb" />
-                          <Text style={{ fontSize: 11, fontWeight: '800', color: '#2563eb', marginLeft: 4 }}>
+                          <Text style={{ fontSize: 12, fontWeight: '800', color: '#2563eb', marginLeft: 4 }}>
                             Auto GPS Detect
                           </Text>
                         </>
@@ -2126,7 +2088,7 @@ export default function MerchantDashboardScreen() {
                       backgroundColor: '#f8fafc',
                       borderWidth: 1,
                       borderColor: '#cbd5e1',
-                      borderRadius: 14,
+                      borderRadius: 12,
                       padding: 12,
                       fontSize: 14,
                       fontWeight: '600',
@@ -2147,9 +2109,9 @@ export default function MerchantDashboardScreen() {
                       backgroundColor: '#f8fafc',
                       borderWidth: 1,
                       borderColor: '#cbd5e1',
-                      borderRadius: 14,
+                      borderRadius: 12,
                       padding: 12,
-                      fontSize: 13,
+                      fontSize: 14,
                       fontWeight: '500',
                       color: '#0f172a',
                     }}
@@ -2157,8 +2119,8 @@ export default function MerchantDashboardScreen() {
                 </View>
 
                 {/* 4. Phone Number */}
-                <View style={{ marginBottom: 14 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                <View style={{ marginBottom: 12 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Phone Number *
                   </Text>
                   <TextInput
@@ -2172,7 +2134,7 @@ export default function MerchantDashboardScreen() {
                       backgroundColor: '#f8fafc',
                       borderWidth: 1,
                       borderColor: '#cbd5e1',
-                      borderRadius: 14,
+                      borderRadius: 12,
                       padding: 12,
                       fontSize: 14,
                       fontWeight: '600',
@@ -2182,8 +2144,8 @@ export default function MerchantDashboardScreen() {
                 </View>
 
                 {/* 5. Email */}
-                <View style={{ marginBottom: 20 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                <View style={{ marginBottom: 16 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Email Address
                   </Text>
                   <TextInput
@@ -2197,7 +2159,7 @@ export default function MerchantDashboardScreen() {
                       backgroundColor: '#f8fafc',
                       borderWidth: 1,
                       borderColor: '#cbd5e1',
-                      borderRadius: 14,
+                      borderRadius: 12,
                       padding: 12,
                       fontSize: 14,
                       fontWeight: '600',
@@ -2213,7 +2175,7 @@ export default function MerchantDashboardScreen() {
                   onPress={handleSaveStorefront}
                   style={{
                     backgroundColor: '#ea580c',
-                    paddingVertical: 15,
+                    paddingVertical: 16,
                     borderRadius: 16,
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -2222,7 +2184,7 @@ export default function MerchantDashboardScreen() {
                   {savingShop ? (
                     <ActivityIndicator size="small" color="#ffffff" />
                   ) : (
-                    <Text style={{ fontSize: 15, fontWeight: '800', color: '#ffffff' }}>
+                    <Text style={{ fontSize: 16, fontWeight: '800', color: '#ffffff' }}>
                       Save Storefront Changes
                     </Text>
                   )}
@@ -2235,10 +2197,10 @@ export default function MerchantDashboardScreen() {
 
       {/* MODAL: ADD PRODUCT */}
       <Modal visible={addProductModalOpen} transparent animationType="fade">
-        <View style={{ flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.65)', justifyContent: 'center', alignItems: 'center', padding: 20 }}>
-          <View style={{ backgroundColor: '#ffffff', borderRadius: 24, padding: 20, width: '100%', maxWidth: 400 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
-              <Text style={{ fontSize: 17, fontWeight: '900', color: '#0f172a' }}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.65)', justifyContent: 'center', alignItems: 'center', padding: 16 }}>
+          <View style={{ backgroundColor: '#ffffff', borderRadius: 16, padding: 16, width: '100%', maxWidth: 400 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+              <Text style={{ fontSize: 16, fontWeight: '900', color: '#0f172a' }}>
                 Add New Catalog Product
               </Text>
               <TouchableOpacity onPress={() => setAddProductModalOpen(false)}>
@@ -2266,15 +2228,15 @@ export default function MerchantDashboardScreen() {
             />
 
             {/* Product Image Selector (Camera & Gallery) */}
-            <View style={{ marginBottom: 14 }}>
-              <Text style={{ fontSize: 12, fontWeight: '700', color: '#475569', marginBottom: 6 }}>
+            <View style={{ marginBottom: 12 }}>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: '#475569', marginBottom: 8 }}>
                 Product Photo <Text style={{ color: '#ef4444' }}>*</Text>
               </Text>
 
               {prodImage ? (
                 <View
                   style={{
-                    borderRadius: 14,
+                    borderRadius: 12,
                     overflow: 'hidden',
                     borderWidth: 1.5,
                     borderColor: '#ea580c',
@@ -2299,8 +2261,8 @@ export default function MerchantDashboardScreen() {
                       top: 8,
                       right: 8,
                       backgroundColor: 'rgba(15, 23, 42, 0.75)',
-                      padding: 6,
-                      borderRadius: 20,
+                      padding: 8,
+                      borderRadius: 16,
                     }}
                   >
                     <X size={14} color="#ffffff" />
@@ -2312,18 +2274,18 @@ export default function MerchantDashboardScreen() {
                       left: 8,
                       backgroundColor: 'rgba(15, 23, 42, 0.75)',
                       paddingHorizontal: 8,
-                      paddingVertical: 3,
+                      paddingVertical: 4,
                       borderRadius: 12,
                     }}
                   >
-                    <Text style={{ fontSize: 10, fontWeight: '700', color: '#ffffff' }}>
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: '#ffffff' }}>
                       Photo Selected ✓
                     </Text>
                   </View>
                 </View>
               ) : null}
 
-              <View style={{ flexDirection: 'row', gap: 10 }}>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
                 {/* Take with Camera */}
                 <TouchableOpacity
                   activeOpacity={0.7}
@@ -2334,13 +2296,13 @@ export default function MerchantDashboardScreen() {
                     flexDirection: 'row',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    paddingVertical: 11,
+                    paddingVertical: 12,
                     paddingHorizontal: 12,
                     borderRadius: 12,
                     backgroundColor: '#fff7ed',
                     borderWidth: 1.5,
                     borderColor: '#fed7aa',
-                    gap: 6,
+                    gap: 8,
                   }}
                 >
                   <Camera size={16} color="#ea580c" />
@@ -2359,13 +2321,13 @@ export default function MerchantDashboardScreen() {
                     flexDirection: 'row',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    paddingVertical: 11,
+                    paddingVertical: 12,
                     paddingHorizontal: 12,
                     borderRadius: 12,
                     backgroundColor: '#eff6ff',
                     borderWidth: 1.5,
                     borderColor: '#bfdbfe',
-                    gap: 6,
+                    gap: 8,
                   }}
                 >
                   <ImageIcon size={16} color="#2563eb" />
@@ -2375,21 +2337,21 @@ export default function MerchantDashboardScreen() {
                 </TouchableOpacity>
               </View>
               {pickingProdImage && (
-                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 6 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 8 }}>
                   <ActivityIndicator size="small" color="#ea580c" />
-                  <Text style={{ fontSize: 11, color: '#64748b', marginLeft: 6 }}>Loading image...</Text>
+                  <Text style={{ fontSize: 12, color: '#64748b', marginLeft: 8 }}>Loading image...</Text>
                 </View>
               )}
             </View>
 
-            <View style={{ flexDirection: 'row', gap: 10, marginBottom: 18 }}>
+            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 16 }}>
               <TextInput
                 value={prodUnit}
                 onChangeText={setProdUnit}
                 placeholder="Unit (piece, kg)"
                 placeholderTextColor="#94a3b8"
                 maxLength={15}
-                style={{ flex: 1, backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 13, fontWeight: '600' }}
+                style={{ flex: 1, backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 14, fontWeight: '600' }}
               />
               <TextInput
                 value={prodStock}
@@ -2398,7 +2360,7 @@ export default function MerchantDashboardScreen() {
                 keyboardType="numeric"
                 placeholderTextColor="#94a3b8"
                 maxLength={6}
-                style={{ flex: 1, backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 13, fontWeight: '600' }}
+                style={{ flex: 1, backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 14, fontWeight: '600' }}
               />
             </View>
 
@@ -2406,7 +2368,7 @@ export default function MerchantDashboardScreen() {
               activeOpacity={0.85}
               disabled={addingProduct}
               onPress={handleAddProduct}
-              style={{ backgroundColor: '#ea580c', paddingVertical: 14, borderRadius: 14, alignItems: 'center' }}
+              style={{ backgroundColor: '#ea580c', paddingVertical: 16, borderRadius: 12, alignItems: 'center' }}
             >
               {addingProduct ? (
                 <ActivityIndicator size="small" color="#ffffff" />
@@ -2432,22 +2394,22 @@ export default function MerchantDashboardScreen() {
                 backgroundColor: '#ffffff',
                 borderTopLeftRadius: 30,
                 borderTopRightRadius: 30,
-                padding: 20, paddingBottom: 20 + BOTTOM,
+                padding: 16, paddingBottom: 20 + BOTTOM,
                 maxHeight: '90%',
               }}
             >
               {/* Header */}
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
                 <View>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <Text style={{ fontSize: 18, fontWeight: '900', color: '#0f172a' }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <Text style={{ fontSize: 16, fontWeight: '900', color: '#0f172a' }}>
                       Publish Deal & Offer
                     </Text>
-                    <View style={{ backgroundColor: '#fef3c7', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 8 }}>
-                      <Text style={{ fontSize: 10, fontWeight: '800', color: '#d97706' }}>BROADCAST</Text>
+                    <View style={{ backgroundColor: '#fef3c7', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 }}>
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: '#d97706' }}>BROADCAST</Text>
                     </View>
                   </View>
-                  <Text style={{ fontSize: 11, fontWeight: '500', color: '#64748b', marginTop: 2 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '500', color: '#64748b', marginTop: 4 }}>
                     Broadcasts a real-time notification to all app users
                   </Text>
                 </View>
@@ -2461,8 +2423,8 @@ export default function MerchantDashboardScreen() {
 
               <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
                 {/* 1. Deal Title */}
-                <View style={{ marginBottom: 14 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                <View style={{ marginBottom: 12 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Offer Headline / Title *
                   </Text>
                   <TextInput
@@ -2471,13 +2433,13 @@ export default function MerchantDashboardScreen() {
                     placeholder="e.g. Flat 25% Off on All Grocery & Essentials"
                     placeholderTextColor="#94a3b8"
                     maxLength={60}
-                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 13, fontWeight: '600', color: '#0f172a' }}
+                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 14, fontWeight: '600', color: '#0f172a' }}
                   />
                 </View>
 
                 {/* 2. Discount Badge & Chips */}
-                <View style={{ marginBottom: 14 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                <View style={{ marginBottom: 12 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Discount Badge / Offer *
                   </Text>
                   <TextInput
@@ -2486,10 +2448,10 @@ export default function MerchantDashboardScreen() {
                     placeholder="e.g. 25% OFF, BUY 1 GET 1, FLAT ₹50 OFF"
                     placeholderTextColor="#94a3b8"
                     maxLength={30}
-                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 13, fontWeight: '700', color: '#d97706', marginBottom: 8 }}
+                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 14, fontWeight: '700', color: '#d97706', marginBottom: 8 }}
                   />
                   {/* Preset Discount Chips */}
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
                     {['10% OFF', '20% OFF', '25% OFF', '30% OFF', '50% OFF', 'BUY 1 GET 1', 'FLAT ₹50 OFF', 'FREE DELIVERY'].map((preset) => (
                       <TouchableOpacity
                         key={preset}
@@ -2499,14 +2461,14 @@ export default function MerchantDashboardScreen() {
                           backgroundColor: dealDiscount === preset ? '#d97706' : '#fffbeb',
                           borderColor: dealDiscount === preset ? '#d97706' : '#fde68a',
                           borderWidth: 1,
-                          paddingHorizontal: 10,
-                          paddingVertical: 5,
+                          paddingHorizontal: 12,
+                          paddingVertical: 4,
                           borderRadius: 8,
                         }}
                       >
                         <Text
                           style={{
-                            fontSize: 11,
+                            fontSize: 12,
                             fontWeight: '700',
                             color: dealDiscount === preset ? '#ffffff' : '#92400e',
                           }}
@@ -2519,8 +2481,8 @@ export default function MerchantDashboardScreen() {
                 </View>
 
                 {/* 3. Validity / Expiry & Chips */}
-                <View style={{ marginBottom: 14 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                <View style={{ marginBottom: 12 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Validity Period
                   </Text>
                   <TextInput
@@ -2529,10 +2491,10 @@ export default function MerchantDashboardScreen() {
                     placeholder="e.g. Valid till Sunday / Limited time offer"
                     placeholderTextColor="#94a3b8"
                     maxLength={40}
-                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 13, fontWeight: '600', color: '#0f172a', marginBottom: 8 }}
+                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 14, fontWeight: '600', color: '#0f172a', marginBottom: 8 }}
                   />
                   {/* Preset Validity Chips */}
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
                     {['Today Only', 'This Weekend', 'Valid till Sunday', 'Valid till month end', 'Limited time offer'].map((preset) => (
                       <TouchableOpacity
                         key={preset}
@@ -2542,14 +2504,14 @@ export default function MerchantDashboardScreen() {
                           backgroundColor: dealValidUntil === preset ? '#0284c7' : '#f0f9ff',
                           borderColor: dealValidUntil === preset ? '#0284c7' : '#bae6fd',
                           borderWidth: 1,
-                          paddingHorizontal: 10,
-                          paddingVertical: 5,
+                          paddingHorizontal: 12,
+                          paddingVertical: 4,
                           borderRadius: 8,
                         }}
                       >
                         <Text
                           style={{
-                            fontSize: 11,
+                            fontSize: 12,
                             fontWeight: '700',
                             color: dealValidUntil === preset ? '#ffffff' : '#0369a1',
                           }}
@@ -2562,8 +2524,8 @@ export default function MerchantDashboardScreen() {
                 </View>
 
                 {/* 4. Category selector */}
-                <View style={{ marginBottom: 14 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                <View style={{ marginBottom: 12 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Category
                   </Text>
                   <TextInput
@@ -2572,9 +2534,9 @@ export default function MerchantDashboardScreen() {
                     placeholder="e.g. Shopping, Grocery, Electronics, Services"
                     placeholderTextColor="#94a3b8"
                     maxLength={30}
-                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 13, fontWeight: '600', color: '#0f172a', marginBottom: 8 }}
+                    style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, padding: 12, fontSize: 14, fontWeight: '600', color: '#0f172a', marginBottom: 8 }}
                   />
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
                     {['Shopping', 'Grocery', 'Electronics', 'Services', 'Food', 'Salon', 'Transport'].map((cat) => (
                       <TouchableOpacity
                         key={cat}
@@ -2584,14 +2546,14 @@ export default function MerchantDashboardScreen() {
                           backgroundColor: (dealCategory || shop?.category) === cat ? '#7c3aed' : '#faf5ff',
                           borderColor: (dealCategory || shop?.category) === cat ? '#7c3aed' : '#e9d5ff',
                           borderWidth: 1,
-                          paddingHorizontal: 10,
-                          paddingVertical: 5,
+                          paddingHorizontal: 12,
+                          paddingVertical: 4,
                           borderRadius: 8,
                         }}
                       >
                         <Text
                           style={{
-                            fontSize: 11,
+                            fontSize: 12,
                             fontWeight: '700',
                             color: (dealCategory || shop?.category) === cat ? '#ffffff' : '#6b21a8',
                           }}
@@ -2604,14 +2566,14 @@ export default function MerchantDashboardScreen() {
                 </View>
 
                 {/* 5. Deal Photo Selector */}
-                <View style={{ marginBottom: 14 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '700', color: '#475569', marginBottom: 6 }}>
-                    Offer Promotional Photo <Text style={{ color: '#94a3b8', fontWeight: '500' }}>(Optional)</Text>
+                <View style={{ marginBottom: 12 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: '#475569', marginBottom: 8 }}>
+                    Offer Promotional Photo <Text style={{ color: '#64748b', fontWeight: '500' }}>(Optional)</Text>
                   </Text>
                   {dealImage ? (
                     <View
                       style={{
-                        borderRadius: 14,
+                        borderRadius: 12,
                         overflow: 'hidden',
                         borderWidth: 1.5,
                         borderColor: '#d97706',
@@ -2636,8 +2598,8 @@ export default function MerchantDashboardScreen() {
                           top: 8,
                           right: 8,
                           backgroundColor: 'rgba(15, 23, 42, 0.75)',
-                          padding: 6,
-                          borderRadius: 20,
+                          padding: 8,
+                          borderRadius: 16,
                         }}
                       >
                         <X size={14} color="#ffffff" />
@@ -2649,18 +2611,18 @@ export default function MerchantDashboardScreen() {
                           left: 8,
                           backgroundColor: 'rgba(15, 23, 42, 0.75)',
                           paddingHorizontal: 8,
-                          paddingVertical: 3,
+                          paddingVertical: 4,
                           borderRadius: 12,
                         }}
                       >
-                        <Text style={{ fontSize: 10, fontWeight: '700', color: '#ffffff' }}>
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: '#ffffff' }}>
                           Offer Photo Selected ✓
                         </Text>
                       </View>
                     </View>
                   ) : null}
 
-                  <View style={{ flexDirection: 'row', gap: 10 }}>
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
                     <TouchableOpacity
                       activeOpacity={0.7}
                       disabled={pickingDealImage}
@@ -2670,12 +2632,12 @@ export default function MerchantDashboardScreen() {
                         flexDirection: 'row',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        paddingVertical: 11,
+                        paddingVertical: 12,
                         borderRadius: 12,
                         backgroundColor: '#fffbeb',
                         borderWidth: 1.5,
                         borderColor: '#fde68a',
-                        gap: 6,
+                        gap: 8,
                       }}
                     >
                       <Camera size={16} color="#d97706" />
@@ -2693,12 +2655,12 @@ export default function MerchantDashboardScreen() {
                         flexDirection: 'row',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        paddingVertical: 11,
+                        paddingVertical: 12,
                         borderRadius: 12,
                         backgroundColor: '#eff6ff',
                         borderWidth: 1.5,
                         borderColor: '#bfdbfe',
-                        gap: 6,
+                        gap: 8,
                       }}
                     >
                       <ImageIcon size={16} color="#2563eb" />
@@ -2717,19 +2679,19 @@ export default function MerchantDashboardScreen() {
                     padding: 12,
                     borderWidth: 1,
                     borderColor: '#fde68a',
-                    marginBottom: 18,
+                    marginBottom: 16,
                   }}
                 >
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 }}>
                     <Bell size={14} color="#d97706" />
-                    <Text style={{ fontSize: 11, fontWeight: '800', color: '#92400e', textTransform: 'uppercase' }}>
+                    <Text style={{ fontSize: 12, fontWeight: '800', color: '#92400e', }}>
                       Citizen Notification Preview
                     </Text>
                   </View>
                   <Text style={{ fontSize: 12, fontWeight: '800', color: '#78350f' }}>
                     🎉 {dealDiscount.trim() || '20% OFF'} at {shop?.name || 'Your Store'}!
                   </Text>
-                  <Text style={{ fontSize: 11, color: '#92400e', marginTop: 2 }}>
+                  <Text style={{ fontSize: 12, color: '#92400e', marginTop: 4 }}>
                     {dealTitle.trim() || 'Special store discount offer'}! Valid: {dealValidUntil || 'Limited time'}. Check out Deals & Offers in CityLinks!
                   </Text>
                 </View>
@@ -2741,7 +2703,7 @@ export default function MerchantDashboardScreen() {
                   onPress={handleAddDeal}
                   style={{
                     backgroundColor: '#d97706',
-                    paddingVertical: 14,
+                    paddingVertical: 16,
                     borderRadius: 14,
                     alignItems: 'center',
                     shadowColor: '#d97706',
@@ -2767,7 +2729,7 @@ export default function MerchantDashboardScreen() {
 
       {/* CONFIRMATION CARD MODAL */}
       <Modal visible={deleteConfirmTarget !== null} transparent animationType="fade">
-        <View style={{ flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.65)', justifyContent: 'center', alignItems: 'center', padding: 20 }}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.65)', justifyContent: 'center', alignItems: 'center', padding: 16 }}>
           <View
             style={{
               backgroundColor: '#ffffff',
@@ -2801,12 +2763,12 @@ export default function MerchantDashboardScreen() {
             </View>
 
             {/* Title */}
-            <Text style={{ fontSize: 18, fontWeight: '900', color: '#0f172a', textAlign: 'center', marginBottom: 6 }}>
+            <Text style={{ fontSize: 16, fontWeight: '900', color: '#0f172a', textAlign: 'center', marginBottom: 8 }}>
               {deleteConfirmTarget?.type === 'product' ? 'Delete Product?' : 'Delete Deal & Offer?'}
             </Text>
 
             {/* Subtitle */}
-            <Text style={{ fontSize: 13, color: '#64748b', textAlign: 'center', lineHeight: 18, marginBottom: 16 }}>
+            <Text style={{ fontSize: 14, color: '#64748b', textAlign: 'center', lineHeight: 20, marginBottom: 16 }}>
               {deleteConfirmTarget?.type === 'product'
                 ? `Are you sure you want to delete "${deleteConfirmTarget?.title}"? It will be removed from your catalog.`
                 : `Are you sure you want to delete this offer? It will be removed from all listings in the Deals & Offers section and citizen notifications.`}
@@ -2821,23 +2783,23 @@ export default function MerchantDashboardScreen() {
                   padding: 12,
                   borderWidth: 1,
                   borderColor: '#fde68a',
-                  marginBottom: 20,
+                  marginBottom: 16,
                 }}
               >
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 }}>
                   <Tag size={13} color="#d97706" />
-                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#d97706' }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#d97706' }}>
                     {deleteConfirmTarget?.discount || 'SPECIAL OFFER'}
                   </Text>
                 </View>
-                <Text style={{ fontSize: 13, fontWeight: '800', color: '#78350f' }} numberOfLines={2}>
+                <Text style={{ fontSize: 14, fontWeight: '800', color: '#78350f' }} numberOfLines={2}>
                   {deleteConfirmTarget?.title}
                 </Text>
               </View>
             )}
 
             {/* Action Buttons */}
-            <View style={{ flexDirection: 'row', gap: 10 }}>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
               <TouchableOpacity
                 activeOpacity={0.8}
                 disabled={deletingDealId !== null}
@@ -2845,13 +2807,13 @@ export default function MerchantDashboardScreen() {
                 style={{
                   flex: 1,
                   backgroundColor: '#f1f5f9',
-                  borderRadius: 14,
-                  paddingVertical: 13,
+                  borderRadius: 12,
+                  paddingVertical: 12,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
-                <Text style={{ fontSize: 13, fontWeight: '700', color: '#475569' }}>
+                <Text style={{ fontSize: 14, fontWeight: '700', color: '#475569' }}>
                   Cancel
                 </Text>
               </TouchableOpacity>
@@ -2864,7 +2826,7 @@ export default function MerchantDashboardScreen() {
                   flex: 1,
                   backgroundColor: '#dc2626',
                   borderRadius: 14,
-                  paddingVertical: 13,
+                  paddingVertical: 12,
                   alignItems: 'center',
                   justifyContent: 'center',
                   shadowColor: '#dc2626',
@@ -2877,7 +2839,7 @@ export default function MerchantDashboardScreen() {
                 {deletingDealId !== null ? (
                   <ActivityIndicator size="small" color="#ffffff" />
                 ) : (
-                  <Text style={{ fontSize: 13, fontWeight: '800', color: '#ffffff' }}>
+                  <Text style={{ fontSize: 14, fontWeight: '800', color: '#ffffff' }}>
                     Yes, Delete
                   </Text>
                 )}
@@ -2908,10 +2870,10 @@ export default function MerchantDashboardScreen() {
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
               <View>
-                <Text style={{ fontSize: 17, fontWeight: '900', color: '#0f172a' }}>
+                <Text style={{ fontSize: 16, fontWeight: '900', color: '#0f172a' }}>
                   Update Storefront Photo
                 </Text>
-                <Text style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
+                <Text style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>
                   Visible on your shop header and Near By directory
                 </Text>
               </View>
@@ -2923,7 +2885,7 @@ export default function MerchantDashboardScreen() {
               </TouchableOpacity>
             </View>
 
-            <View style={{ gap: 10 }}>
+            <View style={{ gap: 8 }}>
               <TouchableOpacity
                 activeOpacity={0.8}
                 onPress={() => handlePickShopPhoto('camera')}
@@ -2931,19 +2893,19 @@ export default function MerchantDashboardScreen() {
                   backgroundColor: '#f8fafc',
                   borderWidth: 1,
                   borderColor: '#e2e8f0',
-                  borderRadius: 14,
-                  padding: 14,
+                  borderRadius: 12,
+                  padding: 16,
                   flexDirection: 'row',
                   alignItems: 'center',
                   gap: 12,
                 }}
               >
-                <View style={{ width: 40, height: 40, borderRadius: 10, backgroundColor: '#eff6ff', alignItems: 'center', justifyContent: 'center' }}>
+                <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: '#eff6ff', alignItems: 'center', justifyContent: 'center' }}>
                   <Camera size={20} color="#2563eb" />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={{ fontSize: 14, fontWeight: '800', color: '#0f172a' }}>Take New Photo</Text>
-                  <Text style={{ fontSize: 11, color: '#64748b' }}>Use camera to capture store entrance or sign</Text>
+                  <Text style={{ fontSize: 12, color: '#64748b' }}>Use camera to capture store entrance or sign</Text>
                 </View>
               </TouchableOpacity>
 
@@ -2954,19 +2916,19 @@ export default function MerchantDashboardScreen() {
                   backgroundColor: '#f8fafc',
                   borderWidth: 1,
                   borderColor: '#e2e8f0',
-                  borderRadius: 14,
-                  padding: 14,
+                  borderRadius: 12,
+                  padding: 16,
                   flexDirection: 'row',
                   alignItems: 'center',
                   gap: 12,
                 }}
               >
-                <View style={{ width: 40, height: 40, borderRadius: 10, backgroundColor: '#fef3c7', alignItems: 'center', justifyContent: 'center' }}>
+                <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: '#fef3c7', alignItems: 'center', justifyContent: 'center' }}>
                   <ImageIcon size={20} color="#d97706" />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={{ fontSize: 14, fontWeight: '800', color: '#0f172a' }}>Choose from Gallery</Text>
-                  <Text style={{ fontSize: 11, color: '#64748b' }}>Select existing photo from your phone</Text>
+                  <Text style={{ fontSize: 12, color: '#64748b' }}>Select existing photo from your phone</Text>
                 </View>
               </TouchableOpacity>
 
@@ -2978,19 +2940,19 @@ export default function MerchantDashboardScreen() {
                     backgroundColor: '#fff1f2',
                     borderWidth: 1,
                     borderColor: '#fecdd3',
-                    borderRadius: 14,
-                    padding: 14,
+                    borderRadius: 12,
+                    padding: 16,
                     flexDirection: 'row',
                     alignItems: 'center',
                     gap: 12,
                   }}
                 >
-                  <View style={{ width: 40, height: 40, borderRadius: 10, backgroundColor: '#fee2e2', alignItems: 'center', justifyContent: 'center' }}>
+                  <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: '#fee2e2', alignItems: 'center', justifyContent: 'center' }}>
                     <Trash2 size={20} color="#e11d48" />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={{ fontSize: 14, fontWeight: '800', color: '#e11d48' }}>Remove Custom Photo</Text>
-                    <Text style={{ fontSize: 11, color: '#9f1239' }}>Reset to category default cover image</Text>
+                    <Text style={{ fontSize: 12, color: '#9f1239' }}>Reset to category default cover image</Text>
                   </View>
                 </TouchableOpacity>
               )}
@@ -3005,10 +2967,10 @@ export default function MerchantDashboardScreen() {
           style={{ flex: 1 }}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          <View style={{ flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.65)', justifyContent: 'center', alignItems: 'center', padding: 20 }}>
-            <View style={{ backgroundColor: '#ffffff', borderRadius: 24, padding: 20, width: '100%', maxWidth: 420, maxHeight: '88%' }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
-                <Text style={{ fontSize: 17, fontWeight: '900', color: '#0f172a' }}>
+          <View style={{ flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.65)', justifyContent: 'center', alignItems: 'center', padding: 16 }}>
+            <View style={{ backgroundColor: '#ffffff', borderRadius: 16, padding: 16, width: '100%', maxWidth: 420, maxHeight: '88%' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+                <Text style={{ fontSize: 16, fontWeight: '900', color: '#0f172a' }}>
                   Edit Product & Photo
                 </Text>
                 <TouchableOpacity onPress={() => setEditProductModalOpen(false)}>
@@ -3016,16 +2978,16 @@ export default function MerchantDashboardScreen() {
                 </TouchableOpacity>
               </View>
 
-              <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 10 }}>
+              <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 12 }}>
                 {/* Product Photo Picker */}
-                <View style={{ marginBottom: 14 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                <View style={{ marginBottom: 12 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Product Image
                   </Text>
                   <View
                     style={{
                       height: 120,
-                      borderRadius: 14,
+                      borderRadius: 12,
                       overflow: 'hidden',
                       backgroundColor: '#f1f5f9',
                       borderWidth: 1,
@@ -3046,7 +3008,7 @@ export default function MerchantDashboardScreen() {
                         flexDirection: 'row',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        gap: 10,
+                        gap: 8,
                       }}
                     >
                       <TouchableOpacity
@@ -3056,15 +3018,15 @@ export default function MerchantDashboardScreen() {
                         style={{
                           backgroundColor: '#ffffff',
                           paddingHorizontal: 12,
-                          paddingVertical: 7,
+                          paddingVertical: 8,
                           borderRadius: 20,
                           flexDirection: 'row',
                           alignItems: 'center',
-                          gap: 5,
+                          gap: 4,
                         }}
                       >
                         <Camera size={13} color="#0f172a" />
-                        <Text style={{ fontSize: 11, fontWeight: '800', color: '#0f172a' }}>Camera</Text>
+                        <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a' }}>Camera</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
                         activeOpacity={0.85}
@@ -3073,15 +3035,15 @@ export default function MerchantDashboardScreen() {
                         style={{
                           backgroundColor: '#ffffff',
                           paddingHorizontal: 12,
-                          paddingVertical: 7,
+                          paddingVertical: 8,
                           borderRadius: 20,
                           flexDirection: 'row',
                           alignItems: 'center',
-                          gap: 5,
+                          gap: 4,
                         }}
                       >
                         <ImageIcon size={13} color="#0f172a" />
-                        <Text style={{ fontSize: 11, fontWeight: '800', color: '#0f172a' }}>Gallery</Text>
+                        <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a' }}>Gallery</Text>
                       </TouchableOpacity>
                     </View>
                   </View>
@@ -3089,7 +3051,7 @@ export default function MerchantDashboardScreen() {
 
                 {/* Name */}
                 <View style={{ marginBottom: 12 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Product Name *
                   </Text>
                   <TextInput
@@ -3102,7 +3064,7 @@ export default function MerchantDashboardScreen() {
                       borderWidth: 1,
                       borderColor: '#cbd5e1',
                       borderRadius: 12,
-                      padding: 10,
+                      padding: 12,
                       fontSize: 14,
                       color: '#0f172a',
                     }}
@@ -3110,9 +3072,9 @@ export default function MerchantDashboardScreen() {
                 </View>
 
                 {/* Price & Unit */}
-                <View style={{ flexDirection: 'row', gap: 10, marginBottom: 12 }}>
+                <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
                   <View style={{ flex: 1 }}>
-                    <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                    <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                       Price (₹) *
                     </Text>
                     <TextInput
@@ -3126,14 +3088,14 @@ export default function MerchantDashboardScreen() {
                         borderWidth: 1,
                         borderColor: '#cbd5e1',
                         borderRadius: 12,
-                        padding: 10,
+                        padding: 12,
                         fontSize: 14,
                         color: '#0f172a',
                       }}
                     />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                    <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                       Unit (kg/pc)
                     </Text>
                     <TextInput
@@ -3146,7 +3108,7 @@ export default function MerchantDashboardScreen() {
                         borderWidth: 1,
                         borderColor: '#cbd5e1',
                         borderRadius: 12,
-                        padding: 10,
+                        padding: 12,
                         fontSize: 14,
                         color: '#0f172a',
                       }}
@@ -3156,7 +3118,7 @@ export default function MerchantDashboardScreen() {
 
                 {/* Stock */}
                 <View style={{ marginBottom: 12 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Stock Quantity
                   </Text>
                   <TextInput
@@ -3170,7 +3132,7 @@ export default function MerchantDashboardScreen() {
                       borderWidth: 1,
                       borderColor: '#cbd5e1',
                       borderRadius: 12,
-                      padding: 10,
+                      padding: 12,
                       fontSize: 14,
                       color: '#0f172a',
                     }}
@@ -3179,7 +3141,7 @@ export default function MerchantDashboardScreen() {
 
                 {/* Description */}
                 <View style={{ marginBottom: 16 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Description (Optional)
                   </Text>
                   <TextInput
@@ -3193,8 +3155,8 @@ export default function MerchantDashboardScreen() {
                       borderWidth: 1,
                       borderColor: '#cbd5e1',
                       borderRadius: 12,
-                      padding: 10,
-                      fontSize: 13,
+                      padding: 12,
+                      fontSize: 14,
                       color: '#0f172a',
                       minHeight: 50,
                     }}
@@ -3207,8 +3169,8 @@ export default function MerchantDashboardScreen() {
                   onPress={handleSaveProductEdit}
                   style={{
                     backgroundColor: '#2563eb',
-                    paddingVertical: 13,
-                    borderRadius: 14,
+                    paddingVertical: 12,
+                    borderRadius: 12,
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
@@ -3239,16 +3201,16 @@ export default function MerchantDashboardScreen() {
                 backgroundColor: '#ffffff',
                 borderTopLeftRadius: 30,
                 borderTopRightRadius: 30,
-                padding: 20, paddingBottom: 20 + BOTTOM,
+                padding: 16, paddingBottom: 20 + BOTTOM,
                 maxHeight: '90%',
               }}
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
                 <View>
-                  <Text style={{ fontSize: 18, fontWeight: '900', color: '#0f172a' }}>
+                  <Text style={{ fontSize: 16, fontWeight: '900', color: '#0f172a' }}>
                     Edit Deal & Offer Photo
                   </Text>
-                  <Text style={{ fontSize: 11, fontWeight: '500', color: '#64748b' }}>
+                  <Text style={{ fontSize: 12, fontWeight: '500', color: '#64748b' }}>
                     Update offer banner, discount, and details
                   </Text>
                 </View>
@@ -3260,16 +3222,16 @@ export default function MerchantDashboardScreen() {
                 </TouchableOpacity>
               </View>
 
-              <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 20 }}>
+              <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 16 }}>
                 {/* Deal Image Picker */}
-                <View style={{ marginBottom: 14 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
-                    Deal Banner Photo <Text style={{ color: '#94a3b8', fontWeight: '500' }}>(Optional)</Text>
+                <View style={{ marginBottom: 12 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
+                    Deal Banner Photo <Text style={{ color: '#64748b', fontWeight: '500' }}>(Optional)</Text>
                   </Text>
                   <View
                     style={{
                       height: 125,
-                      borderRadius: 14,
+                      borderRadius: 12,
                       overflow: 'hidden',
                       backgroundColor: '#f1f5f9',
                       borderWidth: 1,
@@ -3299,7 +3261,7 @@ export default function MerchantDashboardScreen() {
                         flexDirection: 'row',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        gap: 10,
+                        gap: 8,
                       }}
                     >
                       <TouchableOpacity
@@ -3309,15 +3271,15 @@ export default function MerchantDashboardScreen() {
                         style={{
                           backgroundColor: '#ffffff',
                           paddingHorizontal: 12,
-                          paddingVertical: 7,
+                          paddingVertical: 8,
                           borderRadius: 20,
                           flexDirection: 'row',
                           alignItems: 'center',
-                          gap: 5,
+                          gap: 4,
                         }}
                       >
                         <Camera size={13} color="#0f172a" />
-                        <Text style={{ fontSize: 11, fontWeight: '800', color: '#0f172a' }}>Camera</Text>
+                        <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a' }}>Camera</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
                         activeOpacity={0.85}
@@ -3326,15 +3288,15 @@ export default function MerchantDashboardScreen() {
                         style={{
                           backgroundColor: '#ffffff',
                           paddingHorizontal: 12,
-                          paddingVertical: 7,
+                          paddingVertical: 8,
                           borderRadius: 20,
                           flexDirection: 'row',
                           alignItems: 'center',
-                          gap: 5,
+                          gap: 4,
                         }}
                       >
                         <ImageIcon size={13} color="#0f172a" />
-                        <Text style={{ fontSize: 11, fontWeight: '800', color: '#0f172a' }}>Gallery</Text>
+                        <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a' }}>Gallery</Text>
                       </TouchableOpacity>
                       {editDealImage && (
                         <TouchableOpacity
@@ -3343,8 +3305,8 @@ export default function MerchantDashboardScreen() {
                           onPress={() => setEditDealImage(null)}
                           style={{
                             backgroundColor: '#fee2e2',
-                            paddingHorizontal: 10,
-                            paddingVertical: 7,
+                            paddingHorizontal: 12,
+                            paddingVertical: 8,
                             borderRadius: 20,
                             flexDirection: 'row',
                             alignItems: 'center',
@@ -3352,7 +3314,7 @@ export default function MerchantDashboardScreen() {
                           }}
                         >
                           <Trash2 size={12} color="#dc2626" />
-                          <Text style={{ fontSize: 11, fontWeight: '800', color: '#dc2626' }}>Remove</Text>
+                          <Text style={{ fontSize: 12, fontWeight: '800', color: '#dc2626' }}>Remove</Text>
                         </TouchableOpacity>
                       )}
                     </View>
@@ -3361,7 +3323,7 @@ export default function MerchantDashboardScreen() {
 
                 {/* Offer Headline */}
                 <View style={{ marginBottom: 12 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Deal Title *
                   </Text>
                   <TextInput
@@ -3374,7 +3336,7 @@ export default function MerchantDashboardScreen() {
                       borderWidth: 1,
                       borderColor: '#cbd5e1',
                       borderRadius: 12,
-                      padding: 10,
+                      padding: 12,
                       fontSize: 14,
                       color: '#0f172a',
                     }}
@@ -3383,7 +3345,7 @@ export default function MerchantDashboardScreen() {
 
                 {/* Discount Badge */}
                 <View style={{ marginBottom: 12 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Discount Badge Tag *
                   </Text>
                   <TextInput
@@ -3396,7 +3358,7 @@ export default function MerchantDashboardScreen() {
                       borderWidth: 1,
                       borderColor: '#cbd5e1',
                       borderRadius: 12,
-                      padding: 10,
+                      padding: 12,
                       fontSize: 14,
                       color: '#0f172a',
                     }}
@@ -3405,7 +3367,7 @@ export default function MerchantDashboardScreen() {
 
                 {/* Validity */}
                 <View style={{ marginBottom: 16 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 6 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>
                     Valid Till
                   </Text>
                   <TextInput
@@ -3418,7 +3380,7 @@ export default function MerchantDashboardScreen() {
                       borderWidth: 1,
                       borderColor: '#cbd5e1',
                       borderRadius: 12,
-                      padding: 10,
+                      padding: 12,
                       fontSize: 14,
                       color: '#0f172a',
                     }}
@@ -3431,7 +3393,7 @@ export default function MerchantDashboardScreen() {
                   onPress={handleSaveDealEdit}
                   style={{
                     backgroundColor: '#d97706',
-                    paddingVertical: 14,
+                    paddingVertical: 16,
                     borderRadius: 16,
                     alignItems: 'center',
                     justifyContent: 'center',

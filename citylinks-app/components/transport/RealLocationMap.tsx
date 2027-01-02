@@ -36,8 +36,8 @@ interface RealLocationMapProps {
   dropAddress: string;
   liveVehicles?: LiveVehicleItem[];
   cityName?: string;
-  step?: 'HOME' | 'DRIVER_ACCEPTED' | 'ONGOING_RIDE';
-  carProgress?: number;
+  /** The one vehicle is the passenger's own driver: the map keeps it in view */
+  follow?: boolean;
   distanceKm?: number;
   onStabilize?: () => void;
   style?: any;
@@ -53,8 +53,7 @@ export const RealLocationMap: React.FC<RealLocationMapProps> = ({
   dropAddress,
   liveVehicles = [],
   cityName = 'Current Location',
-  step = 'HOME',
-  carProgress = 0.3,
+  follow = false,
   distanceKm,
   onStabilize,
   style,
@@ -241,7 +240,7 @@ export const RealLocationMap: React.FC<RealLocationMapProps> = ({
           // 2. Real-time Vehicles from Database
           // Called from the app, so that new positions do not load the whole map again
           var shown = L.layerGroup().addTo(map);
-          window.setVehicles = function (list) {
+          window.setVehicles = function (list, follow) {
           shown.clearLayers();
           list.forEach(function(v) {
             var rot = v.heading || 45;
@@ -272,6 +271,8 @@ export const RealLocationMap: React.FC<RealLocationMapProps> = ({
 
             marker.bindPopup(popupContent);
           });
+          var car = follow && list[0] && [list[0].latitude, list[0].longitude];
+          if (car && !map.getBounds().pad(-0.1).contains(car)) map.fitBounds([car, [${pLat}, ${pLng}]], { padding: [60, 60], maxZoom: 16 });
           };
 
           // 3. Drop Point & Real Navigation Route (When user enters destination)
@@ -361,8 +362,8 @@ export const RealLocationMap: React.FC<RealLocationMapProps> = ({
   const [loads, setLoads] = useState(0);
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    if (loads) webViewRef.current?.injectJavaScript(`if (window.setVehicles) setVehicles(${JSON.stringify(liveVehicles)}); true;`);
-  }, [loads, liveVehicles]);
+    if (loads) webViewRef.current?.injectJavaScript(`if (window.setVehicles) setVehicles(${JSON.stringify(liveVehicles)}, ${follow}); true;`);
+  }, [loads, liveVehicles, follow]);
   useEffect(() => {
     const timer = setTimeout(() => setReady(true), 15_000); // a tile that never comes
     return () => clearTimeout(timer);

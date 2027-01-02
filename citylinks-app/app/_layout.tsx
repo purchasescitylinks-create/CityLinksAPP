@@ -22,6 +22,7 @@ import SplashScreenView from '../components/SplashScreenView';
 import NoInternetModal from '../components/NoInternetModal';
 import { LiveNotificationBanner } from '../components/LiveNotificationBanner';
 import { AppUpdateModal } from '../components/AppUpdateModal';
+import '../services/shareLocation'; // its background task has to be known before the app draws
 
 function RootContent() {
   const { isAppReady } = useApp();

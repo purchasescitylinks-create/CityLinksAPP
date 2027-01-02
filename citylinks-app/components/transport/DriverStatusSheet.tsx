@@ -1,4 +1,4 @@
-import React, { useRef, useState, useEffect } from 'react';
+import React, { useCallback, useRef, useState, useEffect } from 'react';
 import { BOTTOM } from '../../utils/insets';
 import {
   View,
@@ -34,11 +34,17 @@ import { CANCEL_RULE, RIDE_STEPS } from '../../services/rides';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
+// With a driver on the way: the map stays free to see the car
+const LOW_HEIGHT = Math.round(SCREEN_HEIGHT * 0.3);
+
 // Default resting stage
 const COLLAPSED_HEIGHT = Math.round(SCREEN_HEIGHT * 0.58);
 
 // When pulled up, it goes right up till below the destination entering section
 const EXPANDED_HEIGHT = Math.round(SCREEN_HEIGHT * 0.84);
+
+const STAGES = [LOW_HEIGHT, COLLAPSED_HEIGHT, EXPANDED_HEIGHT];
+const HINTS = ['Pull up for the code and details', 'Pull up for full details', 'Pull down to collapse'];
 
 export type RideBookingStatus =
   | 'IDLE'
@@ -108,20 +114,21 @@ export const DriverStatusSheet: React.FC<DriverStatusSheetProps> = ({
 }) => {
   // Animated height for pull-up & pull-down
   const animatedHeight = useRef(new Animated.Value(COLLAPSED_HEIGHT)).current;
-  const isExpandedRef = useRef(false);
-  const [isExpandedState, setIsExpandedState] = useState(false);
+  const stageRef = useRef(1);
+  const [stage, setStage] = useState(1);
 
-  // Snap to expanded or collapsed stage
-  const snapTo = (toExpanded: boolean) => {
-    isExpandedRef.current = toExpanded;
-    setIsExpandedState(toExpanded);
+  const snapTo = useCallback((to: number) => {
+    stageRef.current = Math.max(0, Math.min(STAGES.length - 1, to));
+    setStage(stageRef.current);
     Animated.spring(animatedHeight, {
-      toValue: toExpanded ? EXPANDED_HEIGHT : COLLAPSED_HEIGHT,
+      toValue: STAGES[stageRef.current],
       useNativeDriver: false,
       friction: 8,
       tension: 40,
     }).start();
-  };
+  }, [animatedHeight]);
+
+  useEffect(() => { if (bookingStatus === 'ACCEPTED') snapTo(0); }, [bookingStatus, snapTo]);
 
   // PanResponder on the gray bar & drag area
   const panResponder = useRef(
@@ -129,21 +136,20 @@ export const DriverStatusSheet: React.FC<DriverStatusSheetProps> = ({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: (_, gesture) => Math.abs(gesture.dy) > 5,
       onPanResponderMove: (_, gesture) => {
-        const startHeight = isExpandedRef.current ? EXPANDED_HEIGHT : COLLAPSED_HEIGHT;
-        const newHeight = startHeight - gesture.dy;
-        if (newHeight >= COLLAPSED_HEIGHT - 30 && newHeight <= EXPANDED_HEIGHT + 20) {
+        const newHeight = STAGES[stageRef.current] - gesture.dy;
+        if (newHeight >= LOW_HEIGHT - 30 && newHeight <= EXPANDED_HEIGHT + 20) {
           animatedHeight.setValue(newHeight);
         }
       },
       onPanResponderRelease: (_, gesture) => {
         if (gesture.dy < -25 || gesture.vy < -0.5) {
-          snapTo(true);
+          snapTo(stageRef.current + 1);
         } else if (gesture.dy > 25 || gesture.vy > 0.5) {
-          snapTo(false);
+          snapTo(stageRef.current - 1);
         } else if (Math.abs(gesture.dy) < 8) {
-          snapTo(!isExpandedRef.current);
+          snapTo(stageRef.current === 2 ? 1 : stageRef.current + 1);
         } else {
-          snapTo(isExpandedRef.current);
+          snapTo(stageRef.current);
         }
       },
     })
@@ -162,13 +168,13 @@ export const DriverStatusSheet: React.FC<DriverStatusSheetProps> = ({
       <View {...panResponder.panHandlers} style={styles.dragHandleTouchArea}>
         <View style={styles.dragHandle} />
         <View style={styles.dragHintRow}>
-          {isExpandedState ? (
+          {stage === 2 ? (
             <ChevronDown size={14} color="#64748b" />
           ) : (
             <ChevronUp size={14} color="#64748b" />
           )}
           <Text style={styles.dragHintText}>
-            {isExpandedState ? 'Pull down to collapse' : 'Pull up for full details'}
+            {HINTS[stage]}
           </Text>
         </View>
       </View>

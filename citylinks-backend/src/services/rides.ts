@@ -2,11 +2,15 @@ import { Prisma, RideBooking } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { createAndSendNotification } from './notificationService';
 import { assignDriversSoon } from './deliveries';
+import { tellRide } from './live';
 
 /** Moves a ride on, but only from one of the given states. Two taps at once cannot both succeed. */
 export async function moveRide(id: string, from: string[], data: Prisma.RideBookingUpdateManyMutationInput) {
   const { count } = await prisma.rideBooking.updateMany({ where: { id, status: { in: from } }, data });
-  return count > 0 ? prisma.rideBooking.findUniqueOrThrow({ where: { id } }) : null;
+  if (!count) return null;
+  const ride = await prisma.rideBooking.findUniqueOrThrow({ where: { id } });
+  if (data.status) tellRide(id, ride.status);
+  return ride;
 }
 
 export const notifyPassenger = (booking: RideBooking, type: string, title: string, message: string) =>

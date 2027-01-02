@@ -12,6 +12,7 @@ import {
   Switch,
   Image,
   Linking,
+  AppState,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
@@ -61,6 +62,8 @@ import { comesBack, isClosed } from '../services/orders';
 import { queryCache } from '../utils/queryCache';
 import { AskSheet, Question } from '../components/orders/OrderParts';
 import { RideChat } from '../components/transport/RideChat';
+import { SHARED_STATES, allowLocation, shareLocation } from '../services/shareLocation';
+import { currentPosition } from '../services/location';
 import { AppRefreshControl } from '../components/ui/RefreshableScrollView';
 import { compressDocument } from '../utils/imageCompressor';
 import { uploadImageToCloudflare } from '../services/imageUpload';
@@ -355,8 +358,31 @@ export default function TransportDashboardScreen() {
     loadTrips();
   }, [loadDriverData, loadTrips]);
 
+  // The passenger sees the driver from accepting the ride to its end
+  const sharedRide = activeTrip && SHARED_STATES.includes(activeTrip.status) ? activeTrip.id as string : null;
+  const [hidden, setHidden] = useState(false);
+  const share = useCallback(async (ask: boolean) => {
+    if (sharedRide) setHidden(!(await shareLocation(sharedRide, ask)));
+  }, [sharedRide]);
+  useEffect(() => {
+    void share(true);
+    const back = AppState.addEventListener('change', (state) => { if (state === 'active') void share(false); }); // maybe from the phone's settings
+    return () => back.remove();
+  }, [share]);
+
   // Toggle Online / Offline
   const handleToggleOnline = async (newVal: boolean) => {
+    let place;
+    if (newVal) {
+      // Customers pick a driver near them. The website asks for it too.
+      setUpdatingOnline(true);
+      try {
+        place = await currentPosition();
+      } catch {
+        setUpdatingOnline(false);
+        return showError('Switch on GPS and allow the location for CityLinks, then go online', 'Location Needed');
+      }
+    }
     setIsOnline(newVal);
     setUpdatingOnline(true);
     setDriver((prev: any) => (prev ? { ...prev, isAvailable: newVal } : prev));
@@ -364,6 +390,7 @@ export default function TransportDashboardScreen() {
       const res = await apiClient.post('/transport/driver/toggle-online', {
         driverId: driver?.id,
         isAvailable: newVal,
+        ...place,
       });
       if (res.data?.success) {
         if (res.data?.driver) {
@@ -1101,6 +1128,13 @@ export default function TransportDashboardScreen() {
             <Text className="text-xs text-blue-100 mb-2" numberOfLines={1}>
               To: {activeTrip.destinationAddress}
             </Text>
+            {hidden ? (
+              <TouchableOpacity accessibilityRole="button" onPress={() => { if (sharedRide) void allowLocation(sharedRide).then((shown) => setHidden(!shown)); }} className="min-h-[44px] justify-center rounded-xl bg-white px-4 py-2 mb-3">
+                <Text className="text-xs font-bold text-rose-700">The passenger cannot see where you are. Press here and allow the precise location.</Text>
+              </TouchableOpacity>
+            ) : (
+              <Text className="text-xs text-blue-100 mb-3">The passenger sees where you are until the ride ends.</Text>
+            )}
 
             {/* Quick Actions: Call Passenger */}
             {activeTrip.userPhone && (

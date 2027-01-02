@@ -2,6 +2,8 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SplashScreen from 'expo-splash-screen';
 import { apiClient, onSessionEnded } from '../api/apiClient';
+import { endLive } from '../services/live';
+import { stopSharing } from '../services/shareLocation';
 import { countCart, moveGuestCart } from '../services/cart';
 import { registerForPushNotificationsAsync } from '../services/pushNotifications';
 
@@ -159,6 +161,13 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
   }, []);
 
   useEffect(() => onSessionEnded(logout), [logout]);
+
+  // Without a sign-in nobody is followed and no place is shared
+  useEffect(() => {
+    if (userToken) return;
+    stopSharing();
+    endLive();
+  }, [userToken]);
 
   useEffect(() => {
     const initializeAppData = async () => {

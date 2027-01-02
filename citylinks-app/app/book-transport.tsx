@@ -51,6 +51,9 @@ import { RealLocationMap, LiveVehicleItem } from '../components/transport/RealLo
 import { PickupDropCard } from '../components/transport/PickupDropCard';
 import { SavedPlaces } from '../components/transport/SavedPlaces';
 import { RideChat } from '../components/transport/RideChat';
+import { DriverDistance } from '../components/transport/DriverDistance';
+import { followRide, isLive, useDriverPlace } from '../services/live';
+import { SHARED_STATES } from '../services/shareLocation';
 import { PausedNotice } from '../components/PausedNotice';
 import { ActionButton, AskSheet, ProgressLine, Question, RateOrder, Sheet } from '../components/orders/OrderParts';
 import { currentPosition } from '../services/location';
@@ -229,9 +232,6 @@ export default function BookTransportScreen() {
   const [isDestinationReached, setIsDestinationReached] = useState<boolean>(false);
   const [isCompletingRide, setIsCompletingRide] = useState<boolean>(false);
 
-  // Driver simulation states
-  const [carProgress, setCarProgress] = useState<number>(0.3);
-
   const [cityModalVisible, setCityModalVisible] = useState<boolean>(false);
   const [citySearchQuery, setCitySearchQuery] = useState<string>('');
 
@@ -405,11 +405,12 @@ export default function BookTransportScreen() {
   useEffect(() => {
     fetchMyRides();
     const liveTimer = setInterval(() => {
+      if (isLive(activeBooking?.id)) return; // the news of the ride comes by itself
       fetchLiveVehicles();
       fetchMyRides();
     }, 8000);
     return () => clearInterval(liveTimer);
-  }, [fetchLiveVehicles, fetchMyRides]);
+  }, [fetchLiveVehicles, fetchMyRides, activeBooking?.id]);
 
   // Calculate Dynamic Distance & Fares (km x rate/km)
   const calculateRouteAndFares = useCallback(
@@ -599,7 +600,6 @@ export default function BookTransportScreen() {
       longitude: driver.longitude,
     });
 
-    setCarProgress(0.15);
     setIsRideSheetOpen(false);
     setCurrentStep('DRIVER_ACCEPTED');
   };
@@ -662,24 +662,27 @@ export default function BookTransportScreen() {
     }
   };
 
-  // Driver ongoing ride progress simulation
-  useEffect(() => {
-    let timer: any = null;
-    if (currentStep === 'ONGOING_RIDE') {
-      timer = setInterval(() => {
-        setCarProgress((prev) => (prev < 0.95 ? prev + 0.015 : 0.2));
-      }, 1200);
-    }
-    return () => {
-      if (timer) clearInterval(timer);
-    };
-  }, [currentStep]);
+  // Where the driver is, from accepting the ride to its end
+  const withDriver = !!activeBooking?.id && SHARED_STATES.includes(bookingStatus);
+  const driverPlace = useDriverPlace(withDriver ? activeBooking.id : null);
+  const ridePickup = (withDriver && pointOf(activeBooking.pickupLat, activeBooking.pickupLng)) || pickupCoords;
+  const rideDrop = (withDriver && pointOf(activeBooking.destinationLat, activeBooking.destinationLng)) || destinationCoords;
+  const shownVehicles = useMemo(() => {
+    if (!withDriver) return liveVehicles;
+    if (!driverPlace) return [];
+    return [{
+      id: activeBooking.driverId, name: activeBooking.driverName || 'Driver', vehicleType: activeBooking.vehicleType || activeBooking.rideType || '', categoryCode: activeBooking.rideType || '',
+      phone: '', driverPlate: activeBooking.driverPlate || '', driverCar: activeBooking.driverCar || '', rating: 0, ratePerKm: activeBooking.ratePerKm || 0, baseFare: activeBooking.baseFare || 0,
+      latitude: driverPlace.latitude, longitude: driverPlace.longitude, heading: driverPlace.heading ?? undefined,
+    }];
+  }, [withDriver, driverPlace, liveVehicles, activeBooking]);
 
-  // Real-time polling to monitor booking status (REQUESTED -> ACCEPTED -> ONGOING -> DESTINATION_REACHED -> COMPLETED)
+  // Follows booking status (REQUESTED -> ACCEPTED -> ONGOING -> DESTINATION_REACHED -> COMPLETED)
   useEffect(() => {
     let pollTimer: any = null;
+    let stop: (() => void) | undefined;
     if (activeBooking?.id && bookingStatus !== 'IDLE' && bookingStatus !== 'CANCELLED' && bookingStatus !== 'COMPLETED') {
-      pollTimer = setInterval(async () => {
+      const check = async () => {
         try {
           const res = await apiClient.get(`/transport/bookings/${activeBooking.id}`);
           const booking = res.data;
@@ -704,7 +707,6 @@ export default function BookTransportScreen() {
           if (booking.status === 'ONGOING' && currentStep !== 'ONGOING_RIDE') {
             setIsOtpVerified(true);
             setBookingStatus('ONGOING');
-            setCarProgress(0.25);
             setCurrentStep('ONGOING_RIDE');
             fetchMyRides();
             showSuccess(
@@ -741,9 +743,13 @@ export default function BookTransportScreen() {
         } catch (e) {
           // ignore polling errors
         }
-      }, 2000);
+      };
+      // At once over the live connection, and by asking while there is none
+      stop = followRide(activeBooking.id, (event) => { if (event.type === 'ride' || event.type === 'again') void check(); });
+      pollTimer = setInterval(() => { if (!isLive(activeBooking.id)) void check(); }, 2000);
     }
     return () => {
+      stop?.();
       if (pollTimer) clearInterval(pollTimer);
     };
   }, [activeBooking?.id, bookingStatus, currentStep, isDestinationReached, fetchMyRides]);
@@ -759,7 +765,6 @@ export default function BookTransportScreen() {
     setIsRequestingRide(false);
     setDestinationAddress('');
     setDestinationCoords(null);
-    setCarProgress(0.3);
   };
 
   const handleCallDriver = () => { void call(activeBooking?.driverPhone || selectedDriver?.phone); };
@@ -802,7 +807,6 @@ export default function BookTransportScreen() {
         const chk = await apiClient.get(`/transport/bookings/${activeBooking.id}`);
         if (chk.data?.status === 'ONGOING') {
           setIsOtpVerified(true);
-          setCarProgress(0.25);
           setCurrentStep('ONGOING_RIDE');
         } else {
           showError(
@@ -952,17 +956,18 @@ export default function BookTransportScreen() {
       <View style={styles.mapArea}>
           <RealLocationMap
             style={StyleSheet.absoluteFill}
-            pickupCoords={pickupCoords}
-            dropCoords={destinationCoords}
+            pickupCoords={ridePickup}
+            dropCoords={rideDrop}
             pickupAddress={pickupAddress || 'Your current location'}
             dropAddress={destinationAddress || 'Destination'}
-            liveVehicles={liveVehicles}
+            liveVehicles={shownVehicles}
             cityName={cityName}
-            step={currentStep}
-            carProgress={carProgress}
+            follow={withDriver}
             distanceKm={distanceKm}
             onStabilize={handleStabilizeMap}
           />
+
+        {withDriver && <DriverDistance place={driverPlace} to={bookingStatus === 'ACCEPTED' ? ridePickup : rideDrop} riding={bookingStatus !== 'ACCEPTED'} />}
 
         {/* Quick Places Chips when destination is not set */}
         {!destinationAddress && currentStep === 'HOME' && !isRideSheetOpen && (
@@ -1119,7 +1124,7 @@ export default function BookTransportScreen() {
           onRequestRide={handleRequestRide}
           isRequesting={isRequestingRide}
           canCancel={canCancel}
-          onTrackGoogleMaps={(activeBooking ?? selectedDriver)?.latitude ? () => handleOpenGoogleMaps(activeBooking ?? selectedDriver) : undefined}
+          onTrackGoogleMaps={(driverPlace ?? activeBooking ?? selectedDriver)?.latitude ? () => handleOpenGoogleMaps(driverPlace ?? activeBooking ?? selectedDriver) : undefined}
           onMessage={activeBooking?.id ? () => openChat(activeBooking) : undefined}
           onCall={handleCallDriver}
           onStartRide={handleStartOngoingRide}

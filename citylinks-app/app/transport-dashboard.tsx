@@ -62,7 +62,7 @@ import { comesBack, isClosed } from '../services/orders';
 import { queryCache } from '../utils/queryCache';
 import { AskSheet, Question } from '../components/orders/OrderParts';
 import { RideChat } from '../components/transport/RideChat';
-import { SHARED_STATES, shareLocation } from '../services/shareLocation';
+import { SHARED_STATES, allowLocation, shareLocation } from '../services/shareLocation';
 import { currentPosition } from '../services/location';
 import { AppRefreshControl } from '../components/ui/RefreshableScrollView';
 import { compressDocument } from '../utils/imageCompressor';
@@ -361,12 +361,12 @@ export default function TransportDashboardScreen() {
   // The passenger sees the driver from accepting the ride to its end
   const sharedRide = activeTrip && SHARED_STATES.includes(activeTrip.status) ? activeTrip.id as string : null;
   const [hidden, setHidden] = useState(false);
-  const share = useCallback(async () => {
-    if (sharedRide) setHidden(!(await shareLocation(sharedRide)));
+  const share = useCallback(async (ask: boolean) => {
+    if (sharedRide) setHidden(!(await shareLocation(sharedRide, ask)));
   }, [sharedRide]);
   useEffect(() => {
-    void share();
-    const back = AppState.addEventListener('change', (state) => { if (state === 'active') void share(); }); // maybe from the phone's settings
+    void share(true);
+    const back = AppState.addEventListener('change', (state) => { if (state === 'active') void share(false); }); // maybe from the phone's settings
     return () => back.remove();
   }, [share]);
 
@@ -1129,8 +1129,8 @@ export default function TransportDashboardScreen() {
               To: {activeTrip.destinationAddress}
             </Text>
             {hidden ? (
-              <TouchableOpacity accessibilityRole="button" onPress={share} className="min-h-[44px] justify-center rounded-xl bg-white px-4 py-2 mb-3">
-                <Text className="text-xs font-bold text-rose-700">The passenger cannot see where you are. Press here and allow the location.</Text>
+              <TouchableOpacity accessibilityRole="button" onPress={() => { if (sharedRide) void allowLocation(sharedRide).then((shown) => setHidden(!shown)); }} className="min-h-[44px] justify-center rounded-xl bg-white px-4 py-2 mb-3">
+                <Text className="text-xs font-bold text-rose-700">The passenger cannot see where you are. Press here and allow the precise location.</Text>
               </TouchableOpacity>
             ) : (
               <Text className="text-xs text-blue-100 mb-3">The passenger sees where you are until the ride ends.</Text>

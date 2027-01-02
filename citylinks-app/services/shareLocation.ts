@@ -1,4 +1,4 @@
-import { AppState } from 'react-native';
+import { AppState, Linking } from 'react-native';
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import { followRide, sendPosition } from './live';
@@ -29,17 +29,28 @@ TaskManager.defineTask<{ locations: Location.LocationObject[] }>(TASK, async ({ 
   if (last) take(last);
 });
 
-/** True once the passenger can see the driver. False without the permission, or while the app is not open. */
-function start(): Promise<boolean> {
-  if (running) return Promise.resolve(true);
-  if (!ride || AppState.currentState !== 'active') return Promise.resolve(false);
-  return (starting ??= begin().finally(() => { starting = null; }));
+// Android also offers an approximate location, which can be a kilometre away from the car.
+const exact = ({ granted, android }: Location.LocationPermissionResponse) => granted && android?.accuracy !== 'coarse';
+
+/** For the button: the phone asks only once or twice, after that the driver has to allow it in the settings. */
+export async function allowLocation(id: string): Promise<boolean> {
+  const before = Date.now();
+  if (await shareLocation(id)) return true;
+  // An answer this quick means that the phone did not ask.
+  if (!exact(await Location.getForegroundPermissionsAsync()) && Date.now() - before < 700) await Linking.openSettings();
+  return false;
 }
 
-async function begin(): Promise<boolean> {
+/** True once the passenger can see the driver. False without the permission, or while the app is not open. */
+function start(ask: boolean): Promise<boolean> {
+  if (running) return Promise.resolve(true);
+  if (!ride || AppState.currentState !== 'active') return Promise.resolve(false);
+  return (starting ??= begin(ask).finally(() => { starting = null; }));
+}
+
+async function begin(ask: boolean): Promise<boolean> {
   try {
-    const { status } = await Location.requestForegroundPermissionsAsync();
-    if (status !== 'granted') return false;
+    if (!exact(await (ask ? Location.requestForegroundPermissionsAsync() : Location.getForegroundPermissionsAsync()))) return false;
     try {
       await Location.startLocationUpdatesAsync(TASK, {
         accuracy: Location.Accuracy.High, timeInterval: EVERY, distanceInterval: 0, showsBackgroundLocationIndicator: true,
@@ -76,7 +87,7 @@ export function stopSharing() {
 }
 
 /** Calling it again for the same ride is fine, and tries again after a missing permission. */
-export async function shareLocation(id: string): Promise<boolean> {
+export async function shareLocation(id: string, ask = true): Promise<boolean> {
   if (ride !== id) {
     unfollow?.();
     ride = id;
@@ -84,7 +95,7 @@ export async function shareLocation(id: string): Promise<boolean> {
       if ((event.type === 'ride' || event.type === 'again') && event.status && !SHARED_STATES.includes(event.status)) stopSharing();
     });
   }
-  return start();
+  return start(ask);
 }
 
-AppState.addEventListener('change', (state) => { if (state === 'active' && ride) void start(); });
+AppState.addEventListener('change', (state) => { if (state === 'active' && ride) void start(false); });

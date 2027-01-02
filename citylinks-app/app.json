@@ -2,7 +2,7 @@
   "expo": {
     "name": "CityLinks",
     "slug": "linkbek",
-    "version": "1.2.5",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "citylinksapp",
@@ -18,7 +18,7 @@
     },
     "android": {
       "package": "com.citylinks.app",
-      "versionCode": 7,
+      "versionCode": 9,
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#ffffff",
@@ -69,6 +69,7 @@
       "reactCompiler": true
     },
     "extra": {
+      "releasedAt": "2027-01-02T00:00:00Z",
       "router": {},
       "eas": {
         "projectId": "5db81215-260a-43bf-9aa8-d98b70d2b487"

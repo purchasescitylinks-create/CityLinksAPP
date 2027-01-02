@@ -72,7 +72,7 @@ import { LazyImage } from "../components/ui/LazyImage";
 const quickActions = [
   { label: "Near by Shops", icon: MapPin, desc: "Find stores around you", color: "#3b82f6", bg: "rgba(59, 130, 246, 0.1)", route: "/shops" },
   { label: "Book Service", icon: Wrench, desc: "Hire local professionals", color: "#3b82f6", bg: "rgba(59, 130, 246, 0.1)", route: "/services" },
-  { label: "Digital Services", icon: Laptop, desc: "Make your work digital", color: "#2563eb", bg: "rgba(37, 99, 235, 0.1)", route: "/digital-services", isCentered: true },
+  { label: "Digital Services", icon: Laptop, desc: "Make your work digital", color: "#2563eb", bg: "rgba(37, 99, 235, 0.1)", route: "/digital-services" },
   { label: "Transport", icon: Car, desc: "Rides & delivery that you can trust on", color: "#3b82f6", bg: "rgba(59, 130, 246, 0.1)", route: "/book-transport" },
   { label: "Deals & Offers", icon: TrendingUp, desc: "Today's best deals", color: "#3b82f6", bg: "rgba(59, 130, 246, 0.1)", route: "/deals" },
 ];
@@ -916,105 +916,37 @@ export default function Index() {
                 </Text>
               </View>
 
-              {/* Quick Actions Grid */}
-              <View className="mb-8">
-                {/* Row 1: Nearby Shops & Book Service */}
-                <View className="flex-row justify-between mb-3">
-                  {[quickActions[0], ...(canBookService ? [quickActions[1]] : [])].map((action, i, row) => (
-                    <TouchableOpacity
-                      key={action.label}
-                      activeOpacity={0.8}
-                      onPress={() => {
-                        if (action.route === '/shops') {
-                          router.push(action.route as any);
-                        } else {
-                          handleProtectedAction(() => router.push(action.route as any));
-                        }
-                      }}
-                      className={`${row.length > 1 ? 'w-[48%]' : 'w-full'} bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80`}
-                    >
-                      <View className="flex-row items-start">
-                        <View
-                          className="w-11 h-11 rounded-2xl items-center justify-center mr-3 shrink-0"
-                          style={{ backgroundColor: action.bg }}
-                        >
-                          <action.icon size={22} color={action.color} />
-                        </View>
-                        <View className="flex-1">
-                          <Text className="font-bold text-sm text-slate-900">
-                            {action.label}
-                          </Text>
-                          <Text className="text-xs text-slate-500 mt-1 leading-normal">
-                            {action.desc}
-                          </Text>
-                        </View>
-                      </View>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-
-                {/* Center Feature: Digital Services Card matching design */}
-                {showDigital && <View className="items-center mb-3">
+              {/* Quick actions, one per row */}
+              <View className="mb-5">
+                {[
+                  quickActions[0],
+                  ...(canBookService ? [quickActions[1]] : []),
+                  ...(showDigital ? [quickActions[2]] : []),
+                  ...(canBookRide ? [quickActions[3]] : []),
+                  ...(showOffers ? [quickActions[4]] : []),
+                ].map((action) => (
                   <TouchableOpacity
+                    key={action.label}
                     activeOpacity={0.8}
-                    onPress={() => handleProtectedAction(() => router.push(quickActions[2].route as any))}
-                    className="w-full bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80"
+                    onPress={() => {
+                      if (action.route === '/shops') {
+                        router.push(action.route as any);
+                      } else {
+                        handleProtectedAction(() => router.push(action.route as any));
+                      }
+                    }}
+                    className="flex-row items-center mb-3 bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80"
                   >
-                    <View className="flex-row items-center justify-between">
-                      <View className="flex-row items-center flex-1">
-                        <View
-                          className="w-11 h-11 rounded-2xl items-center justify-center mr-3 shrink-0"
-                          style={{ backgroundColor: quickActions[2].bg }}
-                        >
-                          {React.createElement(quickActions[2].icon, { size: 22, color: quickActions[2].color })}
-                        </View>
-                        <View className="flex-1">
-                          <View className="flex-row items-center">
-                            <Text className="font-bold text-base text-slate-900">
-                              {quickActions[2].label}
-                            </Text>
-
-                          </View>
-                          <Text className="text-xs text-slate-500 mt-1">
-                            {quickActions[2].desc}
-                          </Text>
-                        </View>
-                      </View>
-                      <View className="w-8 h-8 rounded-full bg-slate-50 items-center justify-center">
-                        <ArrowRight size={16} color="#2563eb" />
-                      </View>
+                    <View className="w-11 h-11 rounded-2xl items-center justify-center mr-3" style={{ backgroundColor: action.bg }}>
+                      <action.icon size={22} color={action.color} />
                     </View>
+                    <View className="flex-1">
+                      <Text className="font-bold text-sm text-slate-900">{action.label}</Text>
+                      <Text className="text-xs text-slate-500 mt-1">{action.desc}</Text>
+                    </View>
+                    <ArrowRight size={16} color="#2563eb" />
                   </TouchableOpacity>
-                </View>}
-
-                {/* Row 2: Transport & Deals & Offers */}
-                <View className="flex-row justify-between">
-                  {[...(canBookRide ? [quickActions[3]] : []), ...(showOffers ? [quickActions[4]] : [])].map((action, i, row) => (
-                    <TouchableOpacity
-                      key={action.label}
-                      activeOpacity={0.8}
-                      onPress={() => handleProtectedAction(() => router.push(action.route as any))}
-                      className={`${row.length > 1 ? 'w-[48%]' : 'w-full'} bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80`}
-                    >
-                      <View className="flex-row items-start">
-                        <View
-                          className="w-11 h-11 rounded-2xl items-center justify-center mr-3 shrink-0"
-                          style={{ backgroundColor: action.bg }}
-                        >
-                          <action.icon size={22} color={action.color} />
-                        </View>
-                        <View className="flex-1">
-                          <Text className="font-bold text-sm text-slate-900">
-                            {action.label}
-                          </Text>
-                          <Text className="text-xs text-slate-500 mt-1 leading-normal">
-                            {action.desc}
-                          </Text>
-                        </View>
-                      </View>
-                    </TouchableOpacity>
-                  ))}
-                </View>
+                ))}
               </View>
 
               {/* Quick Hub: Join us (or Dashboard), Cart, Notification */}
@@ -1277,7 +1209,7 @@ export default function Index() {
                   </TouchableOpacity>
                 </View>
 
-                <View className="flex-row flex-wrap justify-between">
+                <View className="flex-row flex-wrap">
                   {digitalServices.map((service, i) => {
                     const IconComponent = ICON_MAP[service.iconName] || Globe;
                     return (
@@ -1288,7 +1220,7 @@ export default function Index() {
                           pathname: '/digital-services',
                           params: { service: service.name },
                         } as any))}
-                        className="w-[22%] items-center mb-4"
+                        className="w-1/3 px-1 items-center mb-4"
                       >
                         <View
                           className="w-14 h-14 rounded-2xl items-center justify-center mb-2"
@@ -1313,7 +1245,7 @@ export default function Index() {
                   </TouchableOpacity>
                 </View>
 
-                <View className="flex-row flex-wrap justify-between">
+                <View className="flex-row flex-wrap">
                   {serviceTiles.map((tile, i) => {
                     const IconComponent = ICON_MAP[tile.iconName] || Wrench;
                     const tileNameLower = tile.name.trim().toLowerCase();
@@ -1350,7 +1282,7 @@ export default function Index() {
                         key={tile.id || tile.name || i}
                         activeOpacity={0.7}
                         onPress={handleTilePress}
-                        className="w-[22%] items-center mb-4"
+                        className="w-1/3 px-1 items-center mb-4"
                       >
                         <View
                           className="w-14 h-14 rounded-2xl items-center justify-center mb-2"

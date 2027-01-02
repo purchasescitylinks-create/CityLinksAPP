@@ -114,6 +114,15 @@ test('nobody can give themselves a role', async () => {
   await want(200, shop.token, 'POST', '/auth/switch-role', { role: 'MERCHANT' });
 });
 
+test('a new full name replaces first and last name too', async () => {
+  const { token, name } = await person('Renamed');
+  await want(200, token, 'PUT', '/auth/profile', { firstName: 'Old', lastName: 'Name' });
+  const { user } = await want(200, token, 'PUT', '/auth/profile', { fullName: 'Asha Rani Patil' });
+  assert.deepEqual([user.fullName, user.firstName, user.lastName], ['Asha Rani Patil', 'Asha', 'Rani Patil']);
+  const kept = (await want(200, token, 'PUT', '/auth/profile', { address: 'Haveri' })).user;
+  assert.deepEqual([kept.fullName, kept.firstName], ['Asha Rani Patil', 'Asha'], name);
+});
+
 test('forged tokens are refused and the role comes from the database', async () => {
   for (const key of ['supersecretjwtkey', 'x']) await want(403, jwt.sign({ id: admin.id, role: 'SUPER_ADMIN' }, key), 'GET', '/admin/gui-analytics');
   const none = `${Buffer.from('{"alg":"none"}').toString('base64url')}.${Buffer.from(JSON.stringify({ id: admin.id })).toString('base64url')}.`;

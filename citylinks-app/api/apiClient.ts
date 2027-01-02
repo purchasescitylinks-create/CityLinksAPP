@@ -9,9 +9,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 // ==============================================================================
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
-import { queryCache } from '../utils/queryCache';
-
-export type ApiEnvironment = 'production' | 'local';
 
 export const PROD_API_URL = 'https://connect.linkbek.com/api';
 
@@ -47,47 +44,6 @@ export const apiClient = axios.create({
     'Content-Type': 'application/json',
   },
 });
-
-type EnvListener = (env: ApiEnvironment, url: string) => void;
-const envListeners = new Set<EnvListener>();
-
-export const onApiEnvironmentChange = (cb: EnvListener) => {
-  envListeners.add(cb);
-  return () => envListeners.delete(cb);
-};
-
-export const getActiveApiEnvironment = (): ApiEnvironment => {
-  const current = apiClient.defaults.baseURL || INITIAL_BASE_URL;
-  return current.includes('connect.linkbek.com') ? 'production' : 'local';
-};
-
-export const switchApiEnvironment = async (env: ApiEnvironment): Promise<string> => {
-  const newUrl = env === 'production' ? PROD_API_URL : getLocalApiUrl();
-  apiClient.defaults.baseURL = newUrl;
-  await AsyncStorage.setItem('@citylinks_api_env_override', env).catch(() => {});
-  await queryCache.clear();
-  console.log(`[CityLinks API] ⚡ Switched instantly to ${env.toUpperCase()} (${newUrl})`);
-  envListeners.forEach((listener) => {
-    try {
-      listener(env, newUrl);
-    } catch (e) {}
-  });
-  return newUrl;
-};
-
-// Warm up from storage override on startup
-AsyncStorage.getItem('@citylinks_api_env_override').then((saved) => {
-  if (saved === 'production' && process.env.EXPO_PUBLIC_API_URL) {
-    apiClient.defaults.baseURL = PROD_API_URL;
-    console.log('[CityLinks API] Active environment: PRODUCTION (https://connect.linkbek.com/api)');
-  } else if (saved === 'local' && __DEV__) {
-    apiClient.defaults.baseURL = getLocalApiUrl();
-    console.log('[CityLinks API] Active environment: LOCAL (', apiClient.defaults.baseURL, ')');
-  } else {
-    apiClient.defaults.baseURL = INITIAL_BASE_URL;
-    console.log('[CityLinks API] Connected to:', apiClient.defaults.baseURL);
-  }
-}).catch(() => {});
 
 // Automatically attach stored JWT token to all requests if present
 apiClient.interceptors.request.use(async (config) => {

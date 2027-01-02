@@ -30,8 +30,8 @@ export function useProfile(enabled: boolean = true) {
   });
 
   const updateProfile = async (formData: {
-    firstName?: string;
-    lastName?: string;
+    fullName?: string;
+    avatarUrl?: string;
     phone?: string;
     address?: string;
     aadhaarNumber?: string;

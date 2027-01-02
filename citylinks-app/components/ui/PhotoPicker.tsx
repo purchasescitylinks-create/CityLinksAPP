@@ -6,8 +6,8 @@ import { useToast } from '../../context/ToastContext';
 import { compressDocument } from '../../utils/imageCompressor';
 import { ActionButton } from '../orders/OrderParts';
 
-/** One photo from the camera or the gallery, made small enough to send. */
-export function PhotoPicker({ label, photo, onChange }: { label: string; photo: string | null; onChange: (photo: string) => void }) {
+/** One photo from the camera or the gallery, made small enough to send. With `onRemove` it is a small one that can be taken away. */
+export function PhotoPicker({ label, photo, onChange, onRemove }: { label: string; photo: string | null; onChange: (photo: string) => void; onRemove?: () => void }) {
   const { showError } = useToast();
   const [picking, setPicking] = useState(false);
 
@@ -27,10 +27,11 @@ export function PhotoPicker({ label, photo, onChange }: { label: string; photo: 
   return (
     <View>
       <Text className="text-xs font-bold text-slate-700 mb-2">{label}</Text>
-      {photo && <Image source={{ uri: photo }} style={{ width: '100%', height: 150, borderRadius: 12, marginBottom: 8 }} resizeMode="cover" />}
+      {photo && <Image source={{ uri: photo }} style={{ width: onRemove ? 56 : '100%', height: onRemove ? 56 : 150, borderRadius: 12, marginBottom: 8 }} resizeMode="cover" />}
       <View className="flex-row flex-wrap gap-2 mb-3">
         <ActionButton kind="plain" label="Camera" icon={Camera} disabled={picking} onPress={() => { void pick('camera'); }} />
         <ActionButton kind="plain" label="Gallery" icon={ImageIcon} disabled={picking} onPress={() => { void pick('gallery'); }} />
+        {photo && onRemove && <ActionButton kind="plain" label="Remove" disabled={picking} onPress={onRemove} />}
         {picking && <ActivityIndicator color="#2563eb" />}
       </View>
     </View>

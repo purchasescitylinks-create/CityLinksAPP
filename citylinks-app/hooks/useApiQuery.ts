@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { apiClient, onApiEnvironmentChange } from '../api/apiClient';
+import { apiClient } from '../api/apiClient';
 import { queryCache } from '../utils/queryCache';
 
 export interface UseApiQueryOptions<T> {
@@ -147,18 +147,6 @@ export function useApiQuery<T = any>(
     if (!enabled || !endpoint) return;
     fetchData();
   }, [cacheKey, enabled, endpoint, fetchData]);
-
-  // Instantly re-fetch when the active API environment switches
-  useEffect(() => {
-    const unsubscribe = onApiEnvironmentChange(() => {
-      if (isMountedRef.current && enabled) {
-        fetchData({ force: true });
-      }
-    });
-    return () => {
-      unsubscribe();
-    };
-  }, [fetchData, enabled]);
 
   const mutate = useCallback(
     (newData: T | ((prev: T | null) => T), opts?: { revalidate?: boolean }) => {

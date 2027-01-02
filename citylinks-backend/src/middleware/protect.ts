@@ -1,4 +1,4 @@
-import type { ErrorRequestHandler, RequestHandler } from 'express';
+import type { ErrorRequestHandler, Request, RequestHandler } from 'express';
 import { MulterError } from 'multer';
 import { fromWebsite, visitorOf } from '../lib/visitor';
 import { TOO_MANY } from './limit';
@@ -10,14 +10,17 @@ let requests = new Map<string, number>();
 let minute = 0;
 
 /** Stops one address from keeping the server busy. Kept in memory, so that a flood does not reach the database. */
-export const limitFlood: RequestHandler = (req, res, next) => {
+export function flooding(req: Request): boolean {
   const visitor = visitorOf(req);
-  if (!visitor || fromWebsite(req)) return next(); // the website's middleware has its own
+  if (!visitor || fromWebsite(req)) return false; // the website's middleware has its own
   const now = Math.floor(Date.now() / 60_000);
   if (now !== minute) [requests, minute] = [new Map(), now];
   const count = (requests.get(visitor) || 0) + 1;
   requests.set(visitor, count);
-  if (count > PER_MINUTE) return void res.status(429).json({ error: TOO_MANY });
+  return count > PER_MINUTE;
+}
+export const limitFlood: RequestHandler = (req, res, next) => {
+  if (flooding(req)) return void res.status(429).json({ error: TOO_MANY });
   next();
 };
 

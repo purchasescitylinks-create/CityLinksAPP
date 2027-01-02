@@ -2,7 +2,7 @@
   "expo": {
     "name": "CityLinks",
     "slug": "linkbek",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "citylinksapp",
@@ -18,7 +18,7 @@
     },
     "android": {
       "package": "com.citylinks.app",
-      "versionCode": 10,
+      "versionCode": 11,
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#ffffff",
@@ -62,6 +62,14 @@
           "sounds": []
         }
       ],
+      [
+        "expo-location",
+        {
+          "isAndroidForegroundServiceEnabled": true,
+          "isIosBackgroundLocationEnabled": true,
+          "locationWhenInUsePermission": "CityLinks uses your location to find shops and drivers near you. During a ride, the passenger sees where the driver is."
+        }
+      ],
       "@react-native-google-signin/google-signin"
     ],
     "experiments": {
@@ -69,7 +77,7 @@
       "reactCompiler": true
     },
     "extra": {
-      "releasedAt": "2027-01-02T10:18:00Z",
+      "releasedAt": "2027-01-02T16:57:00Z",
       "router": {},
       "eas": {
         "projectId": "5db81215-260a-43bf-9aa8-d98b70d2b487"

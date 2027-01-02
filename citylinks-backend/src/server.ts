@@ -37,6 +37,7 @@ import { endForgottenBookings } from './services/bookings';
 import { businessNumbers, jobWorked } from './services/numbers';
 import { endUnansweredRides } from './services/rides';
 import { remindLicences } from './services/shopReview';
+import { serveLive } from './services/live';
 import { appFeatures } from './services/features';
 import { listenForNews } from './lib/shared';
 import { invalidateCache } from './middleware/cache';
@@ -172,13 +173,14 @@ function startJobs() {
 
 async function serve() {
   await listenForNews();
-  app.listen(PORT, (err) => {
+  const server = app.listen(PORT, (err) => {
     if (err) {
       console.error(`[Startup] Could not listen on port ${PORT}:`, err);
       process.exit(1);
     }
     console.log(`Server running on port ${PORT} (process ${process.pid})`);
   });
+  serveLive(server, app);
 }
 
 /** The first process answers no requests itself. It hands new connections to the others in turn and replaces one that stops. */

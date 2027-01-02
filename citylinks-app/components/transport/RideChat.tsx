@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Modal, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Send, X } from 'lucide-react-native';
+import { followRide, isLive } from '../../services/live';
 import { apiClient } from '../../api/apiClient';
 import { useToast } from '../../context/ToastContext';
 import { errorOf } from '../../services/orders';
@@ -16,6 +17,7 @@ export function RideChat({ rideId, me, other, onClose }: { rideId: string; me: M
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const path = `/transport/bookings/${rideId}/messages`;
+  const add = (message: Message) => setMessages((all) => (all?.some(({ id }) => id === message.id) ? all : [...(all ?? []), message]));
 
   useEffect(() => {
     let here = true;
@@ -23,19 +25,22 @@ export function RideChat({ rideId, me, other, onClose }: { rideId: string; me: M
       .then(({ data }) => { if (here) setMessages(data.messages); })
       .catch(() => {});
     void load();
-    const timer = setInterval(load, 4000);
-    return () => { here = false; clearInterval(timer); };
-  }, [path]);
+    const stop = followRide(rideId, (event) => {
+      if (event.type === 'message') add(event.message);
+      else if (event.type === 'again') void load();
+    });
+    const timer = setInterval(() => { if (!isLive(rideId)) void load(); }, 4000);
+    return () => { here = false; stop(); clearInterval(timer); };
+  }, [path, rideId]);
 
   const send = async () => {
     const words = text.trim();
     if (!words || sending) return;
     setSending(true);
     try {
-      await apiClient.post(path, { text: words, senderRole: me });
+      const { data } = await apiClient.post(path, { text: words, senderRole: me });
       setText('');
-      const { data } = await apiClient.get(path);
-      setMessages(data.messages);
+      add(data.message);
     } catch (err) {
       showError(errorOf(err));
     }

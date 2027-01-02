@@ -11,6 +11,7 @@ import { holdsRole } from '../services/ownership';
 import { createAndSendNotification } from '../services/notificationService';
 import { assignDriversSoon, busyDriverIds, kmBetween, lockDrivers, RUNNING_RIDES } from '../services/deliveries';
 import { COME_MINUTES, mayCancel, moveRide, notifyDriver, notifyPassenger } from '../services/rides';
+import { tellMessage, tellRide } from '../services/live';
 import { refreshDriverRating, reviewOf } from '../services/ratings';
 import { handleImageReplacement } from '../utils/cloudflareImages';
 
@@ -350,8 +351,6 @@ router.get('/', cacheResponse(120), async (req, res) => {
 // GET /api/transport/live-vehicles - Real-time vehicle positions of FREE drivers from DB
 router.get('/live-vehicles', async (req, res) => {
   try {
-    const userLat = req.query.userLat || req.query.lat;
-    const userLng = req.query.userLng || req.query.lng;
     const type = req.query.type || 'passenger';
 
     // Only drivers who can take a ride: online, free and with an account that can answer
@@ -360,31 +359,7 @@ router.get('/live-vehicles', async (req, res) => {
       select: PUBLIC_DRIVER,
     });
 
-    const parsedUserLat = userLat ? parseFloat(String(userLat)) : null;
-    const parsedUserLng = userLng ? parseFloat(String(userLng)) : null;
-
-    // Realistic offsets around user if user is in a different city / region
-    const offsets = [
-      { dLat: 0.0055, dLng: -0.0042, rot: 40 },
-      { dLat: -0.0045, dLng: 0.0035, rot: 135 },
-      { dLat: 0.0038, dLng: 0.0062, rot: -30 },
-      { dLat: -0.0032, dLng: -0.0058, rot: 90 },
-      { dLat: 0.0072, dLng: 0.0022, rot: 175 },
-    ];
-
-    const liveVehicles = providers.map((p, index) => {
-      let lat = p.latitude ?? 14.7968;
-      let lng = p.longitude ?? 75.4010;
-      let rot = p.heading ?? 45.0;
-
-      // Position active real DB drivers on real streets around the user's current coordinates
-      if (parsedUserLat && parsedUserLng) {
-        const off = offsets[index % offsets.length];
-        lat = parseFloat((parsedUserLat + off.dLat).toFixed(6));
-        lng = parseFloat((parsedUserLng + off.dLng).toFixed(6));
-        rot = off.rot;
-      }
-
+    const liveVehicles = providers.map((p) => {
       return {
         id: p.id,
         name: p.name,
@@ -396,9 +371,9 @@ router.get('/live-vehicles', async (req, res) => {
         rating: p.rating,
         ratePerKm: p.ratePerKm,
         baseFare: p.baseFare,
-        latitude: lat,
-        longitude: lng,
-        heading: rot,
+        latitude: p.latitude ?? 14.7968,
+        longitude: p.longitude ?? 75.4010,
+        heading: p.heading ?? 45.0,
         speed: p.speed || 25,
         eta: p.eta,
         location: p.location || 'Haveri Town',
@@ -704,6 +679,8 @@ router.post('/bookings/:id/accept', authenticateToken, async (req: Authenticated
       });
     }
 
+    tellRide(updated.id, updated.status);
+
     await notifyPassenger(
       updated, 'ride_accepted', '✅ Ride Request Approved!',
       `Driver ${updated.driverName} accepted your ride request! Your driver is on the way. Your 4-digit start OTP is now displayed on screen.`
@@ -890,21 +867,15 @@ router.post('/bookings/:id/complete', authenticateToken, async (req: Authenticat
   }
 });
 
-// Messages live 2 hours
-const purgeOldMessages = () =>
-  prisma.rideMessage.deleteMany({
-    where: { OR: [{ expiresAt: { lte: new Date() } }, { createdAt: { lt: new Date(Date.now() - 2 * 60 * 60 * 1000) } }] },
-  });
-
+// Messages live 2 hours. A job in server.ts deletes them every 5 minutes, and until then they are left out here.
 const messagesOf = (bookingId: string) =>
-  prisma.rideMessage.findMany({ where: { bookingId }, orderBy: { createdAt: 'asc' } });
+  prisma.rideMessage.findMany({ where: { bookingId, expiresAt: { gt: new Date() } }, orderBy: { createdAt: 'asc' } });
 
-// GET /api/transport/bookings/:id/messages - Fetch ride chat messages (purges >2hr expired messages automatically)
+// GET /api/transport/bookings/:id/messages - Fetch ride chat messages
 router.get('/bookings/:id/messages', authenticateToken, async (req: AuthenticatedRequest, res) => {
   try {
     const ride = await ownRide(req, res);
     if (!ride) return;
-    await purgeOldMessages();
     res.json({ success: true, messages: await messagesOf(ride.booking.id) });
   } catch (err: any) {
     res.status(500).json({ error: err.message || 'Failed to fetch messages' });
@@ -922,7 +893,6 @@ router.post('/bookings/:id/messages', authenticateToken, async (req: Authenticat
     if (!ride) return;
     if (!(await allowAttempt(`chat:${req.user!.id}`, 60, 10))) return res.status(429).json({ error: TOO_MANY });
     const { booking, passenger, driver } = ride;
-    await purgeOldMessages();
 
     // The side comes from the ride. The caller's word counts only for someone who is both.
     const asDriver = driver && (!passenger || req.body.senderRole === 'DRIVER');
@@ -937,6 +907,7 @@ router.post('/bookings/:id/messages', authenticateToken, async (req: Authenticat
       },
     });
 
+    tellMessage(booking.id, newMessage);
     if (asDriver) await notifyPassenger(booking, 'ride_message', `💬 Message from Driver ${booking.driverName || ''}`.trim(), text);
     else await notifyDriver(booking, 'ride_message', `💬 Message from ${booking.userName || 'Passenger'}`, text);
 
@@ -956,7 +927,6 @@ router.get('/driver/messages', authenticateToken, async (req: AuthenticatedReque
     if (!driver) {
       return res.json({ success: true, messages: [] });
     }
-    await purgeOldMessages();
 
     const bookings = await prisma.rideBooking.findMany({
       where: { driverId: driver.id },
@@ -981,6 +951,7 @@ router.get('/driver/messages', authenticateToken, async (req: AuthenticatedReque
     const messages = await prisma.rideMessage.findMany({
       where: {
         bookingId: { in: bookingIds },
+        expiresAt: { gt: new Date() },
       },
       orderBy: { createdAt: 'desc' },
       take: 100,

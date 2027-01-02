@@ -18,7 +18,7 @@ export interface AuthenticatedRequest extends Request {
 const bearer = (req: Request) => req.headers['authorization']?.split(' ')[1];
 
 // The role comes from the database: the one inside a token is as old as the sign-in.
-async function findUser(token: string): Promise<SignedInUser | null> {
+export async function findUser(token: string): Promise<SignedInUser | null> {
   const session = readToken(token);
   if (!session) return null;
   const user = await prisma.user.findUnique({

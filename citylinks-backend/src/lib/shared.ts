@@ -8,6 +8,7 @@ const CHANNEL = 'citylinks';
 type Topic = { hear: (value: any) => void; catchUp: () => unknown };
 const topics = new Map<string, Topic>();
 let client: Client | null = null;
+let telling: Promise<unknown> = Promise.resolve(); // one after the other: a connection runs one query at a time
 
 /** `catchUp` runs after every (re)connect, because news sent before that is lost. */
 export const onNews = (topic: string, hear: Topic['hear'], catchUp: Topic['catchUp']) => { topics.set(topic, { hear, catchUp }); };
@@ -15,7 +16,8 @@ export const onNews = (topic: string, hear: Topic['hear'], catchUp: Topic['catch
 /** Tells all processes. This one hears it at once, and again with the others, so all end with the same last value. */
 export function tellAll(topic: string, value: unknown) {
   topics.get(topic)?.hear(value);
-  client?.query('SELECT pg_notify($1, $2)', [CHANNEL, JSON.stringify({ topic, value })])
+  const note = JSON.stringify({ topic, value });
+  telling = telling.then(() => client?.query('SELECT pg_notify($1, $2)', [CHANNEL, note]))
     .catch((err) => console.error('[Shared] Could not tell the other processes:', err.message));
 }
 
